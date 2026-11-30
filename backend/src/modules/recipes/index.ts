@@ -3,5 +3,7 @@
 // Para orders: itemUnitCost da el costo teórico que se congela en la venta (RF-139).
 import { recipesRoutes } from './recipes.routes.js';
 
-export { itemUnitCost } from './recipes.service.js';
+export { itemUnitCost, listCostedProducts } from './recipes.service.js';
+// Para reports (RPT-050 consumo teórico): conversión de unidades
+export { unitFactor, type Conversion } from './costing.js';
 export const recipesModule = recipesRoutes;
