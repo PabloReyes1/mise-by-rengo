@@ -25,6 +25,12 @@ import {
   OrderPage,
 } from '../modules/mesero/index.js';
 import { CajaPage } from '../modules/caja/index.js';
+import {
+  CatalogPage,
+  DashboardPage,
+  ReportesLayout,
+  ReportPage,
+} from '../modules/reportes/index.js';
 import { KdsPage } from '../modules/cocina/index.js';
 import { AppShell } from './AppShell.js';
 import { DEVICE_AREAS } from './device-areas.js';
@@ -47,6 +53,17 @@ const areaChildren: Record<string, RouteObject[]> = {
         { path: 'ocupacion/:id', element: <OccupancyPage /> },
         { path: 'ocupacion/:id/pedido', element: <OrderPage /> },
         { path: 'ocupacion/:id/cuentas', element: <BillsPage /> },
+      ],
+    },
+  ],
+  // Reportes (Deniscito, H4 #24)
+  '/reportes': [
+    {
+      element: <ReportesLayout />,
+      children: [
+        { index: true, element: <DashboardPage /> },
+        { path: 'catalogo', element: <CatalogPage /> },
+        { path: ':code', element: <ReportPage /> },
       ],
     },
   ],
