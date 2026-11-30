@@ -336,6 +336,14 @@ describe('permisos y exportación', () => {
     await prisma.clientSettings.updateMany({ data: { tipsEnabled: true } });
   });
 
+  it('opciones de los filtros con la fecha de negocio de hoy', async () => {
+    const o = (await get('/api/reports/options')).json();
+    expect(o.businessDate).toBe(today);
+    expect(o.users.map((u: { name: string }) => u.name)).toContain('ana');
+    expect(o.orderTypes.map((t: { code: string }) => t.code)).toContain('PARA_LLEVAR');
+    expect(o.registers).toHaveLength(1);
+  });
+
   it('fechas al revés: error de validación', async () => {
     const res = await get('/api/reports/RPT-001?from=2026-11-10&to=2026-11-01');
     expect(res.statusCode).toBe(400);

@@ -1,6 +1,7 @@
 // Rutas de dashboard y reportes (Docs/08 §2.10). Dueño: Deniscito (H4 #24).
 //   GET /api/dashboard/today          dashboard.view_all (o view_own: solo sus mesas)
 //   GET /api/reports                  catálogo que el usuario puede ver (reports.view)
+//   GET /api/reports/options          fecha de negocio de hoy y listas para los filtros
 //   GET /api/reports/:code            ejecuta el reporte (+ reports.financial 💰 / reports.audit 🔒)
 //   GET /api/reports/:code/export     CSV o Excel (reports.export)
 import {
@@ -8,6 +9,7 @@ import {
   dashboardSchema,
   reportExportQuerySchema,
   reportInfoSchema,
+  reportOptionsSchema,
   reportQuerySchema,
   reportResultSchema,
   type ReportQuery,
@@ -18,7 +20,7 @@ import type { FastifyPluginCallbackZod } from 'fastify-type-provider-zod';
 import { z } from 'zod';
 import { authenticate } from '../../core/auth.js';
 import { AppError } from '../../core/errors.js';
-import { toDbId } from '../../core/ids.js';
+import { toApiId, toDbId } from '../../core/ids.js';
 import { authorize } from '../auth/index.js';
 import { REPORTS, reportByCode, type Availability, type ReportDef } from './catalog.js';
 import { dashboardToday } from './dashboard.service.js';
@@ -108,6 +110,43 @@ export const reportsRoutes: FastifyPluginCallbackZod = (app, _options, done) => 
           filters,
         }),
       );
+    },
+  );
+
+  // Listas para los filtros: aquí y no en admin, porque quien ve reportes no siempre administra
+  app.get(
+    '/api/reports/options',
+    {
+      preHandler: [authenticate, authorize('reports.view')],
+      schema: { response: { 200: reportOptionsSchema } },
+    },
+    async (req) => {
+      const branches = await resolveBranches(prisma, req, undefined);
+      const [[row], branchRows, users, registers, categories, orderTypes] = await Promise.all([
+        prisma.$queryRaw<{ d: Date }[]>`
+          SELECT semantic.business_date(now(), ${branches[0] ?? null}::uuid) AS d`,
+        prisma.branch.findMany({ where: { id: { in: branches } }, orderBy: { name: 'asc' } }),
+        // También los inactivos: aparecen en reportes de fechas pasadas
+        prisma.user.findMany({
+          select: { id: true, fullName: true },
+          orderBy: { fullName: 'asc' },
+        }),
+        prisma.cashRegister.findMany({
+          where: { branchId: { in: branches } },
+          orderBy: { name: 'asc' },
+        }),
+        prisma.category.findMany({ orderBy: [{ sort: 'asc' }, { name: 'asc' }] }),
+        prisma.orderType.findMany({ where: { active: true }, orderBy: { name: 'asc' } }),
+      ]);
+      const opt = (id: string, name: string) => ({ id: toApiId(id), name });
+      return {
+        businessDate: row!.d.toISOString().slice(0, 10),
+        branches: branchRows.map((b) => opt(b.id, b.name)),
+        users: users.map((u) => opt(u.id, u.fullName)),
+        registers: registers.map((r) => opt(r.id, r.name)),
+        categories: categories.map((c) => opt(c.id, c.name)),
+        orderTypes: orderTypes.map((t) => ({ code: t.code, name: t.name })),
+      };
     },
   );
 

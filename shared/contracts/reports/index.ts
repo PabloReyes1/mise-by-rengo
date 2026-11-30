@@ -170,3 +170,19 @@ export const dashboardSchema = z.object({
   tips: z.string().nullable(),
 });
 export type Dashboard = z.infer<typeof dashboardSchema>;
+
+// ── Opciones de los filtros (GET /api/reports/options) ─────────────────────
+
+const optionSchema = z.object({ id: idSchema, name: z.string() });
+
+export const reportOptionsSchema = z.object({
+  /** Día de negocio de hoy en la sucursal: base de "hoy", "esta semana", etc. */
+  businessDate: businessDateSchema,
+  branches: z.array(optionSchema),
+  /** Personas que aparecen en los reportes (meseros, cajeros, quien autoriza) */
+  users: z.array(optionSchema),
+  registers: z.array(optionSchema),
+  categories: z.array(optionSchema),
+  orderTypes: z.array(z.object({ code: z.string(), name: z.string() })),
+});
+export type ReportOptions = z.infer<typeof reportOptionsSchema>;
