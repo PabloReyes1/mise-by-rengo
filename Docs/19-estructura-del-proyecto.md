@@ -213,7 +213,7 @@ shared/
 
 | Carpeta | Contenido |
 |---|---|
-| `scripts/` | `nuevo-cliente.sh`, `desplegar.sh`, `respaldo.sh`, `restaurar-cliente.sh`, `monitor.sh`, `suspender-cliente.sh`, `reactivar-cliente.sh`, `baja-cliente.sh`, `licencia.sh`, `listar-clientes.sh`, `verificar-migracion.sh` (doc 13) |
+| `scripts/` | `comun.sh` (funciones que cargan los demás), `nuevo-cliente.sh`, `desplegar.sh`, `respaldo.sh`, `respaldo-cliente.sh`, `restaurar-cliente.sh`, `prueba-restauracion.sh`, `monitor.sh`, `probar-respaldos-docker.sh` (prueba local), `suspender-cliente.sh`, `reactivar-cliente.sh`, `baja-cliente.sh`, `licencia.sh`, `listar-clientes.sh`, `verificar-migracion.sh` (doc 13) |
 | `templates/seed/` | Datos base del producto, iguales para todo cliente: permisos, unidades, tipos de orden |
 | `templates/restaurante-basico/` | Plantilla de onboarding: roles, métodos de pago, motivos, plantillas de ticket, estación, menú de ejemplo y zonas y mesas de ejemplo (`tables.json`, solo con `--with-tables`, S-45). También es el **menú de desarrollo** para trabajar sin la pantalla de admin. `dev-user.json` es **solo de desarrollo**: el seed lo crea únicamente con la opción de desarrollo y `nuevo-cliente.sh` nunca lo carga |
 | (formato de `templates/`) | Archivos JSON con un campo `$comment`. `backend/src/core/templates.ts` los lee y valida (formato con Zod y referencias cruzadas: permisos de cada rol, categorías y grupos de cada producto, SKU únicos, combos). Las referencias usan claves de texto (ej. `"category": "bebidas"`); el seed asigna los ULID al cargar. Hecho en la Semana 0, bloque 5 (2026-11-12) |
