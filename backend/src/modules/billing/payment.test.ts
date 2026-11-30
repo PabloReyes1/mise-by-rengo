@@ -230,7 +230,8 @@ describe('cobrar (Docs/05 pasos 11 y 12)', () => {
     expect(denied.error.message).toMatch(/propinas/);
     await prisma.clientSettings.updateMany({ data: { tipsEnabled: true, tipSuggestedPct: 10 } });
     const ok = (await post(`/api/bills/${bill.id}/pay`, body('2.40'))).json();
-    expect(ok.bill).toMatchObject({ tipAmount: '2.40', status: 'PAGADA' });
+    // total incluye la propina: ventas netas = total − propina (Docs/12 §1)
+    expect(ok.bill).toMatchObject({ tipAmount: '2.40', total: '26.40', status: 'PAGADA' });
   });
 });
 

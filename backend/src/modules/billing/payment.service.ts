@@ -241,6 +241,8 @@ export async function payBill(
         status: 'PAGADA',
         folio: await nextFolio(tx, branchId, 'BILL'),
         tipAmount: tip,
+        // total incluye la propina (Docs/07 §4.4; ventas netas = total − propina, Docs/12 §1)
+        total: due,
         tipPct:
           fresh.total.gt(0) && tip.gt(0)
             ? tip.times(100).dividedBy(fresh.total).toDecimalPlaces(2)
