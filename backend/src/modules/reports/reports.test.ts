@@ -1,7 +1,5 @@
 // Dashboard y reportes (Docs/12) contra la base real: un día con una mesa dividida en dos cuentas
 // con descuento, un para llevar del mesero, una cancelación y un turno de caja.
-import { readdirSync, readFileSync } from 'node:fs';
-import { join } from 'node:path';
 import type { MenuResponse } from '@mise/shared/contracts/catalog';
 import type { Dashboard, ReportResult } from '@mise/shared/contracts/reports';
 import { newId } from '@mise/shared/domain/ids';
@@ -157,15 +155,6 @@ afterAll(async () => {
 });
 
 describe('capa semántica (Docs/07 §5, Docs/12 §1)', () => {
-  it('la migración tiene exactamente los .sql de backend/sql/semantic', () => {
-    const dir = join(import.meta.dirname, '..', '..', '..', 'sql', 'semantic');
-    const migrations = join(import.meta.dirname, '..', '..', '..', 'prisma', 'migrations');
-    const migration = readdirSync(migrations).find((m) => m.endsWith('_h4_semantic_views'))!;
-    const text = readFileSync(join(migrations, migration, 'migration.sql'), 'utf8');
-    for (const file of readdirSync(dir))
-      expect(text).toContain(readFileSync(join(dir, file), 'utf8'));
-  });
-
   it('día de negocio con hora de corte: 01:30 del 12 con corte 04:00 es del 11', async () => {
     // 07:30 UTC = 01:30 en Guatemala
     const [r] = await prisma.$queryRaw<{ d: Date }[]>`

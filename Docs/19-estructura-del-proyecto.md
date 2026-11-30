@@ -54,7 +54,7 @@ backend/
 │   └── migrations/        Generadas por Prisma; solo aditivas (ADR-007)
 ├── sql/
 │   └── semantic/          Vistas del esquema semantic (reportes y chatbot), un .sql por vista,
-│                          numeradas en orden; la migración h4_semantic_views las reúne
+│                          numeradas en orden; se aplican con pnpm semantic o psql (no son migraciones)
 ├── prisma.config.ts       Configuración de Prisma 7: esquema en prisma/schema, carga el .env
 └── src/
     ├── server.ts          Punto de entrada: carga el .env de la carpeta actual y escucha en 127.0.0.1
