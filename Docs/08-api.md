@@ -210,11 +210,13 @@ Si la acción requiere un permiso que el usuario no tiene, el servidor responde 
 ### 2.10 Dashboard y reportes
 | Método | Ruta | Descripción | Permiso |
 |---|---|---|---|
-| GET | `/api/dashboard/today?branchId=` | Indicadores del día + comparación | `dashboard.view_own` / `view_all` |
-| GET | `/api/reports` | Catálogo de reportes disponibles para el usuario | `reports.view` |
-| GET | `/api/reports/:code?from&to&branchId&groupBy&...` | Ejecuta el reporte (ver doc 12) | `reports.view` (+ `reports.financial` si aplica) |
-| GET | `/api/reports/:code/export?format=csv|xlsx|pdf` | Archivo descargable (streaming) | `reports.export` |
-| GET | `/api/audit-log?entity&entityId&userId&from&to` | Bitácora | `reports.audit` |
+| GET | `/api/dashboard/today?branchId=` | Indicadores del día de negocio contra el mismo día de la semana anterior hasta la misma hora (`{ value, previous, changePct }`; `changePct` null con base 0). Con `view_own` cuenta solo las mesas del mesero (RF-153) | `dashboard.view_own` / `view_all` |
+| GET | `/api/reports` | Catálogo que el usuario puede ver: `{ code, title, group, description, financial, audit, filters }`. Se ocultan RPT-033 sin propinas y RPT-050 a 052 con `recipes` apagado | `reports.view` |
+| GET | `/api/reports/options` | Día de negocio de hoy y listas para los filtros (sucursales, usuarios, cajas, categorías, tipos de orden) | `reports.view` |
+| GET | `/api/reports/:code?from&to&branchId&groupBy&orderType&categoryId&waiterId&registerId&status&userId&action&compareFrom&compareTo&onlyBelowTarget` | Ejecuta el reporte (doc 12): `{ columns: [{ key, label, type }], rows, totals, notes }`. `from`/`to` son días de negocio. Montos como string con 2 decimales | `reports.view` (+ `reports.financial` 💰 / `reports.audit` 🔒) |
+| GET | `/api/reports/:code/export?format=csv\|xlsx&separator=,\|;\|tab` + los filtros | Archivo descargable. PDF: F2 | `reports.export` |
+
+La bitácora se consulta como el reporte RPT-043 (con filtros de usuario y acción); no hay una ruta `/api/audit-log` aparte.
 
 ### 2.11 Sincronización (modo sin internet)
 | Método | Ruta | Descripción | Permiso |

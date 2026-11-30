@@ -206,6 +206,8 @@ Tareas que hizo la otra persona para no quedar bloqueada (regla 1). El dueño de
 | `sync` + `core/offline`: `sync/push` y `sync/pull`, folios temporales, regla "a cargo", conflictos y su pantalla en `admin` (P2 da el lugar en el menú), QR de pre-cuenta, registro de cortes | `reports` + `reportes`: vistas `semantic`, métricas, dashboard, reportes del MVP, CSV/XLSX |
 | `scripts/`: `desplegar.sh`, `respaldo.sh`, `restaurar-cliente.sh`, `monitor.sh` | KDS sin conexión: banner, "LLEGÓ TARDE", impresión local de la comanda desde el celular |
 
+> 🟢 **#24 Dashboard y reportes hecho (Deniscito, 2026-11-30):** vistas `semantic`, dashboard del día, los 24 reportes del MVP con CSV y Excel, y el área `/reportes`. RPT-060 a 062 (conflictos, cortes de conexión, capturas en papel) se agregan con #23, porque leen sus tablas. Sigue: #25 Operación (reasignado), KDS sin conexión y #23.
+
 **Integración H4:** PR-200 a PR-220 con 2–3 dispositivos reales, PR-020 a PR-022, PR-026, PR-302, PR-502 a PR-506. **Al cerrar H4:** revisar los supuestos SC con "Revisar en H4" (doc 16 §2b).
 
 ### H5 — Staging, pruebas y UAT (3 semanas, juntos)

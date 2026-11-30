@@ -53,7 +53,8 @@ backend/
 │   ├── schema/            Un archivo .prisma por módulo (floor.prisma, orders.prisma, ...)
 │   └── migrations/        Generadas por Prisma; solo aditivas (ADR-007)
 ├── sql/
-│   └── semantic/          Vistas del esquema semantic (reportes y chatbot), un .sql por vista
+│   └── semantic/          Vistas del esquema semantic (reportes y chatbot), un .sql por vista,
+│                          numeradas en orden; la migración h4_semantic_views las reúne
 ├── prisma.config.ts       Configuración de Prisma 7: esquema en prisma/schema, carga el .env
 └── src/
     ├── server.ts          Punto de entrada: carga el .env de la carpeta actual y escucha en 127.0.0.1
@@ -177,6 +178,7 @@ Reglas:
 | `modules/admin/` (impresoras) | `/admin/impresoras` (permiso `config.devices`): impresoras de este dispositivo y página de prueba con vista previa |
 | `core/offline/` | Outbox (`outbox.ts`, lógica pura y probada), base local IndexedDB con Dexie (`db.ts`; desde la versión 2 guarda también los borradores de pedido en `drafts`, con `draftStore`) y `runOperation`/`useOutbox` (`index.ts`). Doc 09 §4.2.1 |
 | `modules/mesero/` | `/mesero` (mapa por zonas, abrir mesa, para llevar, acciones rechazadas) y `/mesero/ocupacion/:id` (comensales, cuentas, trasladar, unir, transferir). `api/floor-api.ts` encola con `runOperation` |
+| `modules/reportes/` | `/reportes` (Hoy: dashboard del día, se actualiza cada 60 s), `/reportes/catalogo` (buscador) y `/reportes/:code` (filtros en la URL, tabla con totales, descarga). `hooks/periods.ts` calcula los periodos sobre el día de negocio que da el servidor; `hooks/cells.ts` formatea cada celda según su tipo |
 | `app/` | `StartRedirect` (`/` → emparejar, entrar o el área del dispositivo) y `AppShell` con el nombre del restaurante, el usuario y Salir; las áreas piden sesión |
 
 Dependencias: React 19, React Router, TanStack Query, Dexie (IndexedDB, `core/offline`), `@point-of-sale/receipt-printer-encoder` (ESC/POS, `core/print`), Tailwind CSS 4, `lucide-react` (íconos), `@fontsource-variable/inter`, `vite-plugin-pwa`; pruebas con Vitest + jsdom + Testing Library. Comandos: `pnpm --filter @mise/frontend dev` (puerto 5173) y `build`.

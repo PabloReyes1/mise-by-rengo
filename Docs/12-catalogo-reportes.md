@@ -125,3 +125,8 @@ Las fórmulas se implementan **una sola vez** (módulo `reports/metrics`) y se r
 4. No existen anulaciones (PA-012). Una cuenta pagada en efectivo se puede reabrir desde **otro turno** (S-28), dentro del mismo día de negocio. Las ventas quedan en el día de negocio del último cobro; el dinero devuelto se registra como `REVERSO_REAPERTURA` en el turno donde se reabrió.
 5. Las variaciones % con base 0 se muestran como "—" (no infinito).
 6. Rango "histórico" y rangos > 92 días se calculan en segundo plano (F2) y pueden usar tablas resumen diarias (`daily_sales_summary`) materializadas cada noche.
+
+## 5. Implementación (H4 #24, 2026-11-30)
+- Código en `backend/src/modules/reports` (`catalog.ts`: un objeto por reporte con sus filtros, columnas y consulta) sobre las vistas de `backend/sql/semantic`. El dashboard usa las mismas vistas.
+- Hechos los del MVP: RPT-001 a 008, 010 a 012, 020, 030 a 033, 040 a 044 y 050 a 052, con CSV y Excel. RPT-060 a 062 llegan con el modo sin internet (#23).
+- RPT-010 sin periodo B compara con el periodo anterior de la misma duración. RPT-011 busca un año hacia atrás para las comparaciones. RPT-030 crea una columna "Cobros …" por cada método usado en los turnos. Supuestos en doc 16 (SC-68, SC-69).
