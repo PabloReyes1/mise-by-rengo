@@ -3,9 +3,11 @@
 import type { FastifyPluginCallback } from 'fastify';
 import fp from 'fastify-plugin';
 import { registerIdempotency } from './idempotency.js';
+import { offlineKeyRoutes } from './offline-key.js';
 
 const plugin: FastifyPluginCallback = (app, _options, done) => {
   registerIdempotency(app);
+  void app.register(offlineKeyRoutes);
   done();
 };
 

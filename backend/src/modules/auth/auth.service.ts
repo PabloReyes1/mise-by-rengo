@@ -151,6 +151,11 @@ export async function revokeDevice(
     if (!device) throw new AppError('NOT_FOUND', 'El dispositivo no existe');
     const now = new Date();
     await tx.device.update({ where: { id }, data: { revokedAt: now } });
+    // Llave nueva para los QR de la sucursal: el dispositivo dado de baja ya no firma (Docs/09 §6.5)
+    await tx.branch.update({
+      where: { id: device.branchId },
+      data: { offlineKeyVersion: { increment: 1 } },
+    });
     await tx.deviceSession.updateMany({
       where: { deviceId: id, revokedAt: null },
       data: { revokedAt: now },

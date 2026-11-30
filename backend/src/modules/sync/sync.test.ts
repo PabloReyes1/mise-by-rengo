@@ -133,3 +133,41 @@ describe('Idempotency-Key (Docs/08 §1, Docs/09 §4.2)', () => {
     expect(await prisma.syncOperation.count()).toBe(0);
   });
 });
+
+describe('Llave de los QR entre dispositivos (Docs/09 §6.5)', () => {
+  const getKeys = (headers: Headers) =>
+    app.inject({ method: 'GET', url: '/api/sync/offline-key', headers });
+
+  it('todos los dispositivos de la sucursal reciben la misma llave', async () => {
+    const a = (await getKeys(admin)).json();
+    const b = (await getKeys(await login())).json();
+    expect(a.keys).toHaveLength(1);
+    expect(a.keys[0].version).toBe(1);
+    expect(Buffer.from(a.keys[0].key, 'base64')).toHaveLength(32);
+    expect(b).toEqual(a);
+  });
+
+  it('dar de baja un dispositivo cambia la llave y deja la anterior para leer', async () => {
+    const before = (await getKeys(admin)).json().keys[0];
+    const other = await login();
+    const res = await app.inject({
+      method: 'DELETE',
+      url: `/api/devices/${other['x-device-id']}`,
+      headers: admin,
+    });
+    expect(res.statusCode).toBe(204);
+    const after = (await getKeys(admin)).json().keys;
+    expect(after).toHaveLength(2);
+    expect(after[0].version).toBe(2);
+    expect(after[0].key).not.toBe(before.key);
+    expect(after[1]).toEqual(before);
+    // El dado de baja ya no la puede pedir
+    expect((await getKeys(other)).statusCode).toBe(403);
+  });
+
+  it('sin sesión no hay llave', async () => {
+    expect((await app.inject({ method: 'GET', url: '/api/sync/offline-key' })).statusCode).toBe(
+      401,
+    );
+  });
+});

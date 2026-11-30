@@ -3,15 +3,14 @@
 import { LogOut } from 'lucide-react';
 import { Navigate, Outlet, useNavigate } from 'react-router';
 import { usePublicConfig } from '../core/config/index.js';
-import { useOutbox } from '../core/offline/index.js';
+import { useConnectivity, useOutbox } from '../core/offline/index.js';
 import { useRealtimeConnection } from '../core/realtime/index.js';
 import { sessionStore, useDevice, useSession } from '../core/session/index.js';
 import { ConnectionIndicator } from '../core/ui/index.js';
 import type { DeviceArea } from './device-areas.js';
-import { useBrowserOnline } from './use-browser-online.js';
 
 export function AppShell({ area }: { area: DeviceArea }) {
-  const status = useBrowserOnline();
+  const status = useConnectivity();
   const device = useDevice();
   const session = useSession();
   const config = usePublicConfig();

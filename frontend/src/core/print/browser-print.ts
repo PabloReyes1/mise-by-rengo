@@ -4,6 +4,7 @@
 // instalada en el equipo (USB, red, AirPrint/Mopria en el celular). Funciona sin internet si la
 // impresora se alcanza por la red local o el cable.
 import { layoutRows, type PaperWidth, type PrintDocument, type PrintRow } from './layout.js';
+import { qrSvg } from './qr.js';
 
 function escapeHtml(text: string): string {
   return text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
@@ -27,12 +28,18 @@ export function ticketHtml(doc: PrintDocument, width: PaperWidth): string {
   const logo = doc.logoUrl
     ? `<div style="text-align:center;white-space:normal"><img src="${escapeHtml(doc.logoUrl)}" alt="" style="max-width:60%;max-height:25mm;filter:grayscale(1)"></div>`
     : '';
+  const qrs = (doc.qrCodes ?? [])
+    .map(
+      (text, i, all) =>
+        `<div style="margin:2mm auto 0;width:${width === 80 ? 50 : 44}mm;white-space:normal">${qrSvg(text, all.length > 1 ? `QR ${i + 1} de ${all.length}` : 'Código QR')}${all.length > 1 ? `<div style="text-align:center">${i + 1} de ${all.length}</div>` : ''}</div>`,
+    )
+    .join('');
   return `<!DOCTYPE html><html lang="es"><head><meta charset="utf-8"><title>${escapeHtml(doc.title)}</title>
 <style>
 @page { size: ${width}mm auto; margin: 0; }
 html, body { margin: 0; padding: 0; background: #fff; color: #000; }
 body { width: ${width === 80 ? 72 : 48}mm; padding: 2mm; font: 12px/1.25 ui-monospace, 'Courier New', monospace; white-space: pre; }
-</style></head><body>${logo}${rows}</body></html>`;
+</style></head><body>${logo}${rows}${qrs}</body></html>`;
 }
 
 /**
