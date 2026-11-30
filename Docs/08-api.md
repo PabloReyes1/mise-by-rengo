@@ -91,7 +91,7 @@ Si la acción requiere un permiso que el usuario no tiene, el servidor responde 
 | ~~GET/POST/PUT~~ | ~~`/api/printers`, `/api/devices/:id/printer-routes`~~ | **No se hacen:** con ADR-003 actualizado (2026-11-23) se imprime con el diálogo del sistema y no se configuran impresoras en Mise | — |
 | GET | `/api/license` | `config.restaurant` |
 | GET | `/api/config/logo?v=<settingsVersion>` | Público; WebP con caché de un año (SC-19) |
-| GET | `/api/bootstrap?since=<settingsVersion>` | Paquete para offline: configuración, menú (sin imágenes), mesas, roles, métodos, motivos, plantillas | Autenticado |
+| GET | `/api/bootstrap?since=<settingsVersion>` | Paquete para offline: configuración, menú (sin imágenes), mesas, roles, métodos, motivos, plantillas y `offlineKey` (firma de los QR, doc 09 §6.5; solo a dispositivos emparejados) | Autenticado |
 
 **Usuarios (H3 #21, 2026-11-23, SC-61):**
 - `GET /api/users` → `[{ id, fullName, username, email, active, hasPin, locked, roleIds, branchIds, lastLoginAt }]` (activos e inactivos). Nunca trae contraseña ni PIN.
@@ -221,7 +221,7 @@ La bitácora se consulta como el reporte RPT-043 (con filtros de usuario y acci�
 ### 2.11 Sincronización (modo sin internet)
 | Método | Ruta | Descripción | Permiso |
 |---|---|---|---|
-| POST | `/api/sync/push` | Lote ordenado de operaciones de la outbox (ver doc 09 §5) → resultado por operación | Dispositivo |
+| POST | `/api/sync/push` | Lote ordenado de operaciones de la outbox (ver doc 09 §4) → resultado por operación. Una operación con `viaQr: true` cuyo pedido o cuenta aún no existe responde `EN_ESPERA` y se aplica al llegar el original (doc 09 §6.5) | Dispositivo |
 | GET | `/api/sync/pull?sinceSeq=` | Cambios desde el último `seq` (ocupaciones, pedidos, cuentas, estado de menú) | Dispositivo |
 | POST | `/api/sync/connectivity-logs` | Registro de cortes de conexión | Dispositivo |
 | GET | `/api/sync/conflicts?status=ABIERTO` | Conflictos | `sync.resolve_conflicts` |

@@ -6,11 +6,11 @@
 
 **Objetivo:** que un corte de internet no detenga el servicio ni haga perder pedidos o pagos.
 
-**No hay servidor local en el restaurante.** El servidor está en Hetzner. Por eso, **sin internet los dispositivos no se ven entre sí**: el KDS no recibe las órdenes nuevas, los otros meseros no ven lo que hizo uno, y la caja no ve los ítems agregados por los meseros después del corte. La estrategia es de **mitigación en capas**, no de operación normal:
+**No hay servidor local en el restaurante.** El servidor está en Hetzner. Por eso, **sin internet los dispositivos no se ven entre sí**: el KDS no recibe las órdenes nuevas, los otros meseros no ven lo que hizo uno, y la caja no ve los ítems agregados por los meseros después del corte. Lo único que se pasan sin red es lo que una persona muestra en un **código QR** y otra escanea (§6.5). La estrategia es de **mitigación en capas**, no de operación normal:
 
 ```mermaid
 flowchart LR
-    A[1. Redundancia de conexión<br/>dual WAN 4G / hotspot] --> B[2. PWA offline-first<br/>IndexedDB + outbox]
+    A[1. Redundancia de conexión<br/>dual WAN 4G / hotspot] --> B[2. PWA offline-first<br/>IndexedDB + outbox<br/>+ pases por QR]
     B --> C[3. Impresión local directa<br/>comanda en papel]
     C --> D[4. Procedimiento del personal<br/>+ formato en papel]
 ```
@@ -98,7 +98,7 @@ El estado no se basa solo en `navigator.onLine` (poco fiable):
 1. **Toda** acción operativa pasa por la outbox, haya o no conexión (un solo camino de código). Con conexión se envía de inmediato.
 2. Orden estricto por `seq` del dispositivo. Una operación con error de red bloquea las siguientes (se reintenta); una con error de negocio (`4xx` no recuperable) se marca `REJECTED`, se muestra al usuario y **no** bloquea las siguientes salvo que dependan de ella (mismo `entityId` o padre).
 3. Reintentos con espera exponencial: 1 s, 2 s, 4 s… máx. 60 s, con variación aleatoria.
-4. Envío en lotes de hasta 50 operaciones por `POST /api/sync/push`; el servidor procesa en orden y responde por operación (`APLICADA`, `DUPLICADA`, `CONFLICTO`, `RECHAZADA`).
+4. Envío en lotes de hasta 50 operaciones por `POST /api/sync/push`; el servidor procesa en orden y responde por operación (`APLICADA`, `DUPLICADA`, `CONFLICTO`, `RECHAZADA` o `EN_ESPERA`, esta última solo para copias por QR, §6.5).
 5. Idempotencia en servidor: tabla `sync_operations` con `idempotency_key` como PK, registrada en la **misma transacción** que el efecto.
 6. La hora del cliente se corrige con `clockOffsetMs` (calculado con `/api/time` en la última conexión). El servidor guarda `client_at` y usa la hora corregida para las marcas de tiempo de pedidos creados offline.
 7. Al reconectar: (a) enviar la outbox completa, (b) `sync/pull` desde el último `seq`, (c) reconciliar el estado local.
@@ -126,7 +126,8 @@ El estado no se basa solo en `navigator.onLine` (poco fiable):
 | Retiros/depósitos | ✅ | |
 | Corte de caja | ✅ **provisional** (PA-042) | El turno queda `CERRADO_PROVISIONAL` con el esperado calculado con lo que conoce el dispositivo. Al sincronizar, el servidor recalcula el esperado con las operaciones de todos los dispositivos y cierra el turno (`CERRADO`). Si el esperado cambia, se crea el conflicto `CORTE_DIFERENTE` y el gerente lo revisa. El recibo de corte offline dice "PROVISIONAL — sin sincronizar" |
 | Marcar entregado | ✅ | |
-| KDS: aceptar/listo | ✅ solo sobre pedidos que ya tenía | No recibe nuevos |
+| KDS: aceptar/listo | ✅ sobre pedidos que ya tenía o que escaneó por QR | No recibe nuevos por sí solo (§6.5) |
+| Mostrar o escanear un QR (comanda, pre-cuenta, pase de mesa) | ✅ | §6.5 |
 | Marcar agotado | ✅ local | Solo afecta ese dispositivo hasta sincronizar |
 
 ### 4.4 Operaciones bloqueadas sin conexión
@@ -187,6 +188,8 @@ Caso común: la mesa la abrió el celular del mesero, pero se cobra en caja.
 | Corte provisional con esperado distinto al recalculado | Recalculo del servidor al sincronizar | El turno se cierra con el esperado del servidor; se guardan ambos valores (`CORTE_DIFERENTE`) | Sí |
 | Pago en efectivo sin turno abierto (ej. cobrado por un mesero o después de un corte provisional) | Validación | Se asocia al turno abierto de la caja principal (PA-052), que el celular conoce desde su última sincronización; si ese turno ya se cerró, se asocia al siguiente turno abierto de la caja principal y se crea conflicto | Sí |
 | Dispositivo revocado envía operaciones | `device.revoked` | Se rechazan todas | Sí (lista de operaciones rechazadas) |
+| Copia por QR cuyo original no llega en 24 h (§6.5) | `sync_pending` vencido | Nada | Sí (`QR_SIN_ORIGEN`): crear desde la copia o descartar |
+| El dispositivo que pasó una mesa por QR la siguió modificando (§6.5, uso 3) | `seq` posterior al `occupancy.handoff` | Se aplican los cambios del que la recibió; los del otro quedan en espera | Sí (`PASE_DOBLE`) |
 
 ### 6.4 Pantalla de revisión de conflictos (gerente)
 - Ruta: Administración › Sincronización › Conflictos. Insignia con el número de conflictos abiertos en la barra del gerente y de la caja.
@@ -194,6 +197,39 @@ Caso común: la mesa la abrió el celular del mesero, pero se cobra en caja.
 - Acciones: **Aceptar** (mantener), **Revertir** (revertir el pago duplicado o cancelar el ítem, con motivo), **Corregir** (mover ítems, unir ocupaciones), **Descartar** (con nota).
 - Toda resolución queda en la bitácora.
 - El corte de caja de un turno con conflictos abiertos que afecten efectivo muestra advertencia y pide confirmación del gerente.
+
+### 6.5 Traspaso por QR entre dispositivos (sin red entre ellos)
+
+> **Propuesta (2026-11-30), diseño conjunto de "KDS sin conexión" (Deniscito) y #23 (Pablito).** Pendiente de aprobar (PA-059). Amplía el QR de pre-cuenta de §6.2 (PA-044) a la comanda y, si se aprueba, al pase de una mesa.
+
+**Por qué QR y no Bluetooth ni red local.** Mise es una PWA: el navegador solo se conecta *a* un aparato Bluetooth (impresora, lector), no deja que dos celulares se conecten entre sí, y Safari en iPhone y iPad no tiene Web Bluetooth. Una red local entre dispositivos necesitaría un servidor en el restaurante (descartado, ADR-005). La cámara, en cambio, funciona en todos los dispositivos y no toca la impresión (ADR-003: diálogo del sistema).
+
+**Principio.** El QR lleva una **copia** con los mismos ULID que generó el dispositivo de origen (ADR-006). Quien la recibe la guarda en su IndexedDB marcada "por QR"; cuando el original llega del servidor (`sync/pull`), se une por id y no se duplica. Escanear dos veces el mismo QR no hace nada; un QR con `version` mayor reemplaza la copia. **El QR no cambia quién tiene la mesa a cargo** (§6.1), salvo el uso 3, que es explícito.
+
+| Uso | Origen muestra | Destino escanea | Qué hace el destino | Qué sube cada uno al servidor |
+|---|---|---|---|---|
+| **1. Comanda → cocina** | Mesero o caja, al "Enviar a cocina" sin conexión: botón "Mostrar a cocina" (QR en pantalla) y el QR impreso al pie de la comanda | KDS: botón "Escanear comanda" (cámara) o lector 2D | El pedido entra al KDS con etiqueta **"POR QR"**, el folio temporal y el sonido de pedido nuevo. Cocina puede aceptarlo y marcarlo listo | El origen sube el pedido (`order.send`). El KDS sube solo sus cambios de estado, con la copia adjunta |
+| **2. Pre-cuenta → caja** (§6.2) | Mesero: pre-cuenta impresa o en pantalla | Caja: "Cobrar pre-cuenta" | La caja toma la cuenta, la cobra e imprime el recibo con las líneas del QR | El mesero, sus pedidos; la caja, `bill.take` (con la copia) y el pago. Al unirse aplican las reglas de §6.2 |
+| **3. Pasar la mesa a otro dispositivo** *(si se aprueba, PA-059)* | Dispositivo a cargo: "Pasar mesa" | El que la recibe | Queda a cargo de la mesa en su copia. El origen la deja en solo lectura ("Pasada a C1 sin conexión") en cuanto alguien escanea y el mesero confirma "Ya la escanearon" | Los dos suben `occupancy.handoff` con el mismo `handoffId`. Si el origen sube cambios de esa mesa con `seq` posterior al pase → conflicto `PASE_DOBLE` |
+
+**Contenido del QR.**
+- Texto `MISE1:<tipo>:<parte>/<total>:<datos>`. `tipo`: `K` comanda, `P` pre-cuenta, `H` pase de mesa.
+- `datos`: JSON con claves cortas → `deflate-raw` (`CompressionStream`) → **base45**, para que el QR use el modo alfanumérico (más denso que el binario).
+- Lleva sucursal, dispositivo de origen, `offline_prefix`, hora del cliente, `version` y, por línea: `itemId`, `productId`, cantidad, precio unitario congelado, modificadores (ids) y nota. Los **nombres** no viajan: el destino los toma de su menú en caché; si un producto no está en su caché se muestra "Producto no sincronizado" con el precio.
+- **Firma:** HMAC-SHA-256 (8 bytes) con la llave `offlineKey` de la sucursal, que llega en `bootstrap` solo a dispositivos emparejados y cambia al revocar uno. Un QR sin firma válida se rechaza: "Este código no es de un dispositivo de la sucursal". Uno de otra sucursal o de hace más de 12 h pide confirmación.
+
+**Tamaño.** Estimado: un pedido de 10 líneas ocupa ~400–500 caracteres (se mide en la prueba). Un QR de hasta **~1 000 caracteres** (versión ≤ 20, corrección M) se lee bien desde una pantalla y en papel de 80 mm. Si no cabe:
+- En pantalla, el QR **va pasando por partes** cada 0.5 s y el lector las junta en cualquier orden ("2 de 3").
+- En papel, hasta 3 QR. Si es más largo, en caja se usa folio + total escrito (§6.2).
+
+**Lectura.** `BarcodeDetector` donde exista (Chrome en Android); si no (Safari, Windows), un decodificador en WebAssembly que el service worker guarda con la app para que funcione sin internet. Un **lector 2D USB o Bluetooth** (funciona como teclado) sirve en la caja o el KDS sin cámara; se empareja con el sistema operativo, así que no compite con la impresora.
+
+**En el servidor.**
+- Una operación que viene de una copia por QR (`viaQr: true`) y cuyo pedido o cuenta todavía no existe **no se rechaza**: queda `EN_ESPERA` en `sync_pending` y se aplica cuando llega el original. Así la outbox del KDS no se traba (regla 2 de §4.2).
+- Si a las **24 h** el original no llegó (celular perdido, apagado o reiniciado), se crea el conflicto `QR_SIN_ORIGEN`. El gerente puede **crear el pedido o la cuenta desde la copia** (viaja en la operación) o descartarla.
+- Cuando el original llega, el KDS quita la etiqueta "POR QR" y **no** pone "LLEGÓ TARDE" ni suena, porque cocina ya lo tenía.
+
+**Qué no hace.** No sincroniza todo entre dispositivos: cada QR es un pase puntual que alguien hace a propósito. Los otros meseros siguen sin ver lo que hizo uno (§8). El KDS solo recibe lo que se le muestra.
 
 ## 7. Autenticación sin conexión
 - Un usuario que ya inició sesión en el dispositivo sigue con su sesión (el JWT vencido se ignora offline; se refresca al reconectar). Si el refresh falla al volver (usuario desactivado/dispositivo revocado), sus operaciones offline **se aplican** pero se marcan y se genera aviso.
@@ -208,8 +244,9 @@ Caso común: la mesa la abrió el celular del mesero, pero se cobra en caja.
 | Ver menú y mesas | ✅ (último estado) | ✅ | — | — |
 | Abrir mesas y tomar pedidos | ✅ | ✅ | — | — |
 | Enviar a cocina | ✅ folio temporal | ✅ | — | — |
-| Comanda en cocina | 🖨️ Imprime directo (ePOS LAN; o BT/USB en Android) | 🖨️ Directo | ❌ No recibe pedidos nuevos | ✅ Imprime si la red local sigue arriba |
-| Ver pedidos de otros meseros | ❌ | ❌ | ❌ | — |
+| Comanda en cocina | 🖨️ Imprime directo (ePOS LAN; o BT/USB en Android) | 🖨️ Directo | 📷 Solo los que escanea por QR (§6.5) | ✅ Imprime si la red local sigue arriba |
+| Ver pedidos de otros meseros | ❌ | ❌ (salvo pre-cuentas escaneadas) | ❌ (salvo comandas escaneadas) | — |
+| Pasar comanda, pre-cuenta o mesa por QR | ✅ muestra | ✅ muestra y escanea | ✅ escanea comandas | — |
 | Aviso de "pedido listo" | ❌ (cocina avisa en voz/campana) | ❌ | ✅ Solo pedidos que ya tenía | — |
 | Pre-cuenta | ✅ impresión local | ✅ | — | — |
 | Cobrar | ✅ si tiene permiso y la cuenta es suya | ✅ cuentas propias o tomadas por QR/folio | — | — |
@@ -232,7 +269,9 @@ Caso común: la mesa la abrió el celular del mesero, pero se cobra en caja.
 | Botones bloqueados | Deshabilitados con texto "Requiere conexión" |
 | Al cerrar con pendientes | `beforeunload`: "Hay operaciones sin sincronizar. Si cierras, se enviarán cuando vuelvas a abrir la app en este dispositivo." |
 | Al volver la conexión | Toast "Conexión restablecida — sincronizando 12 operaciones" y luego "Sincronizado" o "2 conflictos para revisión" |
-| KDS sin conexión | Banner rojo grande: "SIN CONEXIÓN — usar comandas impresas" + sonido de alerta una vez |
+| KDS sin conexión | Banner rojo grande: "SIN CONEXIÓN — usar comandas impresas o escanear el QR del mesero" + botón "Escanear comanda" + sonido de alerta una vez |
+| Pedidos recibidos por QR | Etiqueta "POR QR" y folio temporal hasta que llega el original del servidor |
+| Envío a cocina sin conexión | Tras enviar, el mesero ve "Mostrar a cocina" (QR a pantalla completa, con brillo al máximo si el navegador lo permite) |
 | Pedidos sincronizados tarde | En el KDS entran con etiqueta "LLEGÓ TARDE (impreso a las 18:10)" y **sin** sonido de nuevo pedido si ya se imprimió (configurable) |
 
 ## 10. Procedimiento de contingencia del personal
@@ -241,8 +280,8 @@ Caso común: la mesa la abrió el celular del mesero, pero se cobra en caja.
 | Rol | Qué hace |
 |---|---|
 | Gerente / encargado | Confirma el corte (indicador rojo en varios dispositivos), avisa al personal, revisa que la impresora de cocina siga imprimiendo, llama al proveedor de internet. Si el corte dura > 15 min, decide pasar a papel. |
-| Mesero | Sigue tomando pedidos **en su dispositivo** y cobra sus cuentas si tiene permiso. Verifica que salga la comanda en cocina. Atiende solo **sus** mesas. Para mesas de otro mesero, se las pasa al dueño. Avisa a cocina en voz alta los pedidos urgentes. |
-| Cocina | Trabaja con las **comandas impresas** en orden de llegada. Las pega en el riel. Avisa "listo" con campana/voz. Al volver la conexión, en el KDS marca como listos los pedidos ya despachados. |
+| Mesero | Sigue tomando pedidos **en su dispositivo** y cobra sus cuentas si tiene permiso. Verifica que salga la comanda en cocina. Atiende solo **sus** mesas. Para mesas de otro mesero, se las pasa al dueño. Si cocina tiene KDS, le muestra el QR del pedido (§6.5). Avisa a cocina en voz alta los pedidos urgentes. |
+| Cocina | Trabaja con las **comandas impresas** en orden de llegada; con KDS, escanea el QR que le muestra el mesero (o el de la comanda impresa). Las pega en el riel. Avisa "listo" con campana/voz. Al volver la conexión, en el KDS marca como listos los pedidos ya despachados. |
 | Cajero | Cobra solo cuentas propias o pre-cuentas tomadas (QR/folio). Anota en el formato de papel cualquier cobro que no pueda registrar. Si termina su turno sin conexión, puede hacer un **corte provisional**; **no** puede abrir un turno nuevo ni reabrir cuentas hasta que vuelva la conexión. |
 
 ### 10.2 Si además falla el dispositivo (o la impresora)

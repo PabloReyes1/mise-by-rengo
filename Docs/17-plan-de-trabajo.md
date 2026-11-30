@@ -135,7 +135,7 @@ Tareas que hizo la otra persona para no quedar bloqueada (regla 1). El dueño de
 | 20 | Corte y reapertura (`cash`, `billing`) | Corte a ciegas, conteo por denominación configurable, diferencia, reporte impreso, corte provisional sin conexión; reabrir cuenta pagada en efectivo desde cualquier turno del día con `REVERSO_REAPERTURA` (no hay anulaciones) | Flujo (pasos 13–14) | 19 | P1 | H3 |
 | 21 | Administración completa (`admin`) | Usuarios, roles, dispositivos, impresoras y rutas, métodos de pago, motivos, tickets | Configuración | 4, 6, 11 | P2 | H3 |
 | 22 | Recetas y costeo (`recipes`) | Insumos, recetas, costo teórico, precio sugerido, margen | Gestión | 8 | P2 | H3 |
-| 23 | **Sin internet completo** (`sync` + `core/offline`) | Folios temporales, regla "a cargo", `sync/push`/`pull`, conflictos, impresión local, QR de pre-cuenta | 🚀 | 7, 12–20 | P1 | H4 |
+| 23 | **Sin internet completo** (`sync` + `core/offline`) | Folios temporales, regla "a cargo", `sync/push`/`pull`, conflictos, impresión local, QR entre dispositivos (pre-cuenta y comanda, doc 09 §6.5) | 🚀 | 7, 12–20 | P1 | H4 |
 | 24 | Dashboard y reportes (`reports` + `reportes`) | Vistas `semantic`, métricas, dashboard del día, reportes del MVP, CSV/XLSX | Gestión | 19, 22 | P2 | H4 |
 | 25 | **Operación** (`scripts/`) | `desplegar.sh`, respaldos diarios + copia externa, restauración probada, `monitor.sh` + Telegram | 🚀 | 10 | P1 | H4 |
 | 26 | Chatbot (`ai`) | Fase 2 | F2 | 24 | P2 | F2 |
@@ -204,12 +204,14 @@ Tareas que hizo la otra persona para no quedar bloqueada (regla 1). El dueño de
 
 | Persona 1 (Pablito) | Persona 2 (Deniscito) |
 |---|---|
-| `sync` + `core/offline`: `sync/push` y `sync/pull`, folios temporales, regla "a cargo", conflictos y su pantalla en `admin` (P2 da el lugar en el menú), QR de pre-cuenta, registro de cortes | `reports` + `reportes`: vistas `semantic`, métricas, dashboard, reportes del MVP, CSV/XLSX |
-| `scripts/`: `desplegar.sh`, `respaldo.sh`, `restaurar-cliente.sh`, `monitor.sh` | KDS sin conexión: banner, "LLEGÓ TARDE", impresión local de la comanda desde el celular |
+| `sync` + `core/offline`: `sync/push` y `sync/pull`, folios temporales, regla "a cargo", conflictos y su pantalla en `admin` (P2 da el lugar en el menú), QR de pre-cuenta y formato del QR (`core/offline/qr`, doc 09 §6.5), `EN_ESPERA` y `QR_SIN_ORIGEN`, registro de cortes | `reports` + `reportes`: vistas `semantic`, métricas, dashboard, reportes del MVP, CSV/XLSX |
+| `scripts/`: `desplegar.sh`, `respaldo.sh`, `restaurar-cliente.sh`, `monitor.sh` | KDS sin conexión: banner, "LLEGÓ TARDE", impresión local de la comanda desde el celular, "Mostrar a cocina" y "Escanear comanda" (cámara o lector 2D, etiqueta "POR QR") |
 
 > 🟢 **#24 Dashboard y reportes hecho (Deniscito, 2026-11-30):** vistas `semantic`, dashboard del día, los 24 reportes del MVP con CSV y Excel, y el área `/reportes`. RPT-060 a 062 (conflictos, cortes de conexión, capturas en papel) se agregan con #23, porque leen sus tablas. Sigue: #25 Operación (reasignado), KDS sin conexión y #23.
 >
 > 🟢 **#25 Operación hecho (Deniscito para Pablito, 2026-11-30):** ver §3.1. Falta probar `desplegar.sh` y la restauración real en el servidor de staging. Sigue: KDS sin conexión y #23.
+>
+> 🟡 **Diseño conjunto KDS sin conexión + #23 propuesto (Deniscito, 2026-11-30):** como Mise es una PWA, los dispositivos no pueden hablar por Bluetooth ni por la red local; sin internet se pasan la comanda, la pre-cuenta y (si se aprueba) la mesa por **QR** (doc 09 §6.5, PA-059). El formato del QR (`core/offline/qr`) es común: lo hace quien empiece primero y el otro lo usa. Espera el visto bueno de RENGO y Pablito antes de programar.
 
 **Integración H4:** PR-200 a PR-220 con 2–3 dispositivos reales, PR-020 a PR-022, PR-026, PR-302, PR-502 a PR-506. **Al cerrar H4:** revisar los supuestos SC con "Revisar en H4" (doc 16 §2b).
 

@@ -191,7 +191,7 @@ El archivo `/etc/caddy/Caddyfile` importa `/etc/caddy/clients/*.caddy` (un bloqu
 - **Estado:** Aceptado. Detalle en [09-modo-sin-internet.md](09-modo-sin-internet.md).
 - **Decisión:** Mitigación en capas: (1) router dual WAN con 4G; (2) PWA offline-first con IndexedDB (Dexie), outbox idempotente y folios temporales; (3) impresión local directa (ADR-003); (4) procedimiento de contingencia en papel.
 - **Alternativa descartada:** servidor local (on-premise) — fuera de alcance por costo de hardware, soporte y sincronización bidireccional.
-- **Limitación aceptada:** sin internet los dispositivos no se ven entre sí.
+- **Limitación aceptada:** sin internet los dispositivos no se ven entre sí. Lo único que se pasan es lo que una persona muestra en un QR y otra escanea (doc 09 §6.5, propuesta 2026-11-30); Bluetooth entre dispositivos no es posible en una PWA ni en iPhone.
 
 ### ADR-006 — Identificadores ULID generados en el dispositivo
 - **Estado:** Aceptado.
