@@ -4,6 +4,7 @@
 // por encima del contenido con los nombres, y al elegir una opción (o tocar fuera, o Esc) se contrae.
 import {
   Banknote,
+  ChartColumn,
   Calculator,
   ChefHat,
   ChevronsLeft,
@@ -77,6 +78,13 @@ const SECTIONS: {
     label: 'Roles',
     icon: ShieldCheck,
     permission: ['config.roles', 'config.discounts'],
+  },
+  // Otra área de la app (H4 #24): dashboard del día y reportes
+  {
+    to: '/reportes',
+    label: 'Reportes',
+    icon: ChartColumn,
+    permission: ['reports.view', 'dashboard.view_all'],
   },
 ];
 
