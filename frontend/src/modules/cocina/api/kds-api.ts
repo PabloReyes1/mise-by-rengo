@@ -1,10 +1,24 @@
 // Cola y acciones del KDS (Docs/08 §2.6). Dueño: Deniscito.
-// El KDS trabaja con conexión (Docs/09 §8: sin internet no recibe pedidos): las acciones van
-// directo a la API, sin outbox. Los cambios de otras pantallas llegan por tiempo real.
+// Las acciones van por la outbox (Docs/09 §4.3: "KDS: aceptar/listo ✅ sobre pedidos que ya
+// tenía"): sin conexión se ven al momento y se envían al volver. Los pedidos que cocina recibe por
+// QR viven en el dispositivo hasta que llega el original (Docs/09 §6.5, hooks/kds-offline.ts).
 import type { KdsOrder } from '@mise/shared/contracts/kitchen';
+import { qrComandaSchema, type QrComanda } from '@mise/shared/contracts/sync';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { apiFetch } from '../../../core/api/index.js';
+import { qrCopyStore, runOperation } from '../../../core/offline/index.js';
 import { realtime } from '../../../core/realtime/index.js';
+import {
+  applyAction,
+  applyToCopy,
+  copyToKdsOrder,
+  NEW_COPY,
+  reconcileActions,
+  type CopyState,
+  type KdsAction,
+  type KdsView,
+} from '../hooks/kds-offline.js';
 
 export const KDS_KEY = ['kds', 'orders'] as const;
 
@@ -19,20 +33,137 @@ export function useKdsOrders() {
   });
 }
 
-/** Reemplaza el pedido en la cola con lo que devolvió el servidor. */
-function useKdsAction<V>(path: (v: V) => string) {
+function pathOf(a: KdsAction): string {
+  if (a.kind === 'itemReady') return `/order-items/${a.itemId}/ready`;
+  return `/orders/${a.orderId}/${a.kind}`;
+}
+const LABEL: Record<KdsAction['kind'], string> = {
+  accept: 'Aceptar pedido',
+  ready: 'Pedido listo',
+  recall: 'Regresar a preparación',
+  itemReady: 'Ítem listo',
+};
+
+/** Encola la acción; con conexión responde el pedido del servidor, sin ella null. */
+async function sendAction(action: KdsAction): Promise<KdsOrder | null> {
+  const outcome = await runOperation<KdsOrder>({
+    type: `kds.${action.kind}`,
+    // En orden por pedido: si aceptar se rechaza, "listo" del mismo pedido tampoco va
+    entityId: action.orderId,
+    method: 'POST',
+    path: pathOf(action),
+    body: {},
+    label: LABEL[action.kind],
+  });
+  return outcome.status === 'applied' ? outcome.data : null;
+}
+
+/** Una acción del KDS sobre un pedido del servidor; sin conexión se ve al momento. */
+export function useKdsAction() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: (v: V) => apiFetch<KdsOrder>(path(v), { method: 'POST', body: {} }),
+    networkMode: 'always',
+    mutationFn: sendAction,
+    onMutate: (action) => {
+      qc.setQueryData<KdsOrder[]>(KDS_KEY, (list) =>
+        list?.map((o) =>
+          o.id === action.orderId ? applyAction(o, action, new Date().toISOString()) : o,
+        ),
+      );
+    },
     onSuccess: (order) => {
+      if (!order) return;
       qc.setQueryData<KdsOrder[]>(KDS_KEY, (list) =>
         list?.map((o) => (o.id === order.id ? order : o)),
       );
     },
+    onError: () => void qc.invalidateQueries({ queryKey: KDS_KEY }),
   });
 }
 
-export const useAccept = () => useKdsAction((orderId: string) => `/orders/${orderId}/accept`);
-export const useOrderReady = () => useKdsAction((orderId: string) => `/orders/${orderId}/ready`);
-export const useItemReady = () => useKdsAction((itemId: string) => `/order-items/${itemId}/ready`);
-export const useRecall = () => useKdsAction((orderId: string) => `/orders/${orderId}/recall`);
+// ---------------------------------------------------------------------------
+// Copias por QR
+// ---------------------------------------------------------------------------
+
+interface Copy {
+  payload: QrComanda;
+  state: CopyState;
+}
+
+async function loadCopies(): Promise<Copy[]> {
+  const records = await qrCopyStore.list('K');
+  return records.flatMap((r) => {
+    const payload = qrComandaSchema.safeParse(r.payload);
+    if (!payload.success) return [];
+    return [{ payload: payload.data, state: { ...NEW_COPY, ...(r.local as Partial<CopyState>) } }];
+  });
+}
+
+async function saveCopy(c: Copy): Promise<void> {
+  const previous = await qrCopyStore.get(c.payload.order.id);
+  await qrCopyStore.put({
+    id: c.payload.order.id,
+    kind: 'K',
+    payload: c.payload,
+    receivedAt: previous?.receivedAt ?? Date.now(),
+    local: { ...c.state },
+  });
+}
+
+/**
+ * Pedidos recibidos por QR que todavía no llegan del servidor. Cuando el original aparece en la
+ * cola, se envía lo que cocina hizo con la copia y la copia se borra.
+ */
+export function useQrCopies(server: KdsOrder[] | undefined) {
+  const [copies, setCopies] = useState<Copy[]>([]);
+  // Copias que se están poniendo al día (el efecto puede volver a correr mientras tanto)
+  const syncing = useRef(new Set<string>());
+  const reload = useCallback(() => void loadCopies().then(setCopies), []);
+  useEffect(reload, [reload]);
+
+  // Llegó el original: se pone al día y se borra la copia
+  useEffect(() => {
+    if (!server) return;
+    const arrived = copies.filter(
+      (c) =>
+        server.some((o) => o.id === c.payload.order.id) && !syncing.current.has(c.payload.order.id),
+    );
+    if (arrived.length === 0) return;
+    arrived.forEach((c) => syncing.current.add(c.payload.order.id));
+    void (async () => {
+      for (const c of arrived) {
+        const original = server.find((o) => o.id === c.payload.order.id)!;
+        for (const action of reconcileActions(c.state, original)) {
+          await sendAction(action).catch(() => undefined);
+        }
+        await qrCopyStore.remove(c.payload.order.id);
+        syncing.current.delete(c.payload.order.id);
+      }
+      reload();
+    })();
+  }, [server, copies, reload]);
+
+  /** Guarda una copia escaneada. Escanear de nuevo la misma ronda no borra lo que cocina hizo. */
+  const add = useCallback(
+    async (payload: QrComanda) => {
+      const existing = copies.find((c) => c.payload.order.id === payload.order.id);
+      await saveCopy({ payload, state: existing?.state ?? NEW_COPY });
+      reload();
+    },
+    [copies, reload],
+  );
+
+  const act = useCallback(
+    async (action: KdsAction) => {
+      const c = copies.find((x) => x.payload.order.id === action.orderId);
+      if (!c) return;
+      const ids = c.payload.order.items.map((i) => i.id);
+      await saveCopy({ ...c, state: applyToCopy(c.state, action, new Date().toISOString(), ids) });
+      reload();
+    },
+    [copies, reload],
+  );
+
+  const views: KdsView[] = copies.map((c) => copyToKdsOrder(c.payload, c.state));
+  return { views, add, act };
+}
