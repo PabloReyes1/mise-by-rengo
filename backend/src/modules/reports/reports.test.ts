@@ -5,7 +5,7 @@ import type { Dashboard, ReportResult } from '@mise/shared/contracts/reports';
 import { newId } from '@mise/shared/domain/ids';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { App } from '../../core/app.js';
-import { toApiId, toDbId } from '../../core/ids.js';
+import { newDbId, toApiId, toDbId } from '../../core/ids.js';
 import { createUser, prisma, setupFixture } from '../../core/test-app.js';
 import { resetDb } from '../../core/test-db.js';
 import { createPairingCode } from '../auth/index.js';
@@ -308,13 +308,51 @@ describe('dashboard del día (Docs/12 §2)', () => {
   });
 });
 
+describe('sin internet (#23): RPT-060 y RPT-061', () => {
+  it('RPT-060 lista los conflictos con su estado y RPT-061 los cortes con su duración', async () => {
+    const branch = await prisma.branch.findFirstOrThrow();
+    const device = await prisma.device.findFirstOrThrow();
+    await prisma.syncConflict.create({
+      data: {
+        id: newDbId(),
+        branchId: branch.id,
+        type: 'DIFERENCIA_DE_PAGO',
+        entities: {},
+        detail: { where: 'Mesa 5', billName: 'Cuenta 1', due: '24.00', applied: '20.00' },
+        deviceId: device.id,
+      },
+    });
+    await prisma.connectivityLog.create({
+      data: {
+        id: newDbId(),
+        deviceId: device.id,
+        branchId: branch.id,
+        offlineFrom: new Date(Date.now() - 600_000),
+        offlineTo: new Date(),
+        durationS: 600,
+        pendingOpsMax: 4,
+        networkType: '4g',
+      },
+    });
+    const c = await report('RPT-060');
+    expect(c.rows[0]).toMatchObject({
+      type: 'Cobro con otro monto',
+      where: 'Mesa 5 · Cuenta 1',
+      status: 'Por revisar',
+    });
+    const l = await report('RPT-061');
+    expect(l.rows[0]).toMatchObject({ duration: 600, pending: 4, network: '4g' });
+    expect(l.totals).toMatchObject({ duration: 600 });
+  });
+});
+
 describe('permisos y exportación', () => {
   it('el mesero no entra a reportes; el catálogo respeta 💰 y 🔒', async () => {
     expect((await get('/api/reports', waiter)).statusCode).toBe(403);
     const codes = (await get('/api/reports')).json<{ code: string }[]>().map((r) => r.code);
     expect(codes).toContain('RPT-030');
     expect(codes).toContain('RPT-043');
-    expect(codes).toHaveLength(24);
+    expect(codes).toHaveLength(26);
   });
 
   it('sin propinas, RPT-033 no aparece', async () => {

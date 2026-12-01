@@ -4,6 +4,7 @@ import { newId } from '@mise/shared/domain/ids';
 import { useSyncExternalStore } from 'react';
 import { ApiError, apiFetch } from '../api/index.js';
 import { sessionStore } from '../session/index.js';
+import { startConnectionLog } from './connection-log.js';
 import { createConnectivity, useConnectivityOf, type Connectivity } from './connectivity.js';
 import { dexieStore, requestPersistentStorage } from './db.js';
 import { refreshOfflineKeys } from './qr/index.js';
@@ -104,6 +105,13 @@ export function startOutbox(): void {
   requestPersistentStorage();
   void outbox.flush();
   connectivity.start();
+  // Registro de cortes (Docs/09 §12)
+  startConnectionLog({
+    pending: () => outbox.getSnapshot().pending.length,
+    subscribePending: (l) => outbox.subscribe(l),
+    subscribeConnectivity: (l) => connectivity.subscribe(l),
+    current: () => connectivity.get(),
+  });
   // Llaves de los QR (Docs/09 §6.5): al abrir y cada vez que vuelve la conexión
   void refreshOfflineKeys();
   sessionStore.subscribe(() => void refreshOfflineKeys());

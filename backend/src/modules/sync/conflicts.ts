@@ -4,7 +4,7 @@
 import type { Conflict, ConflictType } from '@mise/shared/contracts/sync';
 import { AppError } from '../../core/errors.js';
 import { newDbId, toApiId, toDbId } from '../../core/ids.js';
-import type { Prisma} from '../../generated/prisma/client.js';
+import type { Prisma } from '../../generated/prisma/client.js';
 import { type PrismaClient } from '../../generated/prisma/client.js';
 import { recordAudit } from '../audit/index.js';
 

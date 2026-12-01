@@ -146,3 +146,16 @@ export const conflictCountResponseSchema = z.object({ open: z.int().min(0) });
 // POST /api/sync/qr-orphans (dispositivo): una copia por QR cuyo original no llegó en 24 h
 export const QR_ORPHAN_HOURS = 24;
 export const qrOrphanRequestSchema = z.object({ payload: qrPayloadSchema });
+
+// POST /api/sync/connectivity-logs (dispositivo): cortes de conexión (Docs/09 §12, RPT-061)
+export const connectivityLogSchema = z.object({
+  id: idSchema,
+  offlineFrom: isoDateTimeSchema,
+  offlineTo: isoDateTimeSchema,
+  pendingOpsMax: z.int().min(0).max(100_000),
+  networkType: z.string().max(20).nullable(),
+});
+export type ConnectivityLogEntry = z.infer<typeof connectivityLogSchema>;
+export const connectivityLogsRequestSchema = z.object({
+  logs: z.array(connectivityLogSchema).min(1).max(100),
+});

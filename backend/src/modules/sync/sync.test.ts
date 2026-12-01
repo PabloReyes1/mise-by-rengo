@@ -217,3 +217,26 @@ describe('copias por QR sin original (Docs/09 §6.5)', () => {
     expect((await send({ ...payload, branchId: newId() })).statusCode).toBe(400);
   });
 });
+
+describe('registro de cortes de conexión (Docs/09 §12)', () => {
+  it('guarda cada corte una sola vez con su duración', async () => {
+    const log = {
+      id: newId(),
+      offlineFrom: '2026-11-30T18:00:00.000Z',
+      offlineTo: '2026-11-30T18:12:30.000Z',
+      pendingOpsMax: 7,
+      networkType: '4g',
+    };
+    const send = () =>
+      app.inject({
+        method: 'POST',
+        url: '/api/sync/connectivity-logs',
+        headers: admin,
+        payload: { logs: [log] },
+      });
+    expect((await send()).json()).toEqual({ saved: 1 });
+    expect((await send()).json()).toEqual({ saved: 0 });
+    const row = await prisma.connectivityLog.findFirstOrThrow();
+    expect(row).toMatchObject({ durationS: 750, pendingOpsMax: 7, networkType: '4g' });
+  });
+});

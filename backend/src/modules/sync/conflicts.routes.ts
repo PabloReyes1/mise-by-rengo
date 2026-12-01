@@ -3,6 +3,7 @@ import { idSchema } from '@mise/shared/contracts/common';
 import {
   conflictCountResponseSchema,
   conflictsResponseSchema,
+  connectivityLogsRequestSchema,
   listConflictsQuerySchema,
   qrOrphanRequestSchema,
   resolveConflictRequestSchema,
@@ -93,6 +94,39 @@ export const conflictRoutes: FastifyPluginCallbackZod = (app, _options, done) =>
         dedupeKey: `qr-orphan:${id}`,
       });
       return { arrived: false, created };
+    },
+  );
+
+  // Cortes de conexión del dispositivo (Docs/09 §12): reenviar los mismos no duplica
+  app.post(
+    '/api/sync/connectivity-logs',
+    {
+      preHandler: authenticate,
+      schema: {
+        body: connectivityLogsRequestSchema,
+        response: { 200: z.object({ saved: z.int() }) },
+      },
+    },
+    async (req) => {
+      const branchId = await branch(req);
+      const deviceId = toDbId(req.auth!.deviceId);
+      const rows = req.body.logs
+        .map((l) => ({ ...l, from: new Date(l.offlineFrom), to: new Date(l.offlineTo) }))
+        .filter((l) => l.to >= l.from);
+      const { count } = await prisma.connectivityLog.createMany({
+        data: rows.map((l) => ({
+          id: toDbId(l.id),
+          deviceId,
+          branchId,
+          offlineFrom: l.from,
+          offlineTo: l.to,
+          durationS: Math.round((l.to.getTime() - l.from.getTime()) / 1000),
+          pendingOpsMax: l.pendingOpsMax,
+          networkType: l.networkType,
+        })),
+        skipDuplicates: true,
+      });
+      return { saved: count };
     },
   );
 

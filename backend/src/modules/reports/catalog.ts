@@ -1042,6 +1042,91 @@ export const REPORTS: ReportDef[] = [
     },
   },
 
+  // ── Sin internet (#23, Docs/09) ───────────────────────────────────────────
+  {
+    code: 'RPT-060',
+    title: 'Conflictos de sincronización',
+    group: 'CONTROL',
+    description:
+      'Lo que pasó sin conexión y revisó (o falta revisar) el gerente: cobros por QR que no cuadran, ítems después de la pre-cuenta, copias sin original.',
+    financial: false,
+    audit: true,
+    filters: ['period', 'branch'],
+    async run(db, f) {
+      const columns = [
+        col('at', 'Fecha', 'datetime'),
+        col('type', 'Tipo', 'text'),
+        col('where', 'Mesa / folio', 'text'),
+        col('device', 'Dispositivo', 'text'),
+        col('status', 'Estado', 'text'),
+        col('resolution', 'Resolución', 'text'),
+        col('resolvedBy', 'Resolvió', 'text'),
+        col('note', 'Nota', 'text'),
+      ];
+      const data = await q(
+        db,
+        sql`SELECT c.created_at AS at,
+                   CASE c.type
+                     WHEN 'PAGO_DUPLICADO' THEN 'Cobro repetido'
+                     WHEN 'DIFERENCIA_DE_PAGO' THEN 'Cobro con otro monto'
+                     WHEN 'ITEM_EN_CUENTA_PAGADA' THEN 'Ítems después de la pre-cuenta'
+                     WHEN 'QR_SIN_ORIGEN' THEN 'Copia por QR sin original'
+                     ELSE c.type END AS type,
+                   concat_ws(' · ', c.detail->>'where', NULLIF(c.detail->>'folio', '—'), c.detail->>'billName') AS "where",
+                   d.name AS device,
+                   CASE c.status WHEN 'ABIERTO' THEN 'Por revisar' ELSE 'Resuelto' END AS status,
+                   CASE c.resolution WHEN 'ACEPTADO' THEN 'Revisado' WHEN 'DESCARTADO' THEN 'Descartado' END AS resolution,
+                   u.full_name AS "resolvedBy", c.note
+            FROM sync_conflicts c
+            LEFT JOIN devices d ON d.id = c.device_id
+            LEFT JOIN users u   ON u.id = c.resolved_by
+            WHERE c.branch_id = ANY(${f.branches}::uuid[])
+              AND semantic.business_date(c.created_at, c.branch_id) BETWEEN ${f.from}::date AND ${f.to}::date
+            ORDER BY c.created_at LIMIT ${MAX_ROWS}`,
+      );
+      return { columns, rows: shape(columns, data), totals: null, notes: cut(data) };
+    },
+  },
+  {
+    code: 'RPT-061',
+    title: 'Cortes de conexión',
+    group: 'CONTROL',
+    description:
+      'Cuándo y cuánto tiempo estuvo cada dispositivo sin conexión, y cuántas acciones llegó a guardar.',
+    financial: false,
+    audit: false,
+    filters: ['period', 'branch'],
+    async run(db, f) {
+      const columns = [
+        col('device', 'Dispositivo', 'text'),
+        col('branch', 'Sucursal', 'text'),
+        col('from', 'Inicio', 'datetime'),
+        col('to', 'Fin', 'datetime'),
+        col('duration', 'Duración', 'duration'),
+        col('pending', 'Pendientes máx.', 'integer'),
+        col('network', 'Red', 'text'),
+      ];
+      const data = await q(
+        db,
+        sql`SELECT d.name AS device, b.name AS branch, l.offline_from AS "from", l.offline_to AS "to",
+                   l.duration_s AS duration, l.pending_ops_max AS pending, l.network_type AS network
+            FROM connectivity_logs l
+            JOIN devices d  ON d.id = l.device_id
+            JOIN branches b ON b.id = l.branch_id
+            WHERE l.branch_id = ANY(${f.branches}::uuid[])
+              AND semantic.business_date(l.offline_from, l.branch_id) BETWEEN ${f.from}::date AND ${f.to}::date
+            ORDER BY l.offline_from LIMIT ${MAX_ROWS}`,
+      );
+      const rows = shape(columns, data);
+      return {
+        columns,
+        rows,
+        totals: rows.length ? totalsRow(columns, rows, ['duration']) : null,
+        notes: cut(data),
+      };
+    },
+  },
+
   // ── Rentabilidad y costeo 💰 ──────────────────────────────────────────────
   {
     code: 'RPT-050',
