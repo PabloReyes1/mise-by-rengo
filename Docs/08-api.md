@@ -91,7 +91,7 @@ Si la acción requiere un permiso que el usuario no tiene, el servidor responde 
 | ~~GET/POST/PUT~~ | ~~`/api/printers`, `/api/devices/:id/printer-routes`~~ | **No se hacen:** con ADR-003 actualizado (2026-11-23) se imprime con el diálogo del sistema y no se configuran impresoras en Mise | — |
 | GET | `/api/license` | `config.restaurant` |
 | GET | `/api/config/logo?v=<settingsVersion>` | Público; WebP con caché de un año (SC-19) |
-| GET | `/api/bootstrap?since=<settingsVersion>` | Paquete para offline: configuración, menú (sin imágenes), mesas, roles, métodos, motivos, plantillas y `offlineKey` (firma de los QR, doc 09 §6.5; solo a dispositivos emparejados) | Autenticado |
+| GET | `/api/bootstrap?since=<settingsVersion>` | Paquete para offline: configuración, menú (sin imágenes), mesas, roles, métodos, motivos, plantillas (la llave de los QR va aparte: `GET /api/sync/offline-key`) | Autenticado |
 
 **Usuarios (H3 #21, 2026-11-23, SC-61):**
 - `GET /api/users` → `[{ id, fullName, username, email, active, hasPin, locked, roleIds, branchIds, lastLoginAt }]` (activos e inactivos). Nunca trae contraseña ni PIN.
@@ -221,11 +221,15 @@ La bitácora se consulta como el reporte RPT-043 (con filtros de usuario y acci�
 ### 2.11 Sincronización (modo sin internet)
 | Método | Ruta | Descripción | Permiso |
 |---|---|---|---|
-| POST | `/api/sync/push` | Lote ordenado de operaciones de la outbox (ver doc 09 §4) → resultado por operación. Una operación con `viaQr: true` cuyo pedido o cuenta aún no existe responde `EN_ESPERA` y se aplica al llegar el original (doc 09 §6.5) | Dispositivo |
+| POST | `/api/sync/push` | Lote ordenado de operaciones de la outbox (ver doc 09 §4) → resultado por operación. | Dispositivo |
 | GET | `/api/sync/pull?sinceSeq=` | Cambios desde el último `seq` (ocupaciones, pedidos, cuentas, estado de menú) | Dispositivo |
 | POST | `/api/sync/connectivity-logs` | Registro de cortes de conexión | Dispositivo |
 | GET | `/api/sync/conflicts?status=ABIERTO` | Conflictos | `sync.resolve_conflicts` |
-| POST | `/api/sync/conflicts/:id/resolve` | `{ resolution, note }` | `sync.resolve_conflicts` |
+| POST | `/api/sync/conflicts/:id/resolve` | `{ resolution: ACEPTADO \| DESCARTADO, note }` → 204 | `sync.resolve_conflicts` |
+| GET | `/api/sync/conflicts/count` | `{ open }` para la insignia del menú | Autenticado |
+| GET | `/api/sync/offline-key` | Llaves para firmar y leer los QR: `{ branchId, keys: [{ version, key }] }` (actual y anterior; doc 09 §6.5) | Dispositivo |
+| POST | `/api/sync/qr-orphans` | `{ payload }` (la copia por QR): si el original no existe crea `QR_SIN_ORIGEN` una sola vez → `{ arrived, created }` | Dispositivo |
+| POST | `/api/sync/connectivity-logs` | `{ logs: [{ id, offlineFrom, offlineTo, pendingOpsMax, networkType }] }` (hasta 100; reenviar no duplica) → `{ saved }` | Dispositivo |
 
 ### 2.12 Chatbot de IA
 | Método | Ruta | Descripción | Permiso |
