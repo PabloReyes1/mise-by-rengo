@@ -22,6 +22,8 @@ const HTTP_STATUS = {
   TABLE_OCCUPIED: 409,
   SHIFT_ALREADY_OPEN: 409,
   BILL_PAID: 409,
+  // Cobro por QR: los ítems de la pre-cuenta todavía no llegan del mesero (Docs/09 §6.5)
+  QR_ITEMS_PENDING: 409,
   ITEM_ALREADY_ASSIGNED: 409,
   PRODUCT_SOLD_OUT: 409,
   CONFLICT_REGISTERED: 409,

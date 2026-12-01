@@ -4,6 +4,7 @@
 // el cobro se envía con `fromQr`; si no cuadra, el servidor deja el conflicto para el gerente.
 // A las 24 h sin que aparezca, la copia se manda al gerente (QR_SIN_ORIGEN).
 import type { Bill, PaymentMethod } from '@mise/shared/contracts/billing';
+import type { Order } from '@mise/shared/contracts/orders';
 import { QR_ORPHAN_HOURS, qrPrecuentaSchema, type QrPrecuenta } from '@mise/shared/contracts/sync';
 import { newId } from '@mise/shared/domain/ids';
 import { useQuery } from '@tanstack/react-query';
@@ -74,14 +75,23 @@ async function save(p: QrPrecheck, receivedAt = Date.now()): Promise<void> {
 async function trySend(p: QrPrecheck, receivedAt: number): Promise<QrPrecheck | null> {
   const bill = p.payload.bill;
   let bills: Bill[];
+  let orders: Order[];
   try {
-    bills = await apiFetch<Bill[]>(`/occupancies/${bill.occupancyId}/bills`);
+    [bills, orders] = await Promise.all([
+      apiFetch<Bill[]>(`/occupancies/${bill.occupancyId}/bills`),
+      apiFetch<Order[]>(`/occupancies/${bill.occupancyId}/orders`),
+    ]);
   } catch (error) {
     if (!(error instanceof ApiError) || error.code !== 'NOT_FOUND') return p;
     bills = [];
+    orders = [];
   }
   const current = bills.find((b) => b.id === bill.id);
-  if (!current) {
+  // La cuenta puede existir (se abrió con conexión) sin los ítems que el mesero envió después sin
+  // conexión: se espera a que estén todos los de la pre-cuenta
+  const onServer = new Set(orders.flatMap((o) => o.items.map((i) => i.id)));
+  const complete = bill.items.every((i) => onServer.has(i.id));
+  if (!current || !complete) {
     // Todavía no llega del celular del mesero; a las 24 h se manda al gerente
     if (Date.now() - receivedAt < QR_ORPHAN_HOURS * 3_600_000 || p.status !== 'ESPERANDO') return p;
     const res = await apiFetch<{ arrived: boolean }>('/sync/qr-orphans', {
@@ -116,6 +126,8 @@ async function trySend(p: QrPrecheck, receivedAt: number): Promise<QrPrecheck | 
     return null;
   } catch (error) {
     if (error instanceof OutboxRejectedError) {
+      // Carrera con el celular del mesero: se vuelve a intentar en la próxima revisión
+      if (error.code === 'QR_ITEMS_PENDING') return p;
       return { ...p, status: 'RECHAZADO', error: error.message };
     }
     return p;

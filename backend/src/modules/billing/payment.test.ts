@@ -376,6 +376,19 @@ describe('cobro de una pre-cuenta tomada por QR (Docs/09 §6.2 y §6.5)', () => 
     expect(list[0].summary).toContain('Q12.00');
   });
 
+  it('si los ítems de la pre-cuenta todavía no llegan, no se cobra (QR_ITEMS_PENDING)', async () => {
+    const { bill } = await tableWithCoffee('25');
+    const res = await post(`/api/bills/${bill.id}/pay`, {
+      tipAmount: '0.00',
+      payments: [card('24.00')],
+      version: 0,
+      fromQr: { total: '24.00', itemIds: [...(await itemsOf(bill.id)), newId()] },
+    });
+    expect(res.statusCode).toBe(409);
+    expect(res.json().error.code).toBe('QR_ITEMS_PENDING');
+    expect(await conflicts()).toEqual([]);
+  });
+
   it('si se cobró otro monto, se registra como se cobró y queda DIFERENCIA_DE_PAGO', async () => {
     const { bill } = await tableWithCoffee('22');
     const res = await post(`/api/bills/${bill.id}/pay`, {

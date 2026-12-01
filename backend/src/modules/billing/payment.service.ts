@@ -165,6 +165,15 @@ async function moveItemsAddedAfterQr(
   actor: Actor,
 ): Promise<void> {
   const inQr = new Set(itemIds.map(toDbId));
+  // Los ítems de la pre-cuenta tienen que haber llegado (el celular del mesero ya subió lo suyo);
+  // si no, cobrar cerraría la cuenta sin ellos
+  const arrived = await tx.orderItem.count({ where: { id: { in: [...inQr] } } });
+  if (arrived < inQr.size)
+    throw new AppError(
+      'QR_ITEMS_PENDING',
+      'La pre-cuenta tiene ítems que todavía no llegan del celular del mesero',
+      { missing: inQr.size - arrived },
+    );
   const later = (
     await tx.orderItem.findMany({
       where: { billId: bill.id, status: { not: 'CANCELADO' } },
