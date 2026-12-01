@@ -69,6 +69,23 @@ export const deviceUsersQuerySchema = z.object({
 });
 export const deviceUsersResponseSchema = z.array(z.object({ id: idSchema, fullName: z.string() }));
 
+/**
+ * GET /api/auth/pin-cache (Docs/09 §7): solo cajas y administración. Hash argon2id del PIN y
+ * permisos de cada usuario con PIN de la sucursal, para validar la 🔑 sin conexión. El servidor
+ * vuelve a validar el PIN y el permiso al sincronizar.
+ */
+export const pinCacheResponseSchema = z.object({
+  users: z.array(
+    z.object({
+      id: idSchema,
+      fullName: z.string(),
+      pinHash: z.string(),
+      permissions: z.array(z.string()),
+    }),
+  ),
+});
+export type PinCacheResponse = z.infer<typeof pinCacheResponseSchema>;
+
 /** Autorización 🔑 en la misma petición (Docs/08 §1): vale para una sola acción. */
 export const authorizationSchema = z.object({ userId: idSchema, pin: pinSchema });
 export type Authorization = z.infer<typeof authorizationSchema>;

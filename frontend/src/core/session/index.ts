@@ -9,6 +9,8 @@ import { apiFetch, configureApi } from '../api/index.js';
 export {
   AuthorizationDialog,
   authorizationRequired,
+  configureOfflineAuthorization,
+  type OfflineAuthorization,
   useAuthorizationPrompt,
   type AuthorizationDialogProps,
   type AuthorizationRequest,

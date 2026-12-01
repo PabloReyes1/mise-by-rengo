@@ -5,6 +5,7 @@ import { resetDb } from '../../core/test-db.js';
 import { createUser, prisma, setupFixture } from '../../core/test-app.js';
 import { authorize, createPairingCode } from './index.js';
 import { toDbId } from '../../core/ids.js';
+import { verifySecret } from '../../core/secrets.js';
 
 let app: App;
 let branchId: string;
@@ -357,5 +358,33 @@ describe('límite de intentos (fuerza bruta del código de 6 dígitos)', () => {
     const res = await limited.app.inject({ method: 'POST', url: '/api/devices/pair', payload });
     expect(res.statusCode).toBe(429);
     expect(res.json().error.code).toBe('RATE_LIMITED');
+  });
+});
+
+describe('🔑 sin conexión: pin_cache (Docs/09 §7)', () => {
+  it('la caja recibe los hash de PIN y los permisos; el celular de mesero no', async () => {
+    await createUser('ana', 'Mesero', { pin: '1234' });
+    const caja = await pair('CASH', 'Caja 1');
+    const s = await session(caja);
+    const res = await app.inject({
+      method: 'GET',
+      url: '/api/auth/pin-cache',
+      headers: { ...bearer(caja, s), ...deviceHeaders(caja) },
+    });
+    expect(res.statusCode).toBe(200);
+    const ana = res.json().users.find((u: { fullName: string }) => u.fullName === 'ana');
+    expect(ana.pinHash).toMatch(/^\$argon2id\$/);
+    expect(await verifySecret(ana.pinHash, '1234')).toBe(true);
+    expect(ana.permissions).toContain('order.create');
+    expect(ana.permissions).not.toContain('table.transfer_waiter');
+
+    const cel = await pair('WAITER', 'Celular');
+    const s2 = await session(cel);
+    const no = await app.inject({
+      method: 'GET',
+      url: '/api/auth/pin-cache',
+      headers: { ...bearer(cel, s2), ...deviceHeaders(cel) },
+    });
+    expect(no.statusCode).toBe(403);
   });
 });

@@ -352,6 +352,42 @@ export async function deviceUsers(prisma: PrismaClient, device: DeviceRow, permi
   return users.map((u) => ({ id: toApiId(u.id), fullName: u.fullName }));
 }
 
+/**
+ * Datos para validar la 🔑 sin conexión (Docs/09 §7, `pin_cache`). Solo en cajas y equipos de
+ * administración: un celular de mesero no los recibe.
+ */
+export async function pinCache(prisma: PrismaClient, device: DeviceRow) {
+  if (device.type !== 'CASH' && device.type !== 'ADMIN') {
+    throw new AppError('FORBIDDEN', 'Solo las cajas guardan los PIN para autorizar sin conexión');
+  }
+  const users = await prisma.user.findMany({
+    where: {
+      active: true,
+      pinHash: { not: null },
+      branches: { some: { branchId: device.branchId } },
+    },
+    orderBy: { fullName: 'asc' },
+    select: {
+      id: true,
+      fullName: true,
+      pinHash: true,
+      roles: {
+        select: { role: { select: { permissions: { select: { permissionCode: true } } } } },
+      },
+    },
+  });
+  return {
+    users: users.map((u) => ({
+      id: toApiId(u.id),
+      fullName: u.fullName,
+      pinHash: u.pinHash!,
+      permissions: [
+        ...new Set(u.roles.flatMap((r) => r.role.permissions.map((p) => p.permissionCode))),
+      ].sort(),
+    })),
+  };
+}
+
 export async function refreshSession(
   prisma: PrismaClient,
   env: Env,

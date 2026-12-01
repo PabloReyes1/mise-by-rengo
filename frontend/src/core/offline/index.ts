@@ -3,11 +3,17 @@
 import { newId } from '@mise/shared/domain/ids';
 import { useSyncExternalStore } from 'react';
 import { ApiError, apiFetch } from '../api/index.js';
-import { sessionStore } from '../session/index.js';
+import { configureOfflineAuthorization, sessionStore } from '../session/index.js';
 import { startConnectionLog } from './connection-log.js';
 import { createConnectivity, useConnectivityOf, type Connectivity } from './connectivity.js';
 import { dexieStore, requestPersistentStorage } from './db.js';
 import { refreshOfflineKeys } from './qr/index.js';
+import {
+  offlineAuthorizers,
+  refreshPinCache,
+  routePermission,
+  verifyOfflinePin,
+} from './pin-cache.js';
 import { realtime } from '../realtime/index.js';
 
 export { draftStore, qrCopyStore, type QrCopyRecord } from './db.js';
@@ -96,6 +102,18 @@ export function useConnectivity(): Connectivity {
   return useConnectivityOf(connectivity);
 }
 
+function isOffline(): boolean {
+  return (
+    connectivity.get() === 'offline' || (typeof navigator !== 'undefined' && !navigator.onLine)
+  );
+}
+
+configureOfflineAuthorization({
+  offline: isOffline,
+  users: offlineAuthorizers,
+  verify: verifyOfflinePin,
+});
+
 let started = false;
 
 /** Arranca la cola una sola vez: envía lo que quedó de la sesión anterior y escucha la red. */
@@ -113,12 +131,21 @@ export function startOutbox(): void {
     current: () => connectivity.get(),
   });
   // Llaves de los QR (Docs/09 §6.5): al abrir y cada vez que vuelve la conexión
+  // y los PIN para la 🔑 sin conexión en las cajas (Docs/09 §7)
   void refreshOfflineKeys();
-  sessionStore.subscribe(() => void refreshOfflineKeys());
-  setInterval(() => void refreshOfflineKeys(), 3_600_000);
+  void refreshPinCache();
+  sessionStore.subscribe(() => {
+    void refreshOfflineKeys();
+    void refreshPinCache();
+  });
+  setInterval(() => {
+    void refreshOfflineKeys();
+    void refreshPinCache();
+  }, 3_600_000);
   connectivity.subscribe((now, before) => {
     if (now === 'online' && before !== 'online') {
       void refreshOfflineKeys();
+      void refreshPinCache();
       void outbox.retryNow();
     }
   });
@@ -161,6 +188,22 @@ export async function runOperation<T>(
   input: Omit<NewOutboxOp, 'idempotencyKey' | 'userId' | 'deviceId'>,
 ): Promise<OperationOutcome<T>> {
   startOutbox();
+  // Sin conexión el servidor no puede pedir la 🔑: si falta el permiso de la ruta, se pide aquí
+  // antes de guardar la acción (Docs/09 §7) y la pantalla abre la ventana como si viniera del servidor
+  const permission = routePermission(input.method, input.path);
+  const body = input.body as { authorization?: unknown } | undefined;
+  if (
+    permission &&
+    isOffline() &&
+    !body?.authorization &&
+    !sessionStore.getSession()?.permissions.includes(permission)
+  ) {
+    throw new OutboxRejectedError({
+      code: 'AUTHORIZATION_REQUIRED',
+      message: 'Esta acción requiere autorización',
+      details: { permission },
+    });
+  }
   const { seq, result } = await outbox.enqueue<T>({
     ...input,
     idempotencyKey: newId(),

@@ -8,6 +8,7 @@ import {
   pairDeviceResponseSchema,
   pairingCodeRequestSchema,
   pairingCodeResponseSchema,
+  pinCacheResponseSchema,
   pinLoginRequestSchema,
   refreshRequestSchema,
   sessionResponseSchema,
@@ -32,6 +33,7 @@ import {
   loginWithPin,
   logout,
   pairDevice,
+  pinCache,
   refreshSession,
   revokeDevice,
 } from './auth.service.js';
@@ -154,6 +156,13 @@ export const authRoutes: FastifyPluginCallbackZod = (app, _options, done) => {
       schema: { querystring: deviceUsersQuerySchema, response: { 200: deviceUsersResponseSchema } },
     },
     async (req) => deviceUsers(prisma, await device(req), req.query.permission),
+  );
+
+  // 🔑 sin conexión (Docs/09 §7): la caja guarda los hash de PIN para validar localmente
+  app.get(
+    '/api/auth/pin-cache',
+    { preHandler: [authenticate], schema: { response: { 200: pinCacheResponseSchema } } },
+    async (req) => pinCache(prisma, await device(req)),
   );
 
   app.post(

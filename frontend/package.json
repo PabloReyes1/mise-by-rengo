@@ -14,6 +14,7 @@
     "@point-of-sale/receipt-printer-encoder": "^4.0.1",
     "@tanstack/react-query": "^5.107.1",
     "dexie": "^4.0.11",
+    "hash-wasm": "4.12.0",
     "jsqr": "1.4.0",
     "lucide-react": "^1.72.0",
     "react": "^19.3.1",

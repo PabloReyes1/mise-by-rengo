@@ -2,13 +2,28 @@
 // 403 AUTHORIZATION_REQUIRED, otra persona presente que sí tiene el permiso elige su nombre y
 // escribe su PIN en este mismo dispositivo, y la acción se repite con { authorization }.
 // Vale para una sola acción. Está en core/ porque la usan varios módulos (mesero, caja, admin).
-// Sin conexión (H4) el PIN se validará contra pin_cache (Docs/09 §7).
+// Sin conexión (H4) la lista de quién autoriza y el PIN salen del pin_cache de la caja (Docs/09 §7):
+// core/offline lo registra con configureOfflineAuthorization (session no importa offline).
 import type { Authorization } from '@mise/shared/contracts/auth';
 import { useQuery } from '@tanstack/react-query';
 import { ArrowLeft, KeyRound } from 'lucide-react';
 import { useCallback, useState, type ReactNode } from 'react';
 import { apiFetch } from '../api/index.js';
 import { Button, Modal, NumericKeypad } from '../ui/index.js';
+
+/** 🔑 sin conexión: lo da core/offline (pin_cache). */
+export interface OfflineAuthorization {
+  /** Sin conexión ahora */
+  offline: () => boolean;
+  users: (permission: string) => Promise<{ id: string; fullName: string }[]>;
+  /** Lanza un Error con el mensaje si el PIN no vale */
+  verify: (userId: string, pin: string, permission: string) => Promise<void>;
+}
+
+let offlineAuth: OfflineAuthorization | null = null;
+export function configureOfflineAuthorization(provider: OfflineAuthorization | null): void {
+  offlineAuth = provider;
+}
 
 /** Qué se pide autorizar: el permiso que falta y la acción en palabras ("Unir la mesa 6"). */
 export interface AuthorizationRequest {
@@ -82,12 +97,18 @@ function AuthorizationForm({
   const [error, setError] = useState<string | null>(null);
   const [sending, setSending] = useState(false);
 
+  // Sin conexión: quién autoriza sale de lo guardado en esta caja (pin_cache)
+  const offline = offlineAuth?.offline() ?? false;
   const users = useQuery({
-    queryKey: ['auth', 'device-users', permission],
+    queryKey: ['auth', 'device-users', permission, offline ? 'offline' : 'online'],
     queryFn: () =>
-      apiFetch<{ id: string; fullName: string }[]>(
-        `/auth/device-users?permission=${encodeURIComponent(permission)}`,
-      ),
+      offline && offlineAuth
+        ? offlineAuth.users(permission)
+        : apiFetch<{ id: string; fullName: string }[]>(
+            `/auth/device-users?permission=${encodeURIComponent(permission)}`,
+          ),
+    networkMode: 'always',
+    gcTime: 0,
   });
 
   // Si solo una persona puede autorizar, se va directo a su PIN
@@ -100,6 +121,8 @@ function AuthorizationForm({
     setSending(true);
     setError(null);
     try {
+      // Sin conexión el PIN se valida aquí; el servidor lo vuelve a validar al sincronizar
+      if (offline && offlineAuth) await offlineAuth.verify(userId, pin, permission);
       await onAuthorize({ userId, pin });
       onDone();
     } catch (e) {
@@ -116,12 +139,18 @@ function AuthorizationForm({
         <h3 className="text-base font-semibold">¿Quién autoriza?</h3>
         {users.isPending && <p className="text-base text-secondary">Cargando…</p>}
         {users.error && <AuthError message={errorMessage(users.error)} />}
-        {users.data?.length === 0 && (
-          <p className="text-base">
-            Nadie con PIN en esta sucursal puede autorizar esta acción. Pide al gerente que la haga
-            desde su usuario.
-          </p>
-        )}
+        {users.data?.length === 0 &&
+          (offline ? (
+            <p className="text-base">
+              Sin conexión solo se puede autorizar en una caja que ya tenga los PIN guardados. Hazlo
+              desde la caja o espera a que vuelva la conexión.
+            </p>
+          ) : (
+            <p className="text-base">
+              Nadie con PIN en esta sucursal puede autorizar esta acción. Pide al gerente que la
+              haga desde su usuario.
+            </p>
+          ))}
         <ul className="grid grid-cols-2 gap-2">
           {users.data?.map((u) => (
             <li key={u.id}>
