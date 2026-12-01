@@ -1,6 +1,6 @@
 // Catálogo de reportes del MVP (Docs/12 §3, Docs/15: RPT-001 a 008, 010 a 012, 020, 030 a 033,
 // 040 a 044 y 050 a 052). Cada reporte declara sus filtros (RF-171), sus columnas y su consulta
-// sobre el esquema semantic. RPT-060 a 062 llegan con el modo sin internet (#23).
+// sobre el esquema semantic. RPT-060 a 062 son del modo sin internet (#23).
 // Dueño: Deniscito (H4 #24).
 import type { ReportColumn, ReportInfo, ReportRow } from '@mise/shared/contracts/reports';
 import { Prisma, type PrismaClient } from '../../generated/prisma/client.js';
@@ -1122,6 +1122,56 @@ export const REPORTS: ReportDef[] = [
         columns,
         rows,
         totals: rows.length ? totalsRow(columns, rows, ['duration']) : null,
+        notes: cut(data),
+      };
+    },
+  },
+
+  {
+    code: 'RPT-062',
+    title: 'Capturas de contingencia (papel)',
+    group: 'CONTROL',
+    description:
+      'Comandas del talonario de papel que se pasaron al sistema al volver: con su hora real, quién la capturó y el folio que recibió.',
+    financial: false,
+    audit: false,
+    filters: ['period', 'branch'],
+    async run(db, f) {
+      const columns = [
+        col('number', 'Nº talonario', 'integer'),
+        col('at', 'Fecha real', 'datetime'),
+        col('place', 'Mesa / para llevar', 'text'),
+        col('waiter', 'Mesero', 'text'),
+        col('capturedBy', 'Capturó', 'text'),
+        col('folio', 'Folio asignado', 'text'),
+        col('status', 'Estado', 'text'),
+        col('total', 'Total', 'money'),
+      ];
+      const data = await q(
+        db,
+        sql`SELECT o.paper_number AS number, o.paper_at AS at,
+                   coalesce(o.customer_name, t.name) AS place,
+                   w.full_name AS waiter,
+                   (SELECT u.full_name FROM orders r JOIN users u ON u.id = r.sent_by
+                     WHERE r.occupancy_id = o.id ORDER BY r.round_number LIMIT 1) AS "capturedBy",
+                   string_agg(b.folio, ', ' ORDER BY b.folio) AS folio,
+                   CASE WHEN bool_and(b.status = 'PAGADA') THEN 'Cobrada' ELSE 'Por cobrar' END AS status,
+                   coalesce(sum(b.total), 0) AS total
+            FROM occupancies o
+            JOIN order_types t ON t.id = o.order_type_id
+            JOIN users w       ON w.id = o.waiter_id
+            LEFT JOIN bills b  ON b.occupancy_id = o.id AND b.status <> 'ELIMINADA'
+            WHERE o.paper_number IS NOT NULL
+              AND o.branch_id = ANY(${f.branches}::uuid[])
+              AND semantic.business_date(o.paper_at, o.branch_id) BETWEEN ${f.from}::date AND ${f.to}::date
+            GROUP BY o.id, t.name, w.full_name
+            ORDER BY o.paper_number LIMIT ${MAX_ROWS}`,
+      );
+      const rows = shape(columns, data);
+      return {
+        columns,
+        rows,
+        totals: rows.length ? totalsRow(columns, rows, ['total']) : null,
         notes: cut(data),
       };
     },

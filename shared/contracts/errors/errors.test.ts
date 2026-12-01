@@ -15,8 +15,8 @@ describe('códigos de error (doc 08 §1)', () => {
     expect(httpStatusFor('INTERNAL_ERROR')).toBe(500);
   });
 
-  it('incluye los 35 códigos de la tabla del doc 08, sin repetidos', () => {
-    expect(ERROR_CODES).toHaveLength(35);
+  it('incluye los 36 códigos de la tabla del doc 08, sin repetidos', () => {
+    expect(ERROR_CODES).toHaveLength(36);
     expect(new Set(ERROR_CODES).size).toBe(ERROR_CODES.length);
   });
 });

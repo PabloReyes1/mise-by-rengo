@@ -163,7 +163,12 @@ async function closeIfPaid(tx: Tx, occupancyId: string, now: Date): Promise<bool
 }
 
 /** "Mesa 5" o "Para llevar" para los conflictos. */
-async function placeName(tx: Tx, occupancy: { tableId: string | null }): Promise<string> {
+async function placeName(
+  tx: Tx,
+  occupancy: { tableId: string | null; customerName: string | null; paperNumber: number | null },
+): Promise<string> {
+  // Captura de papel: "Mesa 4 · papel Nº 12"
+  if (occupancy.paperNumber !== null && occupancy.customerName) return occupancy.customerName;
   if (!occupancy.tableId) return 'Para llevar';
   const table = await tx.diningTable.findUnique({
     where: { id: occupancy.tableId },
@@ -390,7 +395,9 @@ export async function payBill(
           fresh.total.gt(0) && tip.gt(0)
             ? tip.times(100).dividedBy(fresh.total).toDecimalPlaces(2)
             : null,
-        paidAt: now,
+        // Captura de contingencia (Docs/09 §10.2): la venta cuenta en el día y la hora del papel; el
+        // efectivo va al turno abierto de la caja que la captura
+        paidAt: occupancy.paperAt ?? now,
         paidBy: toDbId(actor.userId),
         cashRegisterId: register?.register.id ?? null,
         shiftId: register?.shift?.id ?? null,

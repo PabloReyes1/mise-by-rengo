@@ -116,9 +116,17 @@ const productInclude = {
 } satisfies Prisma.ProductInclude;
 type ProductRow = Prisma.ProductGetPayload<{ include: typeof productInclude }>;
 
-function assertSellable(p: { id: string; name: string; status: string } | undefined, id: string) {
+/**
+ * En una captura de papel (`paper`) ya se vendió: se acepta aunque hoy esté agotado, y los mínimos
+ * de modificadores y combos no se exigen (en el papel van escritos en la nota).
+ */
+function assertSellable(
+  p: { id: string; name: string; status: string } | undefined,
+  id: string,
+  paper = false,
+) {
   if (!p) throw new AppError('VALIDATION_ERROR', 'El producto no existe', { productId: id });
-  if (p.status !== 'ACTIVE') {
+  if (p.status !== 'ACTIVE' && !paper) {
     throw new AppError('PRODUCT_SOLD_OUT', `${p.name} no está disponible`, {
       productId: toApiId(p.id),
     });
@@ -133,6 +141,7 @@ function assertSellable(p: { id: string; name: string; status: string } | undefi
 function checkModifiers(
   product: ProductRow,
   chosen: { modifierId: string; priceDelta: string }[],
+  paper = false,
 ): { modifierId: string; name: string; priceDelta: Prisma.Decimal }[] {
   const byId = new Map(
     product.modifierGroups.flatMap((pg) => pg.group.modifiers.map((m) => [m.id, m] as const)),
@@ -145,7 +154,7 @@ function checkModifiers(
         modifierId: c.modifierId,
       });
     }
-    if (m.status !== 'ACTIVE') {
+    if (m.status !== 'ACTIVE' && !paper) {
       throw new AppError('PRODUCT_SOLD_OUT', `${m.name} no está disponible`, {
         modifierId: c.modifierId,
       });
@@ -159,7 +168,7 @@ function checkModifiers(
   }
   for (const { group } of product.modifierGroups) {
     const count = result.filter((r) => r.groupId === group.id).length;
-    const min = Math.max(group.minSelect, group.required ? 1 : 0);
+    const min = paper ? 0 : Math.max(group.minSelect, group.required ? 1 : 0);
     if (count < min || count > group.maxSelect) {
       throw new AppError(
         'MODIFIER_RULES',
@@ -176,11 +185,11 @@ function checkModifiers(
 type ItemInput = SendOrderRequest['items'][number];
 
 /** Valida un ítem y arma lo que se guarda: snapshots, total de modificadores y de la línea. */
-function buildItem(item: ItemInput, products: Map<string, ProductRow>) {
+function buildItem(item: ItemInput, products: Map<string, ProductRow>, paper = false) {
   const product = products.get(toDbId(item.productId));
-  assertSellable(product, item.productId);
+  assertSellable(product, item.productId, paper);
   const p = product!;
-  const modifiers = checkModifiers(p, item.modifiers);
+  const modifiers = checkModifiers(p, item.modifiers, paper);
 
   if (!p.isCombo && item.components.length > 0) {
     throw new AppError('VALIDATION_ERROR', `${p.name} no es un combo`, {
@@ -202,18 +211,18 @@ function buildItem(item: ItemInput, products: Map<string, ProductRow>) {
       });
     }
     const option = products.get(toDbId(c.productId));
-    assertSellable(option, c.productId);
+    assertSellable(option, c.productId, paper);
     return {
       comboGroupId: group.id,
       productId: option!.id,
       name: option!.name,
       priceDelta: new D(c.priceDelta),
-      modifiers: checkModifiers(option!, c.modifiers),
+      modifiers: checkModifiers(option!, c.modifiers, paper),
     };
   });
   for (const group of p.comboGroups) {
     const count = components.filter((c) => c.comboGroupId === group.id).length;
-    if (count < group.minSelect || count > group.maxSelect) {
+    if ((count < group.minSelect && !paper) || count > group.maxSelect) {
       throw new AppError('MODIFIER_RULES', `${p.name}: revisa "${group.name}"`, {
         productId: item.productId,
         comboGroupId: toApiId(group.id),
@@ -298,7 +307,12 @@ export async function sendOrder(
           })
         ).map((p) => [p.id, p]),
       );
-      const built = input.items.map((item) => ({ item, ...buildItem(item, products) }));
+      // Captura de contingencia (Docs/09 §10.2): ya se sirvió; entra entregada con la hora del papel
+      const paperAt = occupancy.paperAt;
+      const built = input.items.map((item) => ({
+        item,
+        ...buildItem(item, products, paperAt !== null),
+      }));
       // Costo teórico congelado en la venta (RF-139): cambiar costos después no altera esta venta
       const unitCosts: (Prisma.Decimal | null)[] = [];
       for (const b of built) {
@@ -331,7 +345,15 @@ export async function sendOrder(
           folio: await nextFolio(tx, branchId, 'ORDER'),
           tempFolio: input.tempFolio ?? null,
           sentBy: toDbId(actor.userId),
-          sentAt: now,
+          sentAt: paperAt ?? now,
+          ...(paperAt
+            ? {
+                source: 'PAPER',
+                status: 'ENTREGADO',
+                deliveredAt: paperAt,
+                deliveredBy: toDbId(actor.userId),
+              }
+            : {}),
           syncedLate: input.tempFolio !== undefined,
           createdDeviceId: toDbId(actor.deviceId),
           items: {
@@ -346,6 +368,7 @@ export async function sendOrder(
               lineTotal: totals.lineTotal,
               unitCostSnapshot: unitCosts[i],
               note: item.note ? item.note : null,
+              ...(paperAt ? { status: 'ENTREGADO' } : {}),
               createdDeviceId: toDbId(actor.deviceId),
               modifiers: {
                 create: modifiers.map((m) => ({

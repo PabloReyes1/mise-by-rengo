@@ -4,7 +4,14 @@
 import type { CashMovement, CashRegister, ShiftDetail } from '@mise/shared/contracts/cash';
 import { newId } from '@mise/shared/domain/ids';
 import type { ShiftReport } from '@mise/shared/contracts/cash';
-import { ArrowDownToLine, ArrowUpFromLine, Calculator, LockOpen, Printer } from 'lucide-react';
+import {
+  ArrowDownToLine,
+  ArrowUpFromLine,
+  Calculator,
+  LockOpen,
+  NotebookPen,
+  Printer,
+} from 'lucide-react';
 import { useState } from 'react';
 import { Link } from 'react-router';
 import { ApiError } from '../../../core/api/index.js';
@@ -20,6 +27,7 @@ import {
 } from '../../../core/session/index.js';
 import { Badge, Button, Card, Modal, Select, TextInput } from '../../../core/ui/index.js';
 import { CloseShiftDialog } from '../components/CloseShiftDialog.js';
+import { PaperCaptureDialog } from '../components/PaperCaptureDialog.js';
 import { QrPrechecks } from '../components/QrPrechecks.js';
 import { useQrPrechecks } from '../api/qr-precheck-api.js';
 import { localExpected, localStartReport } from '../hooks/provisional-close.js';
@@ -153,6 +161,7 @@ function ShiftView({ register }: { register: CashRegister }) {
   const [moving, setMoving] = useState<'RETIRO' | 'DEPOSITO' | null>(null);
   const startClose = useStartClose();
   const [closing, setClosing] = useState<ShiftReport | null>(null);
+  const [capturing, setCapturing] = useState(false);
   const connection = useConnectivity();
   const session = useSession();
   const prechecks = useQrPrechecks();
@@ -228,6 +237,20 @@ function ShiftView({ register }: { register: CashRegister }) {
           >
             {connection === 'offline' ? 'Hacer corte provisional' : 'Hacer corte'}
           </Button>
+          {/* Comandas del talonario de papel, al volver el sistema (Docs/09 §10.2) */}
+          {hasPermission(session, 'payment.register') &&
+            hasPermission(session, 'table.view_all') && (
+              <Button
+                variant="outline"
+                icon={<NotebookPen />}
+                disabled={connection === 'offline'}
+                onClick={() => setCapturing(true)}
+              >
+                {connection === 'offline'
+                  ? 'Capturar papel: requiere conexión'
+                  : 'Capturar comanda de papel'}
+              </Button>
+            )}
         </div>
       </Card>
 
@@ -281,6 +304,11 @@ function ShiftView({ register }: { register: CashRegister }) {
         onSaved={(m) => printMovement(m, false)}
       />
       <CloseShiftDialog register={register} start={closing} onClose={() => setClosing(null)} />
+      <PaperCaptureDialog
+        open={capturing}
+        onClose={() => setCapturing(false)}
+        cashRegisterId={register.id}
+      />
     </>
   );
 }

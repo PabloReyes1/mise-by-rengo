@@ -15,6 +15,8 @@ model Order {
   /// Temporal sin conexión (M3-0005)
   tempFolio       String?   @map("temp_folio")
   status          String    @default("ENVIADO")
+  /// DEVICE o PAPER (captura de contingencia, Docs/09 §10.2: ya se sirvió, no pasa por cocina)
+  source          String    @default("DEVICE")
   sentBy          String    @map("sent_by") @db.Uuid
   sentAt          DateTime  @map("sent_at") @db.Timestamptz(6)
   acceptedAt      DateTime? @map("accepted_at") @db.Timestamptz(6)

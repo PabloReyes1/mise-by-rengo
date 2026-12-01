@@ -352,7 +352,7 @@ describe('permisos y exportación', () => {
     const codes = (await get('/api/reports')).json<{ code: string }[]>().map((r) => r.code);
     expect(codes).toContain('RPT-030');
     expect(codes).toContain('RPT-043');
-    expect(codes).toHaveLength(26);
+    expect(codes).toHaveLength(27);
   });
 
   it('sin propinas, RPT-033 no aparece', async () => {

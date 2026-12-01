@@ -53,6 +53,10 @@ model Occupancy {
   mergedIntoId    String?   @map("merged_into_id") @db.Uuid
   /// Dispositivo "a cargo" sin conexión (Docs/09)
   ownerDeviceId   String    @map("owner_device_id") @db.Uuid
+  /// Captura de contingencia (Docs/09 §10.2): número del talonario de papel, único por sucursal
+  paperNumber     Int?      @map("paper_number")
+  /// Hora real anotada en el papel; el pedido y el cobro toman esta hora
+  paperAt         DateTime? @map("paper_at") @db.Timestamptz(6)
   openedAt        DateTime  @default(now()) @map("opened_at") @db.Timestamptz(6)
   closedAt        DateTime? @map("closed_at") @db.Timestamptz(6)
   businessDate    DateTime  @map("business_date") @db.Date
@@ -69,6 +73,7 @@ model Occupancy {
   orders        Order[]
 
   // El índice único parcial (una ocupación ABIERTA por mesa) va a mano en la migración
+  @@unique([branchId, paperNumber])
   @@index([branchId, status])
   @@index([tableId])
   @@index([businessDate])

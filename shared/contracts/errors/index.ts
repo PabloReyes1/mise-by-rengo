@@ -24,6 +24,8 @@ const HTTP_STATUS = {
   BILL_PAID: 409,
   // Cobro por QR: los ítems de la pre-cuenta todavía no llegan del mesero (Docs/09 §6.5)
   QR_ITEMS_PENDING: 409,
+  // Captura de contingencia: ese número del talonario ya se capturó (Docs/09 §10.2)
+  PAPER_ALREADY_CAPTURED: 409,
   ITEM_ALREADY_ASSIGNED: 409,
   PRODUCT_SOLD_OUT: 409,
   CONFLICT_REGISTERED: 409,

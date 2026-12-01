@@ -4,7 +4,7 @@ import { afterAll, beforeEach, describe, expect, it } from 'vitest';
 import type { App } from '../../core/app.js';
 import { toApiId, toDbId } from '../../core/ids.js';
 import { resetDb } from '../../core/test-db.js';
-import { prisma, setupFixture } from '../../core/test-app.js';
+import { createUser, prisma, setupFixture } from '../../core/test-app.js';
 import { createPairingCode } from '../auth/index.js';
 
 type Headers = Record<string, string>;
@@ -496,5 +496,103 @@ describe('cobro de una pre-cuenta tomada por QR (Docs/09 §6.2 y §6.5)', () => 
       (await post(`/api/sync/conflicts/${c.id}/resolve`, { resolution: 'DESCARTADO', note: 'x' }))
         .statusCode,
     ).toBe(400);
+  });
+});
+
+describe('captura de contingencia en papel (Docs/09 §10.2)', () => {
+  const churrasco = () => menu.products.find((p) => p.name === 'Churrasco')!;
+  const paperAt = () => new Date(Date.now() - 3 * 3_600_000).toISOString();
+  const capture = (number: number, at: string, headers: Headers = admin) =>
+    app.inject({
+      method: 'POST',
+      url: '/api/occupancies',
+      headers,
+      payload: {
+        id: newId(),
+        orderTypeCode: 'MESA',
+        guests: 2,
+        customerName: `Mesa 3 · papel Nº ${number}`,
+        paper: { number, at },
+      },
+    });
+
+  it('entra entregada, con la hora del papel, y el efectivo va al turno abierto', async () => {
+    const shift = (await openShift()).json();
+    const at = paperAt();
+    const res = await capture(12, at);
+    expect(res.statusCode).toBe(201);
+    const occ = res.json();
+    expect(occ).toMatchObject({ tableId: null, paperNumber: 12, openedAt: at });
+
+    // El churrasco pide término: en el papel va en la nota y no se exige
+    const order = await post('/api/orders', {
+      id: newId(),
+      occupancyId: occ.id,
+      clientSentAt: new Date().toISOString(),
+      items: [
+        {
+          id: newId(),
+          billId: occ.bills[0].id,
+          productId: churrasco().id,
+          quantity: 1,
+          unitPrice: '80.00',
+          note: 'Término medio',
+        },
+      ],
+    });
+    expect(order.statusCode).toBe(201);
+    expect(order.json()).toMatchObject({ status: 'ENTREGADO', sentAt: at });
+    const row = await prisma.order.findUniqueOrThrow({ where: { id: toDbId(order.json().id) } });
+    expect(row.source).toBe('PAPER');
+
+    const bills = (
+      await app.inject({ method: 'GET', url: `/api/occupancies/${occ.id}/bills`, headers: admin })
+    ).json<BillDto[]>();
+    const pay = await post(`/api/bills/${bills[0]!.id}/pay`, {
+      tipAmount: '0.00',
+      version: bills[0]!.version,
+      cashRegisterId: registerId,
+      payments: [{ id: newId(), methodId: method('CASH'), amount: '80.00' }],
+    });
+    expect(pay.statusCode).toBe(200);
+    expect(pay.json()).toMatchObject({ occupancyClosed: true });
+    const bill = await prisma.bill.findUniqueOrThrow({ where: { id: toDbId(bills[0]!.id) } });
+    expect(bill.paidAt?.toISOString()).toBe(at);
+    const summary = (
+      await app.inject({ method: 'GET', url: `/api/shifts/${shift.id}`, headers: admin })
+    ).json();
+    expect(summary).toMatchObject({ cashSalesTotal: '80.00' });
+
+    // El día de negocio es local: se pide de ayer a mañana
+    const day = (d: number) => new Date(Date.now() + d * 86_400_000).toISOString().slice(0, 10);
+    const report = (
+      await app.inject({
+        method: 'GET',
+        url: `/api/reports/RPT-062?from=${day(-1)}&to=${day(1)}`,
+        headers: admin,
+      })
+    ).json();
+    expect(report.rows).toHaveLength(1);
+    expect(report.rows[0]).toMatchObject({
+      number: 12,
+      place: 'Mesa 3 · papel Nº 12',
+      status: 'Cobrada',
+      total: '80.00',
+      folio: bill.folio,
+    });
+  });
+
+  it('el mismo número no se captura dos veces; el mesero no captura; la hora no es futura', async () => {
+    expect((await capture(7, paperAt())).statusCode).toBe(201);
+    const again = await capture(7, paperAt());
+    expect(again.statusCode).toBe(409);
+    expect(again.json().error).toMatchObject({ code: 'PAPER_ALREADY_CAPTURED' });
+
+    const future = await capture(8, new Date(Date.now() + 3_600_000).toISOString());
+    expect(future.json().error.message).toMatch(/futura/);
+
+    await createUser('ana', 'Mesero', { password: 'clave-mesero-1' });
+    const waiter = await loginAs('ana', 'clave-mesero-1');
+    expect((await capture(9, paperAt(), waiter)).statusCode).toBe(403);
   });
 });

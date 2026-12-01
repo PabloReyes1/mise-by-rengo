@@ -117,6 +117,7 @@ function toOccupancy(o: OccupancyRow, names: Map<string, string>): Occupancy {
     customerPhone: o.customerPhone,
     status: o.status as OccupancyStatus,
     mergedIntoId: o.mergedIntoId ? toApiId(o.mergedIntoId) : null,
+    paperNumber: o.paperNumber,
     openedAt: o.openedAt.toISOString(),
     closedAt: o.closedAt?.toISOString() ?? null,
     businessDate: o.businessDate.toISOString().slice(0, 10),
@@ -427,13 +428,21 @@ export async function openOccupancy(
     return { occupancy: existing, created: false };
   }
 
+  const paper = input.paper ? paperCapture(input, actor, now) : null;
+
   try {
     const occupancy = await prisma.$transaction(async (tx) => {
       const orderType = await tx.orderType.findUnique({ where: { code: input.orderTypeCode } });
       if (!orderType?.active) {
         throw new AppError('VALIDATION_ERROR', `El tipo de orden ${input.orderTypeCode} no existe`);
       }
-      if (orderType.requiresTable && !input.tableId) {
+      if (paper) {
+        const taken = await tx.occupancy.findFirst({
+          where: { branchId, paperNumber: paper.number },
+          select: { id: true },
+        });
+        if (taken) throw paperTaken(paper.number, taken.id);
+      } else if (orderType.requiresTable && !input.tableId) {
         throw new AppError('VALIDATION_ERROR', 'Elige una mesa');
       }
       if (!orderType.requiresTable && input.tableId) {
@@ -486,9 +495,15 @@ export async function openOccupancy(
           customerPhone: input.customerPhone || null,
           ownerDeviceId: deviceId,
           createdDeviceId: deviceId,
-          openedAt: now,
+          paperNumber: paper?.number ?? null,
+          paperAt: paper?.at ?? null,
+          openedAt: paper?.at ?? now,
           businessDate: new Date(
-            businessDate(now, branch.timezone ?? settings.timezone, settings.businessDayCutoff),
+            businessDate(
+              paper?.at ?? now,
+              branch.timezone ?? settings.timezone,
+              settings.businessDayCutoff,
+            ),
           ),
           bills: {
             create: {
@@ -533,10 +548,48 @@ export async function openOccupancy(
     if (isUniqueViolation(error)) {
       const again = await loadOccupancy(prisma, id);
       if (again) return { occupancy: again, created: false };
+      if (paper) throw paperTaken(paper.number, null);
       throw new AppError('TABLE_OCCUPIED', 'La mesa ya está ocupada');
     }
     throw error;
   }
+}
+
+const PAPER_MAX_DAYS = 30;
+
+/**
+ * Captura de contingencia (Docs/09 §10.2): la hace el cajero o el gerente (payment.register y
+ * table.view_all), sin mesa, con la hora del papel (no en el futuro ni de hace más de 30 días).
+ */
+function paperCapture(input: OpenOccupancyRequest, actor: Actor, now: Date) {
+  const paper = input.paper!;
+  if (
+    !actor.permissions.includes('payment.register') ||
+    !actor.permissions.includes('table.view_all')
+  ) {
+    throw new AppError('FORBIDDEN', 'Capturar comandas de papel es del cajero o el gerente');
+  }
+  if (input.tableId) {
+    throw new AppError('VALIDATION_ERROR', 'Una captura de papel va sin mesa');
+  }
+  const at = new Date(paper.at);
+  if (at.getTime() > now.getTime() + 60_000) {
+    throw new AppError('VALIDATION_ERROR', 'La hora del papel no puede ser futura');
+  }
+  if (now.getTime() - at.getTime() > PAPER_MAX_DAYS * 86_400_000) {
+    throw new AppError(
+      'VALIDATION_ERROR',
+      `La comanda de papel es de hace más de ${PAPER_MAX_DAYS} días`,
+    );
+  }
+  return { number: paper.number, at: at > now ? now : at };
+}
+
+function paperTaken(number: number, occupancyId: string | null) {
+  return new AppError('PAPER_ALREADY_CAPTURED', `La comanda de papel Nº ${number} ya se capturó`, {
+    paperNumber: number,
+    ...(occupancyId ? { occupancyId: toApiId(occupancyId) } : {}),
+  });
 }
 
 export async function listOccupancies(
