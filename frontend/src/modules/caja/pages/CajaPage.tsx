@@ -14,6 +14,7 @@ import { movimientoDocument } from '../../../core/print/index.js';
 import { authorizationRequired, useAuthorizationPrompt } from '../../../core/session/index.js';
 import { Badge, Button, Card, Modal, Select, TextInput } from '../../../core/ui/index.js';
 import { CloseShiftDialog } from '../components/CloseShiftDialog.js';
+import { QrPrechecks } from '../components/QrPrechecks.js';
 import { TodayBills } from '../components/TodayBills.js';
 import { useBrowserOnline } from '../hooks/use-online.js';
 import {
@@ -82,6 +83,7 @@ export function CajaPage() {
         )}
       </header>
       {register.openShift ? <ShiftView register={register} /> : <OpenShift register={register} />}
+      {register.openShift && <QrPrechecks cashRegisterId={register.id} />}
       <OpenTables cashRegisterId={register.id} />
       <TodayBills cashRegisterId={register.id} />
     </div>

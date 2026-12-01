@@ -8,6 +8,7 @@ import { useState } from 'react';
 import { Link, useLocation, useNavigate, useParams } from 'react-router';
 import { usePublicConfig, useRegional, useTicketPrinter } from '../../../core/config/index.js';
 import { formatDateTime, formatMoney } from '../../../core/format/index.js';
+import { QrShowDialog } from '../../../core/offline/index.js';
 import { precuentaDocument, reciboDocument } from '../../../core/print/index.js';
 import {
   Badge,
@@ -37,6 +38,7 @@ import { actionError, QUEUED_MESSAGE } from '../components/errors.js';
 import { occupancyTitle } from '../components/occupancy-title.js';
 import { DiscountDialog } from '../components/DiscountDialog.js';
 import { PaymentDialog, type PaymentResult } from '../components/PaymentDialog.js';
+import { localBillTotals, precuentaQrTexts } from '../components/precuenta-qr.js';
 
 const BILL_STATUS: Record<Bill['status'], { label: string; tone: BadgeTone }> = {
   ABIERTA: { label: 'Abierta', tone: 'neutral' },
@@ -85,6 +87,12 @@ export function BillsPage() {
   const [splitting, setSplitting] = useState<OrderItem | null>(null);
   const [renaming, setRenaming] = useState<Bill | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  // Pre-cuenta sin conexión: QR para cobrarla en caja (Docs/09 §6.5)
+  const [qr, setQr] = useState<{
+    bill: string;
+    texts: string[] | null;
+    error: string | null;
+  } | null>(null);
 
   // Desde Caja se vuelve a Caja; desde el celular, a la mesa
   const back = (
@@ -215,30 +223,47 @@ export function BillsPage() {
       tip: { pct: string; amount: string; totalWithTip: string } | null;
       reprint: boolean;
       offline?: boolean;
-    }) =>
+      qrCodes?: string[] | null;
+    }) => {
+      const doc = precuentaDocument({
+        restaurant: config.data?.tradeName ?? '',
+        where: title,
+        billName: bill.name,
+        billPosition: position,
+        waiterName: occ.waiterName,
+        guests: occ.tableId ? occ.guests : null,
+        printedAt: formatDateTime(new Date().toISOString(), regional),
+        items: data.items.map((i) => ({
+          quantity: i.quantity,
+          name: i.productName,
+          detail: itemDetail(i),
+          amount: formatMoney(i.lineTotal, regional),
+        })),
+        subtotal: formatMoney(data.subtotal, regional),
+        discount: data.discount !== '0.00' ? formatMoney(data.discount, regional) : null,
+        total: formatMoney(data.total, regional),
+        tip: data.tip,
+        reprint: data.reprint,
+        offline: data.offline ?? false,
+      });
       void printPrecheckDoc(
-        precuentaDocument({
-          restaurant: config.data?.tradeName ?? '',
-          where: title,
-          billName: bill.name,
-          billPosition: position,
-          waiterName: occ.waiterName,
-          guests: occ.tableId ? occ.guests : null,
-          printedAt: formatDateTime(new Date().toISOString(), regional),
-          items: data.items.map((i) => ({
-            quantity: i.quantity,
-            name: i.productName,
-            detail: itemDetail(i),
-            amount: formatMoney(i.lineTotal, regional),
-          })),
-          subtotal: formatMoney(data.subtotal, regional),
-          discount: data.discount !== '0.00' ? formatMoney(data.discount, regional) : null,
-          total: formatMoney(data.total, regional),
-          tip: data.tip,
-          reprint: data.reprint,
-          offline: data.offline ?? false,
-        }),
+        data.qrCodes
+          ? {
+              ...doc,
+              lines: [
+                ...doc.lines,
+                {
+                  kind: 'text',
+                  text: 'SIN CONEXIÓN: para cobrar, escanea este código en caja',
+                  align: 'center',
+                  bold: true,
+                },
+              ],
+              qrCodes: data.qrCodes,
+            }
+          : doc,
       );
+    };
     authorized.run(precheck, { bill }, `Pre-cuenta de ${bill.name}`, {
       onDone: (o) => {
         if (o.status === 'applied') {
@@ -258,15 +283,32 @@ export function BillsPage() {
             reprint: r.reprint,
           });
         } else {
-          // Sin conexión: se imprime con lo que hay en el celular (Docs/09 §8), sin propina
-          print({
-            items: itemsOf(bill),
-            subtotal: bill.subtotal,
-            discount: bill.discountTotal,
-            total: bill.total,
-            tip: null,
-            reprint: bill.status === 'PRECUENTA',
-            offline: true,
+          // Sin conexión: se imprime con lo que hay en el celular (Docs/09 §8), sin propina, y
+          // con el QR para cobrarla en caja; el QR también se muestra en pantalla (Docs/09 §6.5)
+          const totals = localBillTotals(bill, itemsOf(bill));
+          setQr({ bill: bill.name, texts: null, error: null });
+          void precuentaQrTexts(bill, itemsOf(bill), {
+            where: title,
+            waiterName: occ.waiterName,
+            detail: itemDetail,
+          }).then((qrCodes) => {
+            print({
+              items: totals.live,
+              subtotal: totals.subtotal,
+              discount: totals.discount,
+              total: totals.total,
+              tip: null,
+              reprint: bill.status === 'PRECUENTA',
+              offline: true,
+              qrCodes,
+            });
+            setQr({
+              bill: bill.name,
+              texts: qrCodes,
+              error: qrCodes
+                ? null
+                : 'Este celular todavía no tiene la llave de los QR: ábrelo una vez con conexión. En caja, cobra con el folio y el total.',
+            });
           });
         }
         after(o);
@@ -462,6 +504,14 @@ export function BillsPage() {
           });
         }}
         onRemove={(d) => removeDiscount.mutate({ discountId: d.id, billId: discounting!.id })}
+      />
+      <QrShowDialog
+        open={qr !== null}
+        onClose={() => setQr(null)}
+        title={qr ? `Pre-cuenta de ${qr.bill} para caja` : 'Pre-cuenta para caja'}
+        description="Sin conexión, la caja no ve esta cuenta: en caja, toca Cobrar pre-cuenta y escanea este código (o el del papel)."
+        texts={qr?.texts ?? null}
+        error={qr?.error ?? null}
       />
       <PaymentDialog
         bill={paying}

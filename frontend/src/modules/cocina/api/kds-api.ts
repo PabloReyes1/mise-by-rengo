@@ -3,7 +3,7 @@
 // tenía"): sin conexión se ven al momento y se envían al volver. Los pedidos que cocina recibe por
 // QR viven en el dispositivo hasta que llega el original (Docs/09 §6.5, hooks/kds-offline.ts).
 import type { KdsOrder } from '@mise/shared/contracts/kitchen';
-import { qrComandaSchema, type QrComanda } from '@mise/shared/contracts/sync';
+import { QR_ORPHAN_HOURS, qrComandaSchema, type QrComanda } from '@mise/shared/contracts/sync';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { apiFetch } from '../../../core/api/index.js';
@@ -88,6 +88,7 @@ export function useKdsAction() {
 interface Copy {
   payload: QrComanda;
   state: CopyState;
+  receivedAt: number;
 }
 
 async function loadCopies(): Promise<Copy[]> {
@@ -95,11 +96,17 @@ async function loadCopies(): Promise<Copy[]> {
   return records.flatMap((r) => {
     const payload = qrComandaSchema.safeParse(r.payload);
     if (!payload.success) return [];
-    return [{ payload: payload.data, state: { ...NEW_COPY, ...(r.local as Partial<CopyState>) } }];
+    return [
+      {
+        payload: payload.data,
+        state: { ...NEW_COPY, ...(r.local as Partial<CopyState>) },
+        receivedAt: r.receivedAt,
+      },
+    ];
   });
 }
 
-async function saveCopy(c: Copy): Promise<void> {
+async function saveCopy(c: Omit<Copy, 'receivedAt'>): Promise<void> {
   const previous = await qrCopyStore.get(c.payload.order.id);
   await qrCopyStore.put({
     id: c.payload.order.id,
@@ -142,6 +149,28 @@ export function useQrCopies(server: KdsOrder[] | undefined) {
       reload();
     })();
   }, [server, copies, reload]);
+
+  // A las 24 h sin original, la copia se manda al gerente (QR_SIN_ORIGEN) y sale de la pantalla
+  useEffect(() => {
+    const check = async () => {
+      const old = copies.filter((c) => Date.now() - c.receivedAt > QR_ORPHAN_HOURS * 3_600_000);
+      for (const c of old) {
+        try {
+          const res = await apiFetch<{ arrived: boolean }>('/sync/qr-orphans', {
+            method: 'POST',
+            body: { payload: c.payload },
+          });
+          if (!res.arrived) await qrCopyStore.remove(c.payload.order.id);
+        } catch {
+          // Sin conexión: se intenta en la próxima revisión
+        }
+      }
+      if (old.length) reload();
+    };
+    void check();
+    const id = setInterval(() => void check(), 10 * 60_000);
+    return () => clearInterval(id);
+  }, [copies, reload]);
 
   /** Guarda una copia escaneada. Escanear de nuevo la misma ronda no borra lo que cocina hizo. */
   const add = useCallback(
