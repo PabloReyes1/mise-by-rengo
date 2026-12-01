@@ -8,9 +8,10 @@
 import type { PayBillRequest, PaymentMethod, Receipt } from '@mise/shared/contracts/billing';
 import { AppError } from '../../core/errors.js';
 import { nextFolio } from '../../core/folio.js';
-import { toApiId, toDbId } from '../../core/ids.js';
+import { newDbId, toApiId, toDbId } from '../../core/ids.js';
 import { Prisma, type PrismaClient } from '../../generated/prisma/client.js';
 import { recordAudit } from '../audit/index.js';
+import { createConflict } from '../sync/index.js';
 import type { Actor } from '../floor/index.js';
 import { itemInclude, operableOccupancy, toBill, toItem } from './billing.service.js';
 import { recomputeBills } from './totals.js';
@@ -141,6 +142,73 @@ async function closeIfPaid(tx: Tx, occupancyId: string, now: Date): Promise<bool
   return true;
 }
 
+/** "Mesa 5" o "Para llevar" para los conflictos. */
+async function placeName(tx: Tx, occupancy: { tableId: string | null }): Promise<string> {
+  if (!occupancy.tableId) return 'Para llevar';
+  const table = await tx.diningTable.findUnique({
+    where: { id: occupancy.tableId },
+    select: { name: true },
+  });
+  return `Mesa ${table?.name ?? '?'}`;
+}
+
+/**
+ * Los ítems de la cuenta que no venían en la pre-cuenta cobrada por QR se pasan a una cuenta
+ * nueva "Pendiente — conflicto" (Docs/09 §6.2 y §6.3, ITEM_EN_CUENTA_PAGADA).
+ */
+async function moveItemsAddedAfterQr(
+  tx: Tx,
+  branchId: string,
+  bill: { id: string; occupancyId: string; ownerDeviceId: string; name: string },
+  itemIds: string[],
+  where: string,
+  actor: Actor,
+): Promise<void> {
+  const inQr = new Set(itemIds.map(toDbId));
+  const later = (
+    await tx.orderItem.findMany({
+      where: { billId: bill.id, status: { not: 'CANCELADO' } },
+      select: { id: true, lineTotal: true },
+    })
+  ).filter((i) => !inQr.has(i.id));
+  if (later.length === 0) return;
+  const newBillId = newDbId();
+  const name = 'Pendiente — conflicto';
+  await tx.bill.create({
+    data: {
+      id: newBillId,
+      occupancyId: bill.occupancyId,
+      name,
+      ownerDeviceId: bill.ownerDeviceId,
+      createdDeviceId: toDbId(actor.deviceId),
+    },
+  });
+  await tx.orderItem.updateMany({
+    where: { id: { in: later.map((i) => i.id) } },
+    data: { billId: newBillId, version: { increment: 1 } },
+  });
+  await recomputeBills(tx, [newBillId]);
+  const amount = later.reduce((t, i) => t.plus(i.lineTotal), new D(0));
+  await createConflict(tx, {
+    branchId,
+    type: 'ITEM_EN_CUENTA_PAGADA',
+    entities: {
+      billId: toApiId(bill.id),
+      newBillId: toApiId(newBillId),
+      occupancyId: toApiId(bill.occupancyId),
+    },
+    detail: {
+      where,
+      billName: bill.name,
+      newBillName: name,
+      amount: money(amount),
+      items: later.length,
+    },
+    deviceId: actor.deviceId,
+    dedupeKey: `later:${toApiId(bill.id)}`,
+  });
+}
+
 /** POST /api/bills/:id/pay (payment.register). */
 export async function payBill(
   prisma: PrismaClient,
@@ -157,6 +225,8 @@ export async function payBill(
 
     // Reenvío del mismo cobro (outbox): mismo recibo, sin duplicar
     const firstId = toDbId(input.payments[0]!.id);
+    const qr = input.fromQr;
+    const where = await placeName(tx, occupancy);
     if (bill.status === 'PAGADA') {
       if (await tx.payment.findUnique({ where: { id: firstId } }))
         return {
@@ -164,18 +234,41 @@ export async function payBill(
           created: false,
           occupancyId: toApiId(occupancy.id),
         };
-      throw new AppError('BILL_PAID', `${bill.name} ya está pagada`, { billId });
+      if (!qr) throw new AppError('BILL_PAID', `${bill.name} ya está pagada`, { billId });
+      // La caja cobró por QR una cuenta que otro ya cobró: el dinero queda en el conflicto
+      await createConflict(tx, {
+        branchId,
+        type: 'PAGO_DUPLICADO',
+        entities: { billId, occupancyId: toApiId(occupancy.id) },
+        detail: {
+          where,
+          billName: bill.name,
+          applied: money(input.payments.reduce((t, p) => t.plus(p.amount), new D(0))),
+          payments: input.payments,
+          tip: input.tipAmount,
+        },
+        deviceId: actor.deviceId,
+        dedupeKey: `pay:${input.payments[0]!.id}`,
+      });
+      return {
+        receipt: await receiptOf(tx, id, occupancy.status === 'CERRADA'),
+        created: false,
+        occupancyId: toApiId(occupancy.id),
+      };
     }
     if (bill.status === 'ELIMINADA')
       throw new AppError('VALIDATION_ERROR', 'La cuenta fue eliminada');
-    if (bill.version !== input.version)
+    if (!qr && bill.version !== input.version)
       throw new AppError('STALE_VERSION', 'La cuenta cambió; vuelve a cargarla', {
         currentVersion: bill.version,
       });
 
+    // Pre-cuenta por QR: lo que se agregó después se pasa a otra cuenta por cobrar (Docs/09 §6.2)
+    if (qr) await moveItemsAddedAfterQr(tx, branchId, bill, qr.itemIds, where, actor);
+
     await recomputeBills(tx, [id]);
     const fresh = await tx.bill.findUniqueOrThrow({ where: { id } });
-    if (fresh.total.lte(0))
+    if (fresh.total.lte(0) && !qr)
       throw new AppError('VALIDATION_ERROR', 'La cuenta no tiene nada que cobrar');
 
     const settings = await tx.clientSettings.findFirst();
@@ -205,7 +298,24 @@ export async function payBill(
       if (m.kind === 'CASH') needsCash = true;
       applied = applied.plus(p.amount);
     }
-    if (!applied.eq(due)) {
+    if (!applied.eq(due) && qr) {
+      // Con la pre-cuenta se cobró otra cosa (se canceló algo, cambió un descuento): se registra el
+      // cobro como se hizo y el gerente lo revisa
+      await createConflict(tx, {
+        branchId,
+        type: 'DIFERENCIA_DE_PAGO',
+        entities: { billId, occupancyId: toApiId(occupancy.id) },
+        detail: {
+          where,
+          billName: bill.name,
+          due: money(due),
+          applied: money(applied),
+          precuentaTotal: qr.total,
+        },
+        deviceId: actor.deviceId,
+        dedupeKey: `diff:${input.payments[0]!.id}`,
+      });
+    } else if (!applied.eq(due)) {
       const diff = due.minus(applied);
       throw new AppError(
         'VALIDATION_ERROR',

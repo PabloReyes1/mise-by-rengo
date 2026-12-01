@@ -92,3 +92,57 @@ export const offlineKeysResponseSchema = z.object({
 });
 export type OfflineKey = z.infer<typeof offlineKeySchema>;
 export type OfflineKeysResponse = z.infer<typeof offlineKeysResponseSchema>;
+
+// ---------------------------------------------------------------------------
+// Conflictos (Docs/09 §6.3 y §6.4, Docs/08: sync.resolve_conflicts)
+// ---------------------------------------------------------------------------
+
+export const CONFLICT_TYPES = [
+  'PAGO_DUPLICADO',
+  'DIFERENCIA_DE_PAGO',
+  'ITEM_EN_CUENTA_PAGADA',
+  'QR_SIN_ORIGEN',
+  'CORTE_DIFERENTE',
+  'MESA_DOBLE',
+  'CANCELACION_SOBRE_PAGADA',
+  'PRECIO_CAMBIADO',
+  'PASE_DOBLE',
+] as const;
+export type ConflictType = (typeof CONFLICT_TYPES)[number];
+
+export const conflictSchema = z.object({
+  id: idSchema,
+  type: z.enum(CONFLICT_TYPES),
+  status: z.enum(['ABIERTO', 'RESUELTO']),
+  /** Qué pasó, en una frase para el gerente */
+  summary: z.string(),
+  entities: z.record(z.string(), z.string()),
+  detail: z.record(z.string(), z.unknown()),
+  deviceName: z.string().nullable(),
+  createdAt: isoDateTimeSchema,
+  resolution: z.enum(['ACEPTADO', 'DESCARTADO']).nullable(),
+  note: z.string().nullable(),
+  resolvedByName: z.string().nullable(),
+  resolvedAt: isoDateTimeSchema.nullable(),
+});
+export type Conflict = z.infer<typeof conflictSchema>;
+
+// GET /api/sync/conflicts?status=ABIERTO (sync.resolve_conflicts)
+export const listConflictsQuerySchema = z.object({
+  status: z.enum(['ABIERTO', 'RESUELTO']).default('ABIERTO'),
+});
+export const conflictsResponseSchema = z.array(conflictSchema);
+
+// POST /api/sync/conflicts/:id/resolve (sync.resolve_conflicts)
+export const resolveConflictRequestSchema = z.object({
+  resolution: z.enum(['ACEPTADO', 'DESCARTADO']),
+  note: z.string().trim().min(1, 'Escribe qué se hizo').max(300),
+});
+export type ResolveConflictRequest = z.infer<typeof resolveConflictRequestSchema>;
+
+// GET /api/sync/conflicts/count (autenticado): insignia en la barra del gerente y la caja
+export const conflictCountResponseSchema = z.object({ open: z.int().min(0) });
+
+// POST /api/sync/qr-orphans (dispositivo): una copia por QR cuyo original no llegó en 24 h
+export const QR_ORPHAN_HOURS = 24;
+export const qrOrphanRequestSchema = z.object({ payload: qrPayloadSchema });

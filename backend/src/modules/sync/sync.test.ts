@@ -1,7 +1,7 @@
 import { newId } from '@mise/shared/domain/ids';
 import { afterAll, beforeEach, describe, expect, it } from 'vitest';
 import type { App } from '../../core/app.js';
-import { toDbId } from '../../core/ids.js';
+import { toApiId, toDbId } from '../../core/ids.js';
 import { resetDb } from '../../core/test-db.js';
 import { prisma, setupFixture } from '../../core/test-app.js';
 import { createPairingCode } from '../auth/index.js';
@@ -169,5 +169,51 @@ describe('Llave de los QR entre dispositivos (Docs/09 §6.5)', () => {
     expect((await app.inject({ method: 'GET', url: '/api/sync/offline-key' })).statusCode).toBe(
       401,
     );
+  });
+});
+
+describe('copias por QR sin original (Docs/09 §6.5)', () => {
+  it('a las 24 h queda QR_SIN_ORIGEN para el gerente, una sola vez', async () => {
+    const branch = await prisma.branch.findFirstOrThrow();
+    const payload = {
+      kind: 'K',
+      branchId: toApiId(branch.id),
+      deviceId: admin['x-device-id'],
+      createdAt: new Date().toISOString(),
+      order: {
+        id: newId(),
+        occupancyId: newId(),
+        roundNumber: 1,
+        tempFolio: 'M3-0005',
+        table: '5 · Salón',
+        customerName: null,
+        waiterName: 'Ana',
+        guests: 2,
+        sentAt: new Date().toISOString(),
+        items: [
+          { id: newId(), quantity: 1, name: 'Café', modifiers: [], components: [], note: null },
+        ],
+      },
+    };
+    const send = (p: object) =>
+      app.inject({
+        method: 'POST',
+        url: '/api/sync/qr-orphans',
+        headers: admin,
+        payload: { payload: p },
+      });
+    expect((await send(payload)).json()).toEqual({ arrived: false, created: true });
+    expect((await send(payload)).json()).toEqual({ arrived: false, created: false });
+    const list = (
+      await app.inject({ method: 'GET', url: '/api/sync/conflicts', headers: admin })
+    ).json();
+    expect(list).toHaveLength(1);
+    expect(list[0]).toMatchObject({
+      type: 'QR_SIN_ORIGEN',
+      entities: { orderId: payload.order.id },
+    });
+    expect(list[0].summary).toContain('M3-0005');
+    // Copia de otra sucursal
+    expect((await send({ ...payload, branchId: newId() })).statusCode).toBe(400);
   });
 });

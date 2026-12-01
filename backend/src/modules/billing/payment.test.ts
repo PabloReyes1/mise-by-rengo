@@ -310,3 +310,152 @@ describe('reabrir cuentas pagadas en efectivo (Docs/05 paso 14, RF-069)', () => 
     expect(res.json().error.message).toMatch(/turno abierto/);
   });
 });
+
+describe('cobro de una pre-cuenta tomada por QR (Docs/09 §6.2 y §6.5)', () => {
+  const itemsOf = async (billId: string) =>
+    (
+      await prisma.orderItem.findMany({
+        where: { billId: toDbId(billId), status: { not: 'CANCELADO' } },
+        select: { id: true },
+      })
+    ).map((i) => toApiId(i.id));
+  const conflicts = () =>
+    app.inject({ method: 'GET', url: '/api/sync/conflicts', headers: admin }).then((r) => r.json());
+
+  it('coincide: se cobra sin revisar la versión y sin conflicto', async () => {
+    const { bill } = await tableWithCoffee('20');
+    const res = await post(`/api/bills/${bill.id}/pay`, {
+      tipAmount: '0.00',
+      payments: [card('24.00')],
+      version: 99,
+      fromQr: { total: '24.00', itemIds: await itemsOf(bill.id) },
+    });
+    expect(res.statusCode).toBe(200);
+    expect(res.json().bill.status).toBe('PAGADA');
+    expect(await conflicts()).toEqual([]);
+  });
+
+  it('ítems agregados después de la pre-cuenta pasan a otra cuenta y queda el conflicto', async () => {
+    const { occupancyId, bill } = await tableWithCoffee('21');
+    const qrItems = await itemsOf(bill.id);
+    // Después de la pre-cuenta, el mesero agrega otro café
+    await post('/api/orders', {
+      id: newId(),
+      occupancyId,
+      clientSentAt: new Date().toISOString(),
+      items: [
+        {
+          id: newId(),
+          billId: bill.id,
+          productId: cafe().id,
+          quantity: 1,
+          unitPrice: cafe().price,
+        },
+      ],
+    });
+    const res = await post(`/api/bills/${bill.id}/pay`, {
+      tipAmount: '0.00',
+      payments: [card('24.00')],
+      version: 0,
+      fromQr: { total: '24.00', itemIds: qrItems },
+    });
+    expect(res.statusCode).toBe(200);
+    expect(res.json().bill).toMatchObject({ status: 'PAGADA', total: '24.00' });
+    const bills = (
+      await app.inject({
+        method: 'GET',
+        url: `/api/occupancies/${occupancyId}/bills`,
+        headers: admin,
+      })
+    ).json<(BillDto & { name: string; status: string })[]>();
+    const pending = bills.find((b) => b.name === 'Pendiente — conflicto');
+    expect(pending).toMatchObject({ status: 'ABIERTA', total: '12.00' });
+    const list = await conflicts();
+    expect(list).toHaveLength(1);
+    expect(list[0]).toMatchObject({ type: 'ITEM_EN_CUENTA_PAGADA', status: 'ABIERTO' });
+    expect(list[0].summary).toContain('Q12.00');
+  });
+
+  it('si se cobró otro monto, se registra como se cobró y queda DIFERENCIA_DE_PAGO', async () => {
+    const { bill } = await tableWithCoffee('22');
+    const res = await post(`/api/bills/${bill.id}/pay`, {
+      tipAmount: '0.00',
+      payments: [card('20.00')],
+      version: 0,
+      fromQr: { total: '20.00', itemIds: await itemsOf(bill.id) },
+    });
+    expect(res.statusCode).toBe(200);
+    const [c] = await conflicts();
+    expect(c).toMatchObject({ type: 'DIFERENCIA_DE_PAGO' });
+    expect(c.detail).toMatchObject({ due: '24.00', applied: '20.00' });
+  });
+
+  it('una cuenta que ya estaba pagada: PAGO_DUPLICADO, una sola vez aunque se reenvíe', async () => {
+    const { bill } = await tableWithCoffee('23');
+    const itemIds = await itemsOf(bill.id);
+    const paid = await post(`/api/bills/${bill.id}/pay`, {
+      tipAmount: '0.00',
+      payments: [card('24.00')],
+      version: bill.version,
+    });
+    expect(paid.statusCode).toBe(200);
+    const body = {
+      tipAmount: '0.00',
+      payments: [card('24.00')],
+      version: 0,
+      fromQr: { total: '24.00', itemIds },
+    };
+    expect((await post(`/api/bills/${bill.id}/pay`, body)).statusCode).toBe(200);
+    expect((await post(`/api/bills/${bill.id}/pay`, body)).statusCode).toBe(200);
+    const list = await conflicts();
+    expect(list).toHaveLength(1);
+    expect(list[0]).toMatchObject({ type: 'PAGO_DUPLICADO' });
+    // Sin QR sigue siendo un error
+    const again = await post(`/api/bills/${bill.id}/pay`, {
+      ...body,
+      fromQr: undefined,
+      payments: [card('24.00')],
+    });
+    expect(again.json().error.code).toBe('BILL_PAID');
+  });
+
+  it('el gerente lo resuelve con una nota y sale de los abiertos', async () => {
+    const { bill } = await tableWithCoffee('24');
+    await post(`/api/bills/${bill.id}/pay`, {
+      tipAmount: '0.00',
+      payments: [card('20.00')],
+      version: 0,
+      fromQr: { total: '20.00', itemIds: await itemsOf(bill.id) },
+    });
+    const [c] = await conflicts();
+    const count = await app.inject({
+      method: 'GET',
+      url: '/api/sync/conflicts/count',
+      headers: admin,
+    });
+    expect(count.json()).toEqual({ open: 1 });
+    const bad = await post(`/api/sync/conflicts/${c.id}/resolve`, {
+      resolution: 'ACEPTADO',
+      note: '',
+    });
+    expect(bad.statusCode).toBe(400);
+    const ok = await post(`/api/sync/conflicts/${c.id}/resolve`, {
+      resolution: 'ACEPTADO',
+      note: 'El cliente pagó Q4 en efectivo aparte',
+    });
+    expect(ok.statusCode).toBe(204);
+    expect(await conflicts()).toEqual([]);
+    const done = (
+      await app.inject({
+        method: 'GET',
+        url: '/api/sync/conflicts?status=RESUELTO',
+        headers: admin,
+      })
+    ).json();
+    expect(done[0]).toMatchObject({ resolution: 'ACEPTADO', resolvedByName: expect.any(String) });
+    expect(
+      (await post(`/api/sync/conflicts/${c.id}/resolve`, { resolution: 'DESCARTADO', note: 'x' }))
+        .statusCode,
+    ).toBe(400);
+  });
+});
