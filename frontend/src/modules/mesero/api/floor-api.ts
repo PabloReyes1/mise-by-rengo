@@ -12,7 +12,7 @@ import type {
 import { newId } from '@mise/shared/domain/ids';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { apiFetch } from '../../../core/api/index.js';
-import { runOperation, type OperationOutcome } from '../../../core/offline/index.js';
+import { runOperation, type OperationOutcome, connectivity } from '../../../core/offline/index.js';
 import { sessionStore } from '../../../core/session/index.js';
 import { buildLocalOccupancy, cacheLocalOccupancy } from './local-occupancy.js';
 import { pollInterval } from './realtime-sync.js';
@@ -116,6 +116,10 @@ export function useOpenTable() {
       const id = newId();
       // La Cuenta 1 también nace con id del dispositivo (SC-28)
       const body: OpenOccupancyRequest = { ...rest, id, billId: newId() };
+      // Sin conexión: si otro dispositivo ya la abrió, el servidor la guarda como "Mesa 5-B"
+      // en vez de rechazarla (MESA_DOBLE, Docs/09 §6.3)
+      if (body.tableId && (connectivity.get() === 'offline' || !navigator.onLine))
+        body.openedOffline = true;
       return {
         type: 'occupancy.open',
         entityId: id,

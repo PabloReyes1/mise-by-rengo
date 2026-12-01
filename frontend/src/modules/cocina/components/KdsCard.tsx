@@ -32,7 +32,9 @@ export function KdsCard({
   const u = URGENCY[order.status === 'LISTO' ? 'onTime' : urgency(minutes, timing)];
   const where = order.table
     ? `Mesa ${order.table}`
-    : `PARA LLEVAR${order.customerName ? ` · ${order.customerName}` : ''}`;
+    : order.orderTypeCode === 'MESA'
+      ? (order.customerName ?? 'Mesa sin asignar')
+      : `PARA LLEVAR${order.customerName ? ` · ${order.customerName}` : ''}`;
   const live = order.items.filter((i) => i.status !== 'CANCELADO');
   // Definitivo con el temporal entre paréntesis (Docs/09 §5)
   const folio = order.folio

@@ -169,6 +169,34 @@ describe('abrir mesa (POST /api/occupancies, Docs/05 paso 2)', () => {
     expect(res.json().error.code).toBe('TABLE_OCCUPIED');
   });
 
+  it('abierta sin conexión en dos dispositivos: la segunda queda "Mesa X-B" y MESA_DOBLE', async () => {
+    const first = (await open(waiter)).json();
+    const id = newId();
+    const res = await open(admin, { id, openedOffline: true });
+    expect(res.statusCode).toBe(201);
+    const second = res.json();
+    const table = await prisma.diningTable.findUniqueOrThrow({ where: { id: toDbId(tableId) } });
+    expect(second).toMatchObject({
+      tableId: null,
+      orderTypeCode: 'MESA',
+      customerName: `Mesa ${table.name}-B`,
+    });
+    // La mesa sigue siendo de la primera
+    expect(table.currentOccupancyId).toBe(toDbId(first.id));
+    // Reenviar desde la outbox devuelve la misma, sin otro conflicto
+    const again = await open(admin, { id, openedOffline: true });
+    expect(again.json().id).toBe(id);
+    const conflicts = (
+      await app.inject({ method: 'GET', url: '/api/sync/conflicts', headers: admin })
+    ).json();
+    expect(conflicts).toHaveLength(1);
+    expect(conflicts[0]).toMatchObject({
+      type: 'MESA_DOBLE',
+      entities: { occupancyId: id, otherOccupancyId: first.id },
+    });
+    expect(conflicts[0].summary).toContain(`Mesa ${table.name}-B`);
+  });
+
   it('dos dispositivos abriendo la misma mesa a la vez: solo uno gana', async () => {
     const results = await Promise.all([open(waiter), open(admin)]);
     const codes = results.map((r) => r.statusCode).sort();

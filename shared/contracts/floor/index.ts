@@ -153,6 +153,11 @@ export const openOccupancyRequestSchema = z.object({
   customerPhone: z.string().trim().max(30).optional(),
   /** 🔑 si quien abre no tiene table.open */
   authorization: authorizationSchema.optional(),
+  /**
+   * Se abrió sin conexión (Docs/09 §6.3): si al llegar otro dispositivo ya ocupó la mesa, no se
+   * rechaza; queda como ocupación sin mesa ("Mesa 5-B") y el conflicto MESA_DOBLE
+   */
+  openedOffline: z.boolean().optional(),
 });
 export type OpenOccupancyRequest = z.infer<typeof openOccupancyRequestSchema>;
 

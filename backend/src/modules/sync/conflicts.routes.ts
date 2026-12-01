@@ -15,12 +15,21 @@ import { authenticate } from '../../core/auth.js';
 import { AppError } from '../../core/errors.js';
 import { toDbId } from '../../core/ids.js';
 import { authorize } from '../auth/index.js';
-import { requestBranchId } from '../floor/index.js';
 import { countOpenConflicts, createConflict, listConflicts, resolveConflict } from './conflicts.js';
 
 export const conflictRoutes: FastifyPluginCallbackZod = (app, _options, done) => {
   const { prisma } = app;
-  const branch = (req: FastifyRequest) => requestBranchId(prisma, req.auth!);
+  // La sucursal de la petición (como floor.requestBranchId; aquí sin importar floor, que usa sync)
+  const branch = async (req: FastifyRequest) => {
+    const auth = req.auth!;
+    if (auth.branchId) return toDbId(auth.branchId);
+    const device = await prisma.device.findUnique({
+      where: { id: toDbId(auth.deviceId) },
+      select: { branchId: true },
+    });
+    if (!device) throw new AppError('UNAUTHENTICATED', 'Dispositivo no registrado');
+    return device.branchId;
+  };
   const manage = [authenticate, authorize('sync.resolve_conflicts')];
 
   app.get(

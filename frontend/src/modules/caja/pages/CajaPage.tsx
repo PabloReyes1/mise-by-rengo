@@ -437,7 +437,9 @@ export function OpenTables({ cashRegisterId }: { cashRegisterId: string }) {
               <span className="font-semibold">
                 {o.tableId
                   ? `Mesa ${[floor.get(o.tableId) ?? '', ...o.mergedTables.map((t) => t.name)].filter(Boolean).join(' + ')}`
-                  : `Para llevar${o.customerName ? `: ${o.customerName}` : ''}`}
+                  : o.orderTypeCode === 'MESA'
+                    ? (o.customerName ?? 'Mesa sin asignar')
+                    : `Para llevar${o.customerName ? `: ${o.customerName}` : ''}`}
               </span>
               <span className="text-sm text-secondary">
                 {o.waiterName} · desde {formatTime(o.openedAt, regional)}

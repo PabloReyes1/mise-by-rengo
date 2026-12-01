@@ -33,7 +33,10 @@ export function FloorPage() {
 
   const zones = floor.data?.zones ?? [];
   const zone = zones.find((z) => z.id === zoneId) ?? zones[0];
-  const takeaways = (open.data ?? []).filter((o) => o.tableId === null);
+  const withoutTable = (open.data ?? []).filter((o) => o.tableId === null);
+  const takeaways = withoutTable.filter((o) => o.orderTypeCode !== 'MESA');
+  // Mesas abiertas dos veces sin conexión (MESA_DOBLE): quedaron sin mesa hasta unirlas o trasladarlas
+  const unassigned = withoutTable.filter((o) => o.orderTypeCode === 'MESA');
   const goTo = (occupancyId: string) => navigate(`/mesero/ocupacion/${occupancyId}`);
   const queued = () => {
     setOpening(null);
@@ -141,26 +144,31 @@ export function FloorPage() {
         </section>
       )}
 
-      {takeaways.length > 0 && (
-        <section className="flex flex-col gap-3">
-          <h3 className="text-lg font-bold">Para llevar</h3>
-          <ul className="flex flex-col gap-2">
-            {takeaways.map((o) => (
-              <li key={o.id}>
-                <button
-                  type="button"
-                  onClick={() => void goTo(o.id)}
-                  className="flex min-h-14 w-full items-center justify-between gap-3 rounded-md border border-accent bg-background px-4 text-left hover:bg-surface"
-                >
-                  <span className="font-semibold">{o.customerName ?? 'Sin nombre'}</span>
-                  <span className="text-sm text-secondary tabular">
-                    {formatTime(o.openedAt, regional)} · {o.waiterName}
-                  </span>
-                </button>
-              </li>
-            ))}
-          </ul>
-        </section>
+      {[
+        { title: 'Mesas sin asignar', list: unassigned },
+        { title: 'Para llevar', list: takeaways },
+      ].map(({ title, list }) =>
+        list.length === 0 ? null : (
+          <section key={title} className="flex flex-col gap-3">
+            <h3 className="text-lg font-bold">{title}</h3>
+            <ul className="flex flex-col gap-2">
+              {list.map((o) => (
+                <li key={o.id}>
+                  <button
+                    type="button"
+                    onClick={() => void goTo(o.id)}
+                    className="flex min-h-14 w-full items-center justify-between gap-3 rounded-md border border-accent bg-background px-4 text-left hover:bg-surface"
+                  >
+                    <span className="font-semibold">{o.customerName ?? 'Sin nombre'}</span>
+                    <span className="text-sm text-secondary tabular">
+                      {formatTime(o.openedAt, regional)} · {o.waiterName}
+                    </span>
+                  </button>
+                </li>
+              ))}
+            </ul>
+          </section>
+        ),
       )}
 
       <OpenTableDialog

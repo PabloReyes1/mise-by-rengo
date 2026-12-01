@@ -52,6 +52,8 @@ export function conflictSummary(type: string, d: Record<string, unknown>): strin
       return `${str(d.where)} · ${str(d.billName)}: se cobraron Q${str(d.applied)} con la pre-cuenta, pero la cuenta suma Q${str(d.due)}.`;
     case 'ITEM_EN_CUENTA_PAGADA':
       return `${str(d.where)}: se agregaron ítems después de la pre-cuenta que se cobró por QR. Quedaron en "${str(d.newBillName)}" (Q${str(d.amount)}) por cobrar.`;
+    case 'MESA_DOBLE':
+      return `${str(d.where)} se abrió en dos dispositivos sin conexión: la segunda quedó como "${str(d.newName)}", sin mesa.`;
     case 'CORTE_DIFERENTE':
       return `${str(d.register)}: el corte hecho sin conexión esperaba Q${str(d.provisional)}, pero con todo lo que llegó el esperado es Q${str(d.server)} (contado Q${str(d.counted)}).`;
     case 'QR_SIN_ORIGEN':

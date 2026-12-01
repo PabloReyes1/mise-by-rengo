@@ -20,6 +20,7 @@ import { AppError } from '../../core/errors.js';
 import { newDbId, toApiId, toDbId } from '../../core/ids.js';
 import { Prisma, type PrismaClient } from '../../generated/prisma/client.js';
 import { changedFields, recordAudit } from '../audit/index.js';
+import { createConflict } from '../sync/index.js';
 import { businessDate } from './business-date.js';
 
 type Tx = Prisma.TransactionClient;
@@ -416,7 +417,11 @@ export async function openOccupancy(
 
   const existing = await loadOccupancy(prisma, id);
   if (existing) {
-    if (existing.branchId !== toApiId(branchId) || existing.tableId !== (input.tableId ?? null)) {
+    // Una MESA_DOBLE se guardó sin mesa: el reenvío de la outbox trae la mesa original
+    const sameTable =
+      existing.tableId === (input.tableId ?? null) ||
+      (input.openedOffline === true && existing.tableId === null);
+    if (existing.branchId !== toApiId(branchId) || !sameTable) {
       throw new AppError('VALIDATION_ERROR', 'Ese id ya se usó para otra ocupación');
     }
     return { occupancy: existing, created: false };
@@ -447,13 +452,20 @@ export async function openOccupancy(
       const deviceId = toDbId(actor.deviceId);
 
       let tableId: string | null = null;
+      let doubled: { name: string; otherId: string | null } | null = null;
       if (input.tableId) {
         tableId = toDbId(input.tableId);
         const table = await tx.diningTable.findFirst({
           where: { id: tableId, active: true, zone: { branchId } },
         });
         if (!table) throw new AppError('NOT_FOUND', 'La mesa no existe');
-        if (table.status !== 'LIBRE') {
+        // Sin conexión dos dispositivos abrieron la misma mesa (Docs/09 §6.3): la segunda queda
+        // sin mesa, con el nombre "Mesa 5-B", para no perder sus pedidos; el gerente la une o la
+        // traslada (MESA_DOBLE)
+        if (table.status === 'OCUPADA' && input.openedOffline) {
+          doubled = { name: table.name, otherId: table.currentOccupancyId };
+          tableId = null;
+        } else if (table.status !== 'LIBRE') {
           const message =
             table.status === 'BLOQUEADA'
               ? `La mesa ${table.name} está bloqueada`
@@ -470,7 +482,7 @@ export async function openOccupancy(
           orderTypeId: orderType.id,
           waiterId,
           guests: input.guests,
-          customerName: input.customerName || null,
+          customerName: doubled ? `Mesa ${doubled.name}-B` : input.customerName || null,
           customerPhone: input.customerPhone || null,
           ownerDeviceId: deviceId,
           createdDeviceId: deviceId,
@@ -496,6 +508,21 @@ export async function openOccupancy(
           data: { status: 'OCUPADA', currentOccupancyId: id, version: { increment: 1 } },
         });
         if (count === 0) throw new AppError('TABLE_OCCUPIED', 'La mesa ya está ocupada');
+      }
+
+      if (doubled) {
+        await createConflict(tx, {
+          branchId,
+          type: 'MESA_DOBLE',
+          entities: {
+            occupancyId: input.id,
+            ...(doubled.otherId ? { otherOccupancyId: toApiId(doubled.otherId) } : {}),
+            tableId: input.tableId!,
+          },
+          detail: { where: `Mesa ${doubled.name}`, newName: `Mesa ${doubled.name}-B` },
+          deviceId: actor.deviceId,
+          dedupeKey: `mesa-doble:${input.id}`,
+        });
       }
 
       return (await loadOccupancy(tx, id))!;
