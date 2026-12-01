@@ -238,6 +238,7 @@ Caso común: la mesa la abrió el celular del mesero, pero se cobra en caja.
 - Cambio de usuario por PIN offline: se valida contra `pin_cache` (hash argon2id, mismos parámetros que el servidor). Solo existe en dispositivos de caja/gerente.
 - Autorización 🔑 offline: igual, contra `pin_cache`; el servidor revalida el permiso del autorizador al sincronizar.
 - Bloqueo por intentos fallidos también offline (contador local).
+- *Implementado (H4, 🔑): la caja y los equipos de administración descargan `GET /api/auth/pin-cache` al iniciar sesión, cada hora y al volver la conexión, y lo guardan en IndexedDB. Sin conexión, antes de guardar una acción en la outbox se mira el permiso de su ruta (el mismo `authorize(...)` del servidor); si quien usa el dispositivo no lo tiene, se abre la ventana 🔑 con quienes pueden autorizarlo según lo guardado, el PIN se valida en el dispositivo (argon2id; 5 fallos → 15 min) y la acción se guarda con `{ authorization }`. Al sincronizar, el servidor valida otra vez PIN y permiso; si ya no valen, la acción se rechaza y queda en la lista de pendientes. Un celular de mesero no guarda PIN: sin conexión le dice que lo autorice en la caja. Lo que pide 🔑 por otra regla (descuento sobre el tope del rol, mesa de otro mesero) no se detecta sin conexión y se resuelve al sincronizar. El cambio de usuario por PIN sin conexión todavía no está.*
 
 ## 8. Qué funciona y qué no, por dispositivo
 

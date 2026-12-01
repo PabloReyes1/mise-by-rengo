@@ -60,6 +60,7 @@ Si la acción requiere un permiso que el usuario no tiene, el servidor responde 
 | POST | `/api/auth/login` | `{ username, password }` → `{ accessToken, refreshToken, user, permissions, branches }` | Dispositivo |
 | POST | `/api/auth/pin` | `{ userId, pin }` en dispositivo registrado | Dispositivo |
 | GET | `/api/auth/device-users` | Usuarios activos con PIN de la sucursal del dispositivo `[{ id, fullName }]`, para elegir antes del PIN (SC-07). Con `?permission=<código>` solo quienes tienen ese permiso: la ventana 🔑 lista así a quienes pueden autorizar (SC-40) | Dispositivo |
+| GET | `/api/auth/pin-cache` | `{ users: [{ id, fullName, pinHash, permissions }] }`: hash argon2id del PIN y permisos de los usuarios con PIN de la sucursal, para validar la 🔑 sin conexión (doc 09 §7, SC-73). Solo dispositivos `CASH` y `ADMIN`; otro tipo → 403 | Sesión + dispositivo |
 | POST | `/api/auth/refresh` | Rota el refresh token | — |
 | POST | `/api/auth/logout` | Revoca la sesión | Autenticado |
 | GET | `/api/auth/pin-cache` | Hashes de PIN de usuarios de la sucursal con permisos de autorización (para validar 🔑 offline; ver doc 09) | Dispositivo de caja/gerente |
