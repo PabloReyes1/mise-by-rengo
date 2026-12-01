@@ -124,8 +124,8 @@ El estado no se basa solo en `navigator.onLine` (poco fiable):
 | Aplicar descuento | ✅ dentro del tope del rol; 🔑 local si lo supera | |
 | Imprimir pre-cuenta | ✅ | Impresión local |
 | Registrar pago (caja o mesero con `payment.register`, S-06) | ✅ | Solo en cuentas a cargo del dispositivo (ver §6.2) |
-| Retiros/depósitos | ✅ | |
-| Corte de caja | ✅ **provisional** (PA-042) | El turno queda `CERRADO_PROVISIONAL` con el esperado calculado con lo que conoce el dispositivo. Al sincronizar, el servidor recalcula el esperado con las operaciones de todos los dispositivos y cierra el turno (`CERRADO`). Si el esperado cambia, se crea el conflicto `CORTE_DIFERENTE` y el gerente lo revisa. El recibo de corte offline dice "PROVISIONAL — sin sincronizar" |
+| Retiros/depósitos | ✅ | *H4: van por la outbox y se ven al momento en el turno; los motivos se cargan con conexión al mostrar la caja. Uno que pida 🔑 sin conexión se rechaza al sincronizar (todavía no hay PIN sin conexión, §7)* |
+| Corte de caja | ✅ **provisional** (PA-042) | El turno queda `CERRADO_PROVISIONAL` con el esperado calculado con lo que conoce el dispositivo. Al sincronizar, el servidor recalcula el esperado con las operaciones de todos los dispositivos y cierra el turno (`CERRADO`). Si el esperado cambia, se crea el conflicto `CORTE_DIFERENTE` y el gerente lo revisa. El recibo de corte offline dice "PROVISIONAL — sin sincronizar". *Implementado (H4): el esperado del dispositivo = fondo + cobros en efectivo que ya veía + efectivo de pre-cuentas cobradas por QR sin subir + depósitos − retiros − reversos (también los guardados sin conexión). Sin conexión el comentario se pide si hay cualquier diferencia. Un cobro en efectivo por QR que sube después del corte se anota en ese turno, se recalcula y, si ya cuadra, el conflicto se resuelve solo* |
 | Marcar entregado | ✅ | |
 | KDS: aceptar/listo | ✅ sobre pedidos que ya tenía o que escaneó por QR | No recibe nuevos por sí solo (§6.5) |
 | Mostrar o escanear un QR (comanda, pre-cuenta, pase de mesa) | ✅ | §6.5 |
@@ -180,7 +180,7 @@ Caso común: la mesa la abrió el celular del mesero, pero se cobra en caja.
 | Conflicto | Detección | Resolución automática | Revisión del gerente |
 |---|---|---|---|
 | Misma operación enviada dos veces | `idempotency_key` repetida | Se ignora la segunda (`DUPLICADA`) | No |
-| Dos dispositivos abren la misma mesa offline | Índice único de ocupación abierta | La segunda ocupación se guarda como **ocupación sin mesa** ("Mesa 5-B") | Sí: unir o trasladar |
+| Dos dispositivos abren la misma mesa offline | Mesa ya OCUPADA y la apertura trae `openedOffline` (se abrió sin conexión) | La segunda ocupación se guarda como **ocupación sin mesa** ("Mesa 5-B"), con sus pedidos; en el mapa sale en "Mesas sin asignar" | Sí (`MESA_DOBLE`): unir o trasladar |
 | Dos pagos para la misma cuenta | Σ pagos > total | Se aplica el primero que llega; los siguientes quedan `EN_CONFLICTO` | Sí: revertir (devolver dinero) o mantener como propina/sobrante |
 | Cancelación de ítem en cuenta ya pagada | Ítem en cuenta `PAGADA` | Se registra la cancelación como **solicitud**, no se aplica | Sí: reabrir la cuenta y recobrar (solo si se pagó en efectivo), o descartar |
 | Ítem agregado a cuenta ya pagada | Cuenta `PAGADA` | Se mueve a cuenta nueva "Pendiente — conflicto" | Sí: cobrar o cancelar |
