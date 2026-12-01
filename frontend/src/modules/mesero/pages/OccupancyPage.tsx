@@ -17,8 +17,8 @@ import { Link, useLocation, useNavigate, useParams } from 'react-router';
 import { ApiError } from '../../../core/api/index.js';
 import { useRegional, useTicketPrinter } from '../../../core/config/index.js';
 import { formatMoney, formatTime } from '../../../core/format/index.js';
-import { QrShowDialog, useOutbox } from '../../../core/offline/index.js';
-import { useSession } from '../../../core/session/index.js';
+import { QrShowDialog, useConnectivity, useOutbox } from '../../../core/offline/index.js';
+import { useDevice, useSession } from '../../../core/session/index.js';
 import { Badge, Button, Card, Modal, Select } from '../../../core/ui/index.js';
 import {
   useBranchUsers,
@@ -69,6 +69,8 @@ export function OccupancyPage() {
     sent === 'queued' ? QUEUED_MESSAGE : sent === 'applied' ? 'Pedido enviado a cocina.' : null,
   );
   const queue = useOutbox();
+  const connection = useConnectivity();
+  const device = useDevice();
   const orders = useOccupancyOrders(id);
   const bills = useOccupancyBills(id);
   const deliver = useDeliverOrder(id);
@@ -163,7 +165,9 @@ export function OccupancyPage() {
   const occ = occupancy.data;
   const tables = floor.data?.zones.flatMap((z) => z.tables) ?? [];
   const title = occupancyTitle(occ, tables);
-  const isOpen = occ.status === 'ABIERTA';
+  // Regla "a cargo" (Docs/09 §6.1): sin conexión, la mesa de otro dispositivo es de solo lectura
+  const othersOffline = connection === 'offline' && occ.ownerDeviceId !== device?.deviceId;
+  const isOpen = occ.status === 'ABIERTA' && !othersOffline;
   const done = (outcome: { status: 'applied' | 'queued' }) => {
     setDialog(null);
     setNotice(outcome.status === 'queued' ? QUEUED_MESSAGE : null);
@@ -189,7 +193,9 @@ export function OccupancyPage() {
       <header className="flex flex-col gap-2">
         <div className="flex flex-wrap items-center gap-3">
           <h2 className="text-xl font-bold">{title}</h2>
-          {!isOpen && <Badge>{occ.status === 'FUSIONADA' ? 'Unida a otra mesa' : 'Cerrada'}</Badge>}
+          {occ.status !== 'ABIERTA' && (
+            <Badge>{occ.status === 'FUSIONADA' ? 'Unida a otra mesa' : 'Cerrada'}</Badge>
+          )}
         </div>
         <p className="text-base text-secondary tabular">
           Abierta a las {formatTime(occ.openedAt, regional)} · Atiende {occ.waiterName}
@@ -197,6 +203,18 @@ export function OccupancyPage() {
         </p>
       </header>
 
+      {othersOffline && occ.status === 'ABIERTA' && (
+        <p
+          role="status"
+          className="flex items-start gap-2 rounded-md bg-warning p-3 text-base text-primary"
+        >
+          <Info aria-hidden className="mt-0.5 size-5 shrink-0" />
+          <span>
+            Sin conexión: esta mesa está a cargo de otro dispositivo. Se ve como estaba la última
+            vez y no se puede cambiar desde aquí; pídele a {occ.waiterName} que la atienda.
+          </span>
+        </p>
+      )}
       {notice && (notice !== QUEUED_MESSAGE || queue.pending.length > 0) && (
         <p role="status" className="flex items-start gap-2 rounded-md bg-surface p-3 text-base">
           <Info aria-hidden className="mt-0.5 size-5 shrink-0 text-secondary" />

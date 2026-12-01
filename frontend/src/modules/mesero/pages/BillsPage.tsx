@@ -8,7 +8,8 @@ import { useState } from 'react';
 import { Link, useLocation, useNavigate, useParams } from 'react-router';
 import { usePublicConfig, useRegional, useTicketPrinter } from '../../../core/config/index.js';
 import { formatDateTime, formatMoney } from '../../../core/format/index.js';
-import { QrShowDialog } from '../../../core/offline/index.js';
+import { QrShowDialog, useConnectivity } from '../../../core/offline/index.js';
+import { useDevice } from '../../../core/session/index.js';
 import { precuentaDocument, reciboDocument } from '../../../core/print/index.js';
 import {
   Badge,
@@ -69,6 +70,8 @@ export function BillsPage() {
   const printReceipt = useTicketPrinter('RECIBO');
   const printPrecheckDoc = useTicketPrinter('PRECUENTA');
   const config = usePublicConfig();
+  const connection = useConnectivity();
+  const device = useDevice();
   const authorized = useAuthorizedAction();
   const create = useCreateBill(id);
   const rename = useRenameBill(id);
@@ -120,6 +123,9 @@ export function BillsPage() {
   const items = orders.data.flatMap((o) => o.items).filter((i) => i.status !== 'CANCELADO');
   const itemsOf = (b: Bill) => items.filter((i) => i.billId === b.id);
   const open = list.filter((b) => b.status === 'ABIERTA' || b.status === 'PRECUENTA');
+  const offline = connection === 'offline';
+  // Regla "a cargo" (Docs/09 §6.1): sin conexión, las cuentas de otro dispositivo son de solo lectura
+  const locked = offline && occ.ownerDeviceId !== device?.deviceId;
   const error = actionError(
     create.error ?? rename.error ?? move.error ?? split.error ?? precheck.error,
   );
@@ -324,6 +330,7 @@ export function BillsPage() {
         <Button
           variant="secondary"
           icon={<Plus />}
+          disabled={locked}
           loading={create.isPending}
           onClick={() =>
             authorized.run(create, { name: `Cuenta ${list.length + 1}` }, 'Crear una cuenta', {
@@ -334,6 +341,12 @@ export function BillsPage() {
           Nueva cuenta
         </Button>
       </header>
+      {locked && (
+        <p role="status" className="rounded-md bg-warning p-3 text-base text-primary">
+          Sin conexión: esta mesa está a cargo de otro dispositivo. Se ve como estaba la última vez
+          y no se puede cobrar ni cambiar desde aquí.
+        </p>
+      )}
       {notice && (
         <p role="status" className="rounded-md bg-surface p-3 text-base">
           {notice}
@@ -351,7 +364,9 @@ export function BillsPage() {
       {list.map((b) => {
         const st = BILL_STATUS[b.status];
         const mine = itemsOf(b);
-        const editable = b.status === 'ABIERTA' || b.status === 'PRECUENTA';
+        const editable = (b.status === 'ABIERTA' || b.status === 'PRECUENTA') && !locked;
+        // Sin conexión, el total sale de los ítems del celular (también los enviados sin conexión)
+        const shownTotal = offline ? localBillTotals(b, mine).total : b.total;
         return (
           <Card key={b.id} className="flex flex-col gap-3">
             <div className="flex flex-wrap items-center justify-between gap-2">
@@ -409,7 +424,7 @@ export function BillsPage() {
             )}
             <div className="flex flex-wrap items-center justify-between gap-3 border-t border-accent pt-3">
               <span className="text-lg font-bold tabular">
-                Total {formatMoney(b.total, regional)}
+                Total {formatMoney(shownTotal, regional)}
               </span>
               {editable && mine.length > 0 && (
                 <Button

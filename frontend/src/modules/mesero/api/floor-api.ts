@@ -133,6 +133,7 @@ export function useOpenTable() {
         branchId: device.branchId,
         waiterId: session.user.id,
         waiterName: session.user.fullName,
+        deviceId: device.deviceId,
         now: new Date(),
       });
     },

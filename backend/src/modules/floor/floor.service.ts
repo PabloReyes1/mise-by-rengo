@@ -110,6 +110,7 @@ function toOccupancy(o: OccupancyRow, names: Map<string, string>): Occupancy {
     orderTypeCode: o.orderType.code,
     waiterId: toApiId(o.waiterId),
     waiterName: names.get(o.waiterId) ?? '',
+    ownerDeviceId: toApiId(o.ownerDeviceId),
     guests: o.guests,
     customerName: o.customerName,
     customerPhone: o.customerPhone,

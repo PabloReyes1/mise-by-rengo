@@ -115,6 +115,11 @@ export const occupancySchema = z.object({
   orderTypeCode: z.string(),
   waiterId: idSchema,
   waiterName: z.string(),
+  /**
+   * Dispositivo a cargo (Docs/09 §6.1): sin conexión solo él puede cambiar la ocupación; los
+   * demás la ven en solo lectura
+   */
+  ownerDeviceId: idSchema,
   guests: z.int(),
   customerName: z.string().nullable(),
   customerPhone: z.string().nullable(),
