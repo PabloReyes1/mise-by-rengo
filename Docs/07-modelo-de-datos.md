@@ -221,6 +221,7 @@ Implementado en H1: `backend/prisma/schema/floor.prisma` y `billing.prisma` (mig
 | status | text | `ABIERTA`, `CERRADA`, `FUSIONADA`, `CANCELADA` |
 | merged_into_id | uuid FK occupancies null | Unir mesas |
 | owner_device_id | uuid FK devices | Dispositivo "a cargo" (offline) |
+| paper_number, paper_at | int null, timestamptz null | Captura de contingencia (Doc 09 §10.2): Nº del talonario (único por sucursal) y hora real del papel; van juntos. `opened_at`, el pedido y el cobro toman `paper_at` |
 | opened_at, closed_at | timestamptz | |
 | business_date | date | Día de negocio (zona horaria + corte) |
 | created_device_id, version | | |
@@ -237,6 +238,7 @@ Implementado en H1: `backend/prisma/schema/floor.prisma` y `billing.prisma` (mig
 | folio | text null | Definitivo, asignado por servidor (`C-000123`) |
 | temp_folio | text null | Temporal offline (`M3-0005`) |
 | status | text | `ENVIADO`, `EN_PREPARACION`, `LISTO`, `ENTREGADO`, `CANCELADO` |
+| source | text | `DEVICE` o `PAPER` (captura de contingencia: entra `ENTREGADO`, no va a cocina) |
 | sent_by | uuid FK users | |
 | sent_at, accepted_at, ready_at, delivered_at | timestamptz | Marcas de tiempo de los 3 tiempos |
 | accepted_by, ready_by, delivered_by | uuid FK users | |

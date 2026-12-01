@@ -312,6 +312,8 @@ Se usa el **formato de respaldo en papel** (talonario prenumerado por sucursal, 
 
 Al volver el sistema, el cajero o gerente **captura** cada comanda de papel en el sistema con la opción "Captura de contingencia" (marca `source = PAPER`, número del talonario y hora real) para que entren en reportes y caja. El reporte RPT-062 lista las capturas de contingencia.
 
+*Implementado (H4): en Caja › "Capturar comanda de papel" (con conexión y turno abierto; `payment.register` + `table.view_all`, o sea cajero, gerente o administrador). Se escribe el Nº, la fecha y hora, mesa o para llevar, mesero, comensales, los productos (los modificadores van en la nota; se acepta aunque el producto esté agotado hoy) y el pago anotado. Queda una ocupación sin mesa "Mesa 4 · papel Nº 12" con la hora del papel; el pedido entra `ENTREGADO` con `source = PAPER` y no llega a cocina; el cobro cuenta en ventas con la hora del papel y el efectivo va al turno abierto de la caja que captura. Si el papel no dice que se cobró, queda en "Por cobrar". Un número ya capturado se rechaza (`PAPER_ALREADY_CAPTURED`); no se aceptan horas futuras ni de hace más de 30 días.*
+
 ### 10.3 Al volver la conexión
 1. No cerrar la app; esperar a que el contador de pendientes llegue a 0.
 2. Gerente revisa **Conflictos**.
