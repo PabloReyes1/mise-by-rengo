@@ -19,12 +19,14 @@ import {
   Store,
   Users,
   type LucideIcon,
+  TriangleAlert,
 } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { NavLink, Outlet, useLocation } from 'react-router';
 import { usePublicConfig } from '../../../core/config/index.js';
 import { hasPermission, useSession } from '../../../core/session/index.js';
 import { cx } from '../../../core/ui/index.js';
+import { useOpenConflictCount } from '../api/sync-api.js';
 
 const SECTIONS: {
   to: string;
@@ -81,6 +83,12 @@ const SECTIONS: {
   },
   // Otra área de la app (H4 #24): dashboard del día y reportes
   {
+    to: '/admin/conflictos',
+    label: 'Conflictos',
+    icon: TriangleAlert,
+    permission: 'sync.resolve_conflicts',
+  },
+  {
     to: '/reportes',
     label: 'Reportes',
     icon: ChartColumn,
@@ -93,6 +101,9 @@ export function AdminLayout() {
   const modules = usePublicConfig().data?.modules ?? {};
   const [open, setOpen] = useState(false);
   const { pathname } = useLocation();
+  // Insignia con los conflictos por revisar (Docs/09 §6.4)
+  const conflicts = useOpenConflictCount(hasPermission(session, 'sync.resolve_conflicts'));
+  const openConflicts = conflicts.data?.open ?? 0;
   const visible = SECTIONS.filter(
     (s) =>
       [s.permission].flat().some((p) => hasPermission(session, p)) &&
@@ -163,7 +174,14 @@ export function AdminLayout() {
                     )
                   }
                 >
-                  <s.icon aria-hidden className="size-6 shrink-0" />
+                  <span className="relative shrink-0">
+                    <s.icon aria-hidden className="size-6" />
+                    {s.to === '/admin/conflictos' && openConflicts > 0 && (
+                      <span className="absolute -top-2 -right-2 min-w-5 rounded-full bg-error px-1 text-center text-xs font-bold leading-5 text-white tabular">
+                        {openConflicts}
+                      </span>
+                    )}
+                  </span>
                   {open && <span className="truncate">{s.label}</span>}
                 </NavLink>
               </li>

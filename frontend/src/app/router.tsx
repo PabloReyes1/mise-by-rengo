@@ -4,6 +4,7 @@ import { createBrowserRouter, Navigate, type RouteObject } from 'react-router';
 import {
   AdminLayout,
   CashRegistersPage,
+  ConflictsPage,
   CostingPage,
   DevicesPage,
   IngredientsPage,
@@ -84,6 +85,7 @@ const areaChildren: Record<string, RouteObject[]> = {
         { path: 'dispositivos', element: <DevicesPage /> },
         { path: 'usuarios', element: <UsersPage /> },
         { path: 'roles', element: <RolesPage /> },
+        { path: 'conflictos', element: <ConflictsPage /> },
       ],
     },
   ],
