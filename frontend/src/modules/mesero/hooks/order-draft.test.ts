@@ -153,6 +153,14 @@ describe('copia local sin conexión (doc 17 §5, arreglo 1)', () => {
       billId: ID(7),
     });
     expect(isLocalOrder(local)).toBe(true);
-    expect(isLocalOrder({ folio: '000001', tempFolio: null })).toBe(false);
+    expect(isLocalOrder({ folio: '000001' })).toBe(false);
+    // Sin conexión lleva el folio temporal del dispositivo y sigue siendo local (Docs/09 §5)
+    const offline = toLocalOrder(
+      draft,
+      { ...body, tempFolio: 'M3-0005' },
+      { roundNumber: 2, userId: ID(8) },
+    );
+    expect(offline.tempFolio).toBe('M3-0005');
+    expect(isLocalOrder(offline)).toBe(true);
   });
 });
