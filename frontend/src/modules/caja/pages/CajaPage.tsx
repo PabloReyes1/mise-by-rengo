@@ -11,10 +11,18 @@ import { ApiError } from '../../../core/api/index.js';
 import { usePublicConfig, useRegional, useTicketPrinter } from '../../../core/config/index.js';
 import { formatDateTime, formatMoney, formatTime, toMoney } from '../../../core/format/index.js';
 import { movimientoDocument } from '../../../core/print/index.js';
-import { authorizationRequired, useAuthorizationPrompt } from '../../../core/session/index.js';
+import { useConnectivity } from '../../../core/offline/index.js';
+import {
+  authorizationRequired,
+  hasPermission,
+  useAuthorizationPrompt,
+  useSession,
+} from '../../../core/session/index.js';
 import { Badge, Button, Card, Modal, Select, TextInput } from '../../../core/ui/index.js';
 import { CloseShiftDialog } from '../components/CloseShiftDialog.js';
 import { QrPrechecks } from '../components/QrPrechecks.js';
+import { useQrPrechecks } from '../api/qr-precheck-api.js';
+import { localExpected, localStartReport } from '../hooks/provisional-close.js';
 import { TodayBills } from '../components/TodayBills.js';
 import { useBrowserOnline } from '../hooks/use-online.js';
 import {
@@ -145,6 +153,12 @@ function ShiftView({ register }: { register: CashRegister }) {
   const [moving, setMoving] = useState<'RETIRO' | 'DEPOSITO' | null>(null);
   const startClose = useStartClose();
   const [closing, setClosing] = useState<ShiftReport | null>(null);
+  const connection = useConnectivity();
+  const session = useSession();
+  const prechecks = useQrPrechecks();
+  // Motivos cargados de antemano: sin conexión el retiro o depósito los necesita
+  useCashReasons('CASH_WITHDRAWAL');
+  useCashReasons('CASH_DEPOSIT');
   const printMovement = usePrintMovement(register.name);
   const data = shift.data ?? { ...summary, movements: [] };
   const row = (label: string, value: string, strong = false) => (
@@ -187,9 +201,32 @@ function ShiftView({ register }: { register: CashRegister }) {
             variant="secondary"
             icon={<Calculator />}
             loading={startClose.isPending}
-            onClick={() => startClose.mutate(summary.id, { onSuccess: setClosing })}
+            onClick={() => {
+              if (connection !== 'offline') {
+                startClose.mutate(summary.id, { onSuccess: setClosing });
+                return;
+              }
+              // Sin conexión: corte provisional con lo que conoce esta caja (PA-042)
+              const qrCash = prechecks.list
+                .filter(
+                  (p) =>
+                    p.status === 'ESPERANDO' &&
+                    p.cashRegisterId === register.id &&
+                    p.payment.tendered !== undefined,
+                )
+                .map((p) => p.payment.amount);
+              const expected = localExpected(data, qrCash);
+              setClosing(
+                localStartReport(
+                  register.name,
+                  data,
+                  expected,
+                  hasPermission(session, 'cash.view_expected'),
+                ),
+              );
+            }}
           >
-            Hacer corte
+            {connection === 'offline' ? 'Hacer corte provisional' : 'Hacer corte'}
           </Button>
         </div>
       </Card>
@@ -310,7 +347,8 @@ function MovementForm({
       reasonId,
       ...(note.trim() ? { note: note.trim() } : {}),
     };
-    add.mutate(input, {
+    const reasonName = reasons.data?.find((r) => r.id === reasonId)?.name;
+    add.mutate(reasonName ? { ...input, reasonName } : input, {
       onSuccess: (shift) => onDone(shift, input.id),
       onError: (error) => {
         const permission = authorizationRequired(error);

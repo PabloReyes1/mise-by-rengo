@@ -126,6 +126,12 @@ export const closeShiftRequestSchema = z.object({
   counts: z.array(denominationCountSchema).max(30).optional(),
   /** Obligatorio si la diferencia pasa el umbral (client_settings.cash_diff_threshold) */
   comment: z.string().trim().max(500).optional(),
+  /**
+   * Corte hecho sin conexión (PA-042, Docs/09 §4.3): el esperado que calculó el dispositivo y la
+   * hora del corte. El servidor recalcula con todo lo que llegó y, si no coincide, crea el
+   * conflicto CORTE_DIFERENTE
+   */
+  provisional: z.object({ expectedCash: moneySchema, closedAt: isoDateTimeSchema }).optional(),
 });
 
 /** Reporte del corte, congelado al cerrar (reports_snapshot). */
@@ -151,6 +157,9 @@ export const shiftReportSchema = z.object({
   /** contado − esperado (negativo = faltante) */
   difference: z.string().nullable(),
   comment: z.string().nullable(),
+  /** Corte hecho sin conexión y el esperado que calculó el dispositivo (Docs/09 §4.3) */
+  closedOffline: z.boolean(),
+  provisionalExpectedCash: moneySchema.nullable(),
   counts: z.array(denominationCountSchema),
   billsPaid: z.int(),
   discountsTotal: moneySchema,

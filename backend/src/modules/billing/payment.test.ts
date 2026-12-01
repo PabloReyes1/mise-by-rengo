@@ -432,6 +432,32 @@ describe('cobro de una pre-cuenta tomada por QR (Docs/09 §6.2 y §6.5)', () => 
     expect(again.json().error.code).toBe('BILL_PAID');
   });
 
+  it('efectivo cobrado por QR antes de un corte sin conexión: va a ese turno y el corte cuadra', async () => {
+    const shift = (await openShift()).json();
+    const { bill } = await tableWithCoffee('26');
+    // La caja cobró Q24 en efectivo por QR y luego hizo el corte sin conexión: esperaba 124
+    const closed = await post(`/api/shifts/${shift.id}/close`, {
+      countedCash: '124.00',
+      provisional: { expectedCash: '124.00', closedAt: new Date().toISOString() },
+    });
+    expect(closed.json()).toMatchObject({ expectedCash: '100.00' });
+    expect((await conflicts())[0]).toMatchObject({ type: 'CORTE_DIFERENTE' });
+    // Al volver, sube el cobro: no hay turno abierto, pero va al que se cerró sin conexión
+    const res = await post(`/api/bills/${bill.id}/pay`, {
+      tipAmount: '0.00',
+      payments: [{ id: newId(), methodId: method('CASH'), amount: '24.00', tendered: '24.00' }],
+      cashRegisterId: registerId,
+      version: 0,
+      fromQr: { total: '24.00', itemIds: await itemsOf(bill.id) },
+    });
+    expect(res.statusCode).toBe(200);
+    const report = (
+      await app.inject({ method: 'GET', url: `/api/shifts/${shift.id}/report`, headers: admin })
+    ).json();
+    expect(report).toMatchObject({ expectedCash: '124.00', difference: '0.00' });
+    expect(await conflicts()).toEqual([]);
+  });
+
   it('el gerente lo resuelve con una nota y sale de los abiertos', async () => {
     const { bill } = await tableWithCoffee('24');
     await post(`/api/bills/${bill.id}/pay`, {

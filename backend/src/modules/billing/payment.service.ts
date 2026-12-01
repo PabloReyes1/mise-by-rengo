@@ -11,6 +11,7 @@ import { nextFolio } from '../../core/folio.js';
 import { newDbId, toApiId, toDbId } from '../../core/ids.js';
 import { Prisma, type PrismaClient } from '../../generated/prisma/client.js';
 import { recordAudit } from '../audit/index.js';
+import { offlineClosedShiftFor, recalcOfflineShift } from '../cash/index.js';
 import { createConflict } from '../sync/index.js';
 import type { Actor } from '../floor/index.js';
 import { itemInclude, operableOccupancy, toBill, toItem } from './billing.service.js';
@@ -89,6 +90,25 @@ async function cashShift(tx: Tx, branchId: string, cashRegisterId: string | unde
       `${register.name} no tiene turno abierto: no se puede cobrar en efectivo (sí con otros métodos)`,
     );
   return { register, shift };
+}
+
+/**
+ * Turno del efectivo de una pre-cuenta cobrada por QR (Docs/09 §6.5): el abierto de la caja o, si
+ * la caja ya hizo su corte sin conexión después de cobrarla, ese turno (el efectivo está en él).
+ */
+async function qrCashShift(tx: Tx, branchId: string, cashRegisterId: string | undefined) {
+  try {
+    return await cashShift(tx, branchId, cashRegisterId);
+  } catch (error) {
+    if (!cashRegisterId) throw error;
+    const register = await tx.cashRegister.findFirst({
+      where: { id: toDbId(cashRegisterId), branchId },
+    });
+    const closed = register ? await offlineClosedShiftFor(tx, register.id) : null;
+    if (!register || !closed) throw error;
+    const shift = await tx.shift.findUniqueOrThrow({ where: { id: closed.id } });
+    return { register, shift };
+  }
 }
 
 /**
@@ -333,7 +353,11 @@ export async function payBill(
       );
     }
 
-    const cash = needsCash ? await cashShift(tx, branchId, input.cashRegisterId) : null;
+    const cash = needsCash
+      ? qr
+        ? await qrCashShift(tx, branchId, input.cashRegisterId)
+        : await cashShift(tx, branchId, input.cashRegisterId)
+      : null;
     const register = cash ?? (await nonCashRegister(tx, branchId, input.cashRegisterId));
     const now = new Date();
     for (const p of input.payments) {
@@ -375,6 +399,8 @@ export async function payBill(
         version: { increment: 1 },
       },
     });
+    // Efectivo de un cobro por QR anotado en un turno ya cerrado sin conexión: se recalcula el corte
+    if (cash?.shift.status === 'CERRADO') await recalcOfflineShift(tx, cash.shift.id);
     await recordAudit(tx, {
       action: 'bill.pay',
       entity: 'bill',

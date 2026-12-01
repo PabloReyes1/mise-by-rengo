@@ -8,7 +8,7 @@ import type { Order } from '@mise/shared/contracts/orders';
 import { QR_ORPHAN_HOURS, qrPrecuentaSchema, type QrPrecuenta } from '@mise/shared/contracts/sync';
 import { newId } from '@mise/shared/domain/ids';
 import { useQuery } from '@tanstack/react-query';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { ApiError, apiFetch } from '../../../core/api/index.js';
 import {
   OutboxRejectedError,
@@ -134,11 +134,13 @@ async function trySend(p: QrPrecheck, receivedAt: number): Promise<QrPrecheck | 
   }
 }
 
+/** Uno a la vez en toda la app (el hook se usa en más de una pantalla). */
+const sending = { current: false };
+
 /** Cobros por QR guardados en la caja y su envío cuando hay conexión. */
 export function useQrPrechecks() {
   const [list, setList] = useState<QrPrecheck[]>([]);
   const connection = useConnectivity();
-  const sending = useRef(false);
   const reload = useCallback(() => void load().then(setList), []);
   useEffect(reload, [reload]);
 

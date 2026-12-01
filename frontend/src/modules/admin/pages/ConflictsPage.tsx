@@ -31,6 +31,8 @@ const HINT: Partial<Record<Conflict['type'], string>> = {
     'Revisa qué cambió en la cuenta después de la pre-cuenta (cancelaciones, descuentos) y si falta cobrar o devolver.',
   ITEM_EN_CUENTA_PAGADA:
     'La cuenta "Pendiente — conflicto" sigue abierta en la mesa: cóbrala o cancela esos ítems.',
+  CORTE_DIFERENTE:
+    'Mientras la caja estaba sin conexión llegaron cobros o movimientos que el dispositivo no conocía. Revisa el reporte del corte y la diferencia con el cajero.',
   QR_SIN_ORIGEN:
     'El celular que hizo el pedido no lo subió. Revisa ese celular o captura el pedido con los datos de la copia.',
 };
