@@ -2,6 +2,31 @@
 
 > ⚠️ **IMPORTANTE — REGLA DEL PROYECTO:** No se escribe ninguna línea de código hasta que esta documentación esté terminada y aprobada. La documentación vive en `Docs/` en formato `.md` y **se actualiza cada vez que se hace un cambio**. Registra cada cambio en el [Control de cambios](README.md#control-de-cambios).
 
+## 0. Cómo preparar un ambiente de pruebas (QA)
+
+**Datos de prueba (seed):** `pnpm --filter @mise/backend seed:demo` (desde la raíz, con `backend/.env` apuntando a la base de pruebas). **Borra la base** y la deja con:
+- La plantilla `restaurante-basico`: menú de ejemplo (9 categorías, modificadores obligatorios y opcionales, combos), 25 mesas en 4 zonas (Salón, Terraza, Segundo nivel, Barra), métodos de pago, motivos y plantillas de ticket.
+- Usuarios (contraseña `demo-1234` para todos):
+
+| Usuario | PIN | Rol | Para probar |
+|---|---|---|---|
+| `maria` | 2222 | Gerente | Autorizaciones 🔑, reportes, conflictos, descuentos |
+| `carlos` | 3333 | Cajero | Caja, cobros, retiros (con 🔑), corte |
+| `ana` | 1111 | Mesero | Mesas, pedidos, cobro en mesa |
+| `luis` | 4444 | Mesero | Segundo mesero (mesas de otro, transferir) |
+| `cocina` | 5555 | Cocina | Pantalla de cocina (KDS) |
+| `dev` | 0000 | Administrador | Configuración (contraseña `desarrollo-local`) |
+| `admin` | — | Administrador | Contraseña temporal que imprime el seed |
+
+- **30 días de operación simulada** por la API real (mismas reglas y auditoría): 15–25 mesas por día (más viernes y sábado), cuentas divididas, descuentos, cancelaciones, propinas, cobros en efectivo y tarjeta, un retiro diario y el corte de cada día (algunos con faltante o sobrante).
+- **Hoy en vivo:** turno abierto en Caja 1 (fondo Q500) y mesas en cada estado: en cola, en preparación, lista, entregada, con pre-cuenta, con una cuenta pagada y otra no, y un para llevar en cocina.
+
+Opciones: `--dias 7` (menos historia), `--semilla 7` (otros datos, reproducibles), `--si` (obligatorio si el nombre de la base no tiene dev, test, qa, demo o staging). **Nunca en la base de un cliente real.**
+
+**Pruebas automáticas:** `pnpm verify` (tipos, lint, formato, límites entre módulos y todas las pruebas; necesita `backend/.env.test` con una base de pruebas aparte). Staging simulado: `scripts/probar-staging-docker.sh` (doc 13).
+
+**Equipos para la prueba manual:** un celular Android (mesero), una tablet o PC (caja), una pantalla o PC para cocina y, si hay, la impresora térmica real. Se entra en `/entrar` con usuario + PIN.
+
 ## 1. Estrategia
 
 | Nivel | Herramienta | Alcance | Meta |
@@ -153,3 +178,97 @@ Impresoras a validar (PA-021, propuesta de trabajo en doc 06 §7): Epson TM-m30I
 2. Servicio simulado de 2 horas con el personal (incluye un corte de internet provocado de 15 min).
 3. Operación en paralelo con papel durante 3 días, comparando caja diaria.
 4. Criterio de salida: 0 diferencias de caja atribuibles al sistema, 0 pedidos perdidos, personal capacitado por rol.
+
+## 10. Casos manuales para QA, por rol (2026-12-06)
+
+Cada caso se marca ✅ / ❌ con fecha, equipo y quién lo probó. Los casos con ⚡ cubren lo nuevo de H4 y del rediseño (doc 18 §6c). Usuarios de §0.
+
+### 10.1 Entrar y cambiar de usuario
+| ID | Pasos | Resultado esperado |
+|---|---|---|
+| QA-001 | En un navegador nuevo, entrar con `ana` + PIN 1111 | Entra al mapa de mesas; el equipo queda registrado como Mesero (SC-74) |
+| QA-002 | Entrar con contraseña `demo-1234` en vez de PIN | Igual que con PIN |
+| QA-003 | PIN equivocado 5 veces | "Cuenta bloqueada" 15 min (también en la 🔑) |
+| QA-004 ⚡ | En la caja con `carlos`, tocar "Cambiar usuario" y entrar `maria` | Cambia de persona sin cerrar el equipo; la barra muestra a María |
+| QA-005 ⚡ | Caja en línea con `carlos`; quitar internet; "Cambiar usuario"; entrar `maria` + 2222 | Aviso "Sin conexión… este equipo lo valida"; entra; al volver internet su sesión se completa sola (SC-75) |
+| QA-006 ⚡ | Igual que QA-005 pero en el celular del mesero | Aviso "Este equipo no tiene los PIN guardados"; no entra sin internet |
+| QA-007 ⚡ | Sin internet, hacer un retiro con `carlos`, cambiar a `maria`, volver internet | El retiro sube a nombre de Carlos (bitácora); las acciones de María a nombre de María |
+| QA-008 ⚡ | Con acciones sin enviar, tocar "Cambiar usuario" | Pide confirmar y explica que se enviarán a su nombre |
+
+### 10.2 Mesero (celular, 390 px)
+| ID | Pasos | Resultado esperado |
+|---|---|---|
+| QA-010 ⚡ | Ver el mapa | Zonas en pestañas con conteo; ocupadas con tiempo ("45 min") y monto pendiente; libres más tenues; estado siempre con ícono y texto |
+| QA-011 ⚡ | Filtro "Mis mesas / Todas" | Solo las suyas / todas |
+| QA-012 | Abrir mesa libre con 3 comensales | Pasa a Ocupada; aparece en los demás equipos en ≤ 2 s |
+| QA-013 ⚡ | Tomar pedido: buscar "café", tocar un producto sin modificadores | Se agrega con 1 toque; la barra de abajo muestra cantidad y total |
+| QA-014 ⚡ | Producto con modificador obligatorio (p. ej. término de la carne) | Muestra "Elige 1"; no se agrega sin elegir; al elegir se cierra/avanza solo |
+| QA-015 | Nota "sin cebolla" y cantidad 2 | La comanda y el KDS lo muestran |
+| QA-016 | "Enviar a cocina" | Un solo pedido aunque se toque dos veces; comanda impresa (o diálogo de impresión) |
+| QA-017 | Segunda ronda | Comanda "ADICIONAL" |
+| QA-018 | Producto agotado | Se ve tachado con "Agotado"; según la política pide confirmar, 🔑 o no deja |
+| QA-019 | Dividir: nueva cuenta, mover ítems, separar 1 de 3 | Totales correctos; la mesa suma lo mismo |
+| QA-020 | Pre-cuenta | Mesa pasa a "Pre-cuenta impresa"; propina sugerida en el ticket |
+| QA-021 ⚡ | Cobrar en efectivo con "Exacto" | ≤ 3 toques; recibo; mesa libre al pagar todas las cuentas |
+| QA-022 ⚡ | Cobrar con Q100 sobre Q73.50 | Botón Q100; vuelto Q26.50 en grande |
+| QA-023 ⚡ | Propina: 10 % preseleccionada, cambiar a 0 % y a "Otro" | Total se actualiza; la propina es voluntaria |
+| QA-024 | Pago mixto efectivo + tarjeta | Cambio solo sobre el efectivo; tarjeta con referencia |
+| QA-025 | Trasladar, unir y transferir a `luis` | Correcto; con mesa de otro pide 🔑 |
+| QA-026 | Cancelar un ítem enviado | Pide motivo y 🔑; KDS lo tacha |
+| QA-027 | Descuento sobre el tope del rol | Pide 🔑 de María |
+| QA-028 | Para llevar con nombre | Aparece en la lista de para llevar y en cocina como PARA LLEVAR |
+
+### 10.3 Caja (tablet o PC, 1024–1280 px)
+| ID | Pasos | Resultado esperado |
+|---|---|---|
+| QA-040 ⚡ | Ver la caja | "Por cobrar" primero (izquierda), con monto pendiente y "Pidió cuenta" arriba; turno a la derecha |
+| QA-041 | Abrir turno con fondo (solo en línea) | Turno abierto; sin conexión no deja |
+| QA-042 | Retiro con motivo | Pide 🔑 si el rol no puede; imprime comprobante |
+| QA-043 | Cobrar una mesa desde "Por cobrar" | Igual que QA-021 a QA-024 |
+| QA-044 | Reabrir cuenta pagada en efectivo | Reverso en el turno; con tarjeta no deja |
+| QA-045 ⚡ | Buscar en "Pagadas hoy" por folio | La encuentra |
+| QA-046 | Corte a ciegas con conteo por denominación | Esperado oculto hasta confirmar; diferencia con signo y texto ("Faltan Q…"); comentario obligatorio si no cuadra |
+| QA-047 | Capturar comanda de papel | Entra a ventas con la hora del papel (RPT-062) |
+| QA-048 | Cobrar pre-cuenta por QR sin conexión | Cobro guardado; sube al volver; se une al original sin duplicar |
+
+### 10.4 Cocina (KDS)
+| ID | Pasos | Resultado esperado |
+|---|---|---|
+| QA-060 | Llega un pedido | Aparece en ≤ 2 s con sonido (tras "Activar sonido") |
+| QA-061 ⚡ | Esperar 5 y 10 min | Cambia a "Atención" y "Atrasado N min" con ícono y texto |
+| QA-062 | Aceptar → Pedido listo | Mesero ve "Lista para entregar" |
+| QA-063 ⚡ | Tocar un ítem | Ese ítem queda listo (si la sucursal lo usa) |
+| QA-064 ⚡ | "Todo el día" | Cuenta unidades pendientes por producto |
+| QA-065 | Regresar a preparación (recall) | Vuelve a la columna |
+| QA-066 | Escanear comanda por QR sin conexión | Aparece marcada como copia; al llegar el original se une |
+| QA-067 | Ítem cancelado | Tachado con "CANCELADO" |
+
+### 10.5 Gerente y administración
+| ID | Pasos | Resultado esperado |
+|---|---|---|
+| QA-080 ⚡ | Inicio de reportes | Ventas de hoy vs. mismo día de la semana pasada, ticket promedio, cubiertos, mesas abiertas, cancelaciones y descuentos |
+| QA-081 | RPT-001 de los últimos 30 días; exportar CSV y Excel | Coincide con el dashboard (PR-020); acentos bien |
+| QA-082 | Conflictos | Lista y resolver con nota |
+| QA-083 | Menú: crear categoría, producto con foto pegada (Ctrl+V), agotarlo | Se ve en el mesero en ≤ 2 s |
+| QA-084 | Mesas: crear zona y mesa, bloquear | Bloqueada no se puede abrir |
+| QA-085 | Usuarios y roles: crear mesero con PIN, quitar un permiso | El permiso se respeta al entrar de nuevo |
+| QA-086 ⚡ | Restaurante: elegir cada uno de los 6 temas | Se aplica; todos legibles (PA-057) |
+| QA-087 | Dispositivos: revocar uno | Ese equipo sale y no vuelve a entrar con su token |
+
+### 10.6 Sin internet y sincronización
+| ID | Pasos | Resultado esperado |
+|---|---|---|
+| QA-100 ⚡ | Quitar internet en el celular | Franja "Sin internet: puedes tomar pedidos y cobrar…"; indicador rojo con texto |
+| QA-101 | Abrir mesa, pedir, cobrar en efectivo sin internet | "N acciones sin enviar"; folio temporal; impresión local |
+| QA-102 ⚡ | Acumular 10+ acciones y volver internet | Se envían en lotes (`sync/push`), en orden, sin duplicados; luego se traen los cambios (`sync/pull`) |
+| QA-103 | Rechazo de negocio en una acción pendiente | Se lista con su motivo; las siguientes sobre lo mismo no se aplican |
+| QA-104 | PR-200 a PR-220 (§4) | Según §4 |
+
+### 10.7 Accesibilidad y uso (rediseño, doc 18 §6c)
+| ID | Revisión | Resultado esperado |
+|---|---|---|
+| QA-120 | Controles táctiles | ≥ 48 px; principales ≥ 56 px; teclas de PIN ≥ 64 px |
+| QA-121 | Estados | Nunca solo color (ícono + texto) |
+| QA-122 | Teclado: Tab por la pantalla de cobro y el corte | Foco visible y orden lógico; Esc cierra ventanas |
+| QA-123 | Zoom del navegador al 200 % en caja | Nada se corta ni se encima |
+| QA-124 | Contraste con cada tema | Sin textos ilegibles |
