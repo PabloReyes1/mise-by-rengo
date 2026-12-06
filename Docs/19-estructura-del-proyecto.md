@@ -36,7 +36,7 @@ Cada módulo de negocio tiene **la misma carpeta en los tres lugares**, para que
 | Turnos y corte | `cash/` | `cash/` | `caja/` |
 | Menú | `catalog/` | `catalog/` | `admin/` (editar) — todos lo leen |
 | Configuración, licencia, sucursales, dispositivos, impresoras | `config/` | `config/` | `admin/` |
-| Login, PIN, emparejamiento, permisos | `auth/` | `auth/` | `auth/` |
+| Login (usuario + contraseña o PIN), registro automático del equipo (SC-74), permisos | `auth/` | `auth/` | `auth/` |
 | Recetas y costeo | `recipes/` | `recipes/` | `admin/` |
 | Dashboard y reportes | `reports/` | `reports/` | `reportes/` |
 | Chatbot (F2) | `ai/` | `ai/` | `reportes/` |
@@ -128,7 +128,7 @@ frontend/
     │       ├── transports/  epos-lan, webusb, webserial, webbluetooth, qz, delegate
     │       └── documents/   Comanda, pre-cuenta, recibo, corte, movimiento, prueba (doc 11)
     └── modules/
-        ├── auth/          Emparejar dispositivo, login, PIN
+        ├── auth/          Login con usuario + contraseña o PIN
         ├── mesero/        Mesas, toma de pedido, carrito, cuentas, entrega, pre-cuenta
         ├── cocina/        KDS
         ├── caja/          Turno, cobro, retiros/depósitos, corte, para llevar
@@ -157,7 +157,7 @@ Reglas:
 |---|---|
 | `index.html`, `vite.config.ts` | Entrada de Vite y la PWA (`vite-plugin-pwa`): manifiesto con los colores del tema, service worker que precarga la app y nunca guarda `/api` ni `/socket.io`. En desarrollo, `/api` va al backend local (`127.0.0.1:3000`) |
 | `src/main.tsx` | Arranque: estilos, tema por defecto y la app |
-| `app/` | `App` (TanStack Query + rutas), `router.tsx` (React Router: `/` dispositivo sin emparejar, `/mesero`, `/caja`, `/kds`, `/admin`, `/reportes`, y `/_ui` solo en desarrollo), `AppShell` (barra superior con el área y la conexión), `device-areas.ts` (dueño e hito de cada área), `PendingModule` (lugar de un módulo que aún no existe), `UiPreview` (catálogo visual de componentes) |
+| `app/` | `App` (TanStack Query + rutas), `router.tsx` (React Router: `/` sin sesión → `/entrar` (`/emparejar` ya no existe y lleva a `/entrar`, SC-74), `/mesero`, `/caja`, `/kds`, `/admin`, `/reportes`, y `/_ui` solo en desarrollo), `AppShell` (barra superior con el área y la conexión), `device-areas.ts` (dueño e hito de cada área), `PendingModule` (lugar de un módulo que aún no existe), `UiPreview` (catálogo visual de componentes) |
 | `styles/index.css` | Tailwind 4 con **solo** los tokens del tema (los colores por defecto de Tailwind están desactivados), escala tipográfica 12/14/16/20/24/32, radios 4/8 px, una sombra para lo que flota, foco, selección y cifras tabulares (`.tabular`). Fuente Inter servida desde la app, solo alfabetos latinos |
 | `styles/themes/` | `botanical-graphite.ts` (fuente única de los valores), `index.ts` (temas disponibles) y `apply-theme.ts` (aplica el tema y el `primary` del cliente si cumple el contraste) |
 | `core/api/` | `apiFetch` (URL relativa `/api`, cabeceras de sesión con `configureApi`, errores como `ApiError` con el código del doc 08; sin conexión = `NETWORK_ERROR`) y `createQueryClient` (reintenta solo sin conexión o errores 5xx) |
@@ -169,17 +169,17 @@ Reglas:
 
 | Lugar | Qué tiene |
 |---|---|
-| `core/session/` | `sessionStore`: dispositivo emparejado y sesión en `localStorage` (SC-13), cabeceras de cada petición, refresco automático del token vencido y cierre de sesión; `useDevice`, `useSession`, `hasPermission`, `homePathFor`. Ventana de autorización 🔑 (`AuthorizationDialog`, `useAuthorizationPrompt`, `authorizationRequired`, SC-40) |
+| `core/session/` | `sessionStore`: equipo (registrado al entrar, `setLogin`, SC-74) y sesión en `localStorage` (SC-13), cabeceras de cada petición, refresco automático del token vencido y cierre de sesión; `useDevice`, `useSession`, `hasPermission`, `homePathFor`. Ventana de autorización 🔑 (`AuthorizationDialog`, `useAuthorizationPrompt`, `authorizationRequired`, SC-40) |
 | `core/config/` | `usePublicConfig` (aplica el tema real del restaurante) y `useRegional` (moneda, idioma y zona para formatear) |
 | `core/ui/Field.tsx` | `TextInput`, `Select`, `Switch` y `Badge`, con error = ícono + texto |
-| `modules/auth/` | Emparejar (`/emparejar`) y entrar (`/entrar`, PIN o contraseña según el dispositivo, SC-22) |
-| `modules/admin/` | `/admin/restaurante` (datos, regional, tema y color propio con revisión de contraste en vivo, logo), `/admin/menu` (categorías, productos, agotados, fotos, combos, modificadores), `/admin/mesas` (zonas y mesas: crear, editar, bloquear, dar de baja; SC-41) y `/admin/dispositivos` (código para emparejar) |
+| `modules/auth/` | Entrar (`/entrar`): usuario + contraseña o usuario + PIN; recuerda la última forma usada (SC-74) |
+| `modules/admin/` | `/admin/restaurante` (datos, regional, tema y color propio con revisión de contraste en vivo, logo), `/admin/menu` (categorías, productos, agotados, fotos, combos, modificadores), `/admin/mesas` (zonas y mesas: crear, editar, bloquear, dar de baja; SC-41) y `/admin/dispositivos` (equipos registrados: renombrar y revocar) |
 | `core/print/` | `layout.ts` (`PrintDocument`: texto, par texto/monto, reglas; se acomoda a 48 o 32 columnas y da la vista previa en texto), `escpos.ts` (bytes ESC/POS con `@point-of-sale/receipt-printer-encoder`), `epos-xml.ts` (XML ePOS-Print), `print-service.ts` (`printDocument`: transporte de la impresora, 2 reintentos de 1 s y 3 s, `PrintError` con mensaje en español), `printers.ts` (impresoras del dispositivo en `localStorage` hasta H3, SC-43), `transports/epos-lan.ts` y `transports/webusb.ts`, `documents/test-page.ts`. Hecho 2026-11-22; pendiente de validar con la impresora real (R-01) |
 | `modules/admin/` (impresoras) | `/admin/impresoras` (permiso `config.devices`): impresoras de este dispositivo y página de prueba con vista previa |
 | `core/offline/` | Outbox (`outbox.ts`, lógica pura y probada), base local IndexedDB con Dexie (`db.ts`; desde la versión 2 guarda también los borradores de pedido en `drafts`, con `draftStore`) y `runOperation`/`useOutbox` (`index.ts`). Doc 09 §4.2.1 |
 | `modules/mesero/` | `/mesero` (mapa por zonas, abrir mesa, para llevar, acciones rechazadas) y `/mesero/ocupacion/:id` (comensales, cuentas, trasladar, unir, transferir). `api/floor-api.ts` encola con `runOperation` |
 | `modules/reportes/` | `/reportes` (Hoy: dashboard del día, se actualiza cada 60 s), `/reportes/catalogo` (buscador) y `/reportes/:code` (filtros en la URL, tabla con totales, descarga). `hooks/periods.ts` calcula los periodos sobre el día de negocio que da el servidor; `hooks/cells.ts` formatea cada celda según su tipo |
-| `app/` | `StartRedirect` (`/` → emparejar, entrar o el área del dispositivo) y `AppShell` con el nombre del restaurante, el usuario y Salir; las áreas piden sesión |
+| `app/` | `StartRedirect` (`/` → entrar o el área del rol) y `AppShell` con el nombre del restaurante, el usuario y Salir; las áreas piden sesión |
 
 Dependencias: React 19, React Router, TanStack Query, Dexie (IndexedDB, `core/offline`), `@point-of-sale/receipt-printer-encoder` (ESC/POS, `core/print`), Tailwind CSS 4, `lucide-react` (íconos), `@fontsource-variable/inter`, `vite-plugin-pwa`; pruebas con Vitest + jsdom + Testing Library. Comandos: `pnpm --filter @mise/frontend dev` (puerto 5173) y `build`.
 

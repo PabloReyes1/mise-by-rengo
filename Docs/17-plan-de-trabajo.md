@@ -117,7 +117,7 @@ Tareas que hizo la otra persona para no quedar bloqueada (regla 1). El dueño de
 | 1 | Cimientos del backend (`backend/src/core`, `system`) | `.env` validado, escucha en `127.0.0.1`, `GET /api/health`, errores, logs con etiquetas, montos en `numeric` | 🧱 | — | P2 | S0 |
 | 2 | Cimientos compartidos (`shared/domain/ids`, `contracts/errors`) | ULID, formato de errores | 🧱 | — | P2 | S0 |
 | 3 | Cimientos del frontend (`app`, `styles`, `core/api`, `core/ui`) | Rutas, sistema de temas con Botanical Graphite como único tema y validador de contraste (doc 18 §8, +2–3 días), componentes base, cliente `/api` relativo, PWA instalable | 🧱 | 1 | P2 | S0 |
-| 4 | **Login y permisos** (`auth`) | Emparejar dispositivo, login, PIN, JWT por cliente (15 min, se refresca; vence a las 12 h sin actividad), permisos en el backend, 🔑, bloqueo por intentos | 🔒 | 1, 2 | P2 | H1 (sem. 1–2) |
+| 4 | **Login y permisos** (`auth`) | ~~Emparejar dispositivo~~ (se quitó el 2026-12-06, SC-74: el equipo se registra solo), login con usuario + contraseña o usuario + PIN, JWT por cliente (15 min, se refresca; vence a las 12 h sin actividad), permisos en el backend, 🔑, bloqueo por intentos | 🔒 | 1, 2 | P2 | H1 (sem. 1–2) |
 | 5 | **Bitácora** (`audit`) | Registro de solo `INSERT`; cada módulo la usa desde su primera acción sensible | 🧱 | 4 | P2 | H1 |
 | 6 | **Configuración y licencia** (`config`, `core/config`) | Datos del restaurante, sucursal, regionales, módulos activos (`403 MODULE_DISABLED`), `config/public` | 🔒🧱 | 4 | P2 | H1 |
 | 7 | **Outbox e idempotencia** (`core/offline` base + `Idempotency-Key` en el backend) | Toda acción operativa pasa por la outbox desde el día 1, aunque todavía no haya modo sin internet (doc 09 §4.2) | 🧱 | 3 | P1 | H1 |
@@ -215,6 +215,8 @@ Tareas que hizo la otra persona para no quedar bloqueada (regla 1). El dueño de
 > 🟡 **Diseño conjunto KDS sin conexión + #23 propuesto (Deniscito, 2026-11-30):** como Mise es una PWA, los dispositivos no pueden hablar por Bluetooth ni por la red local; sin internet se pasan la comanda, la pre-cuenta y (si se aprueba) la mesa por **QR** (doc 09 §6.5, PA-059). El formato del QR (`core/offline/qr`) es común: lo hace quien empiece primero y el otro lo usa.
 >
 > 🟢 **KDS sin conexión + parte de #23 hechos (Deniscito, aprobado con Pablito, 2026-11-30):** ver §3.1. Probado de punta a punta en el navegador con tres dispositivos (mesero sin conexión → cocina por QR → pre-cuenta cobrada en caja por QR → al volver la conexión todo se une sin duplicar). **Hecho después (2026-11-30):** corte provisional sin conexión (PA-042) con retiros y depósitos por la outbox, `MESA_DOBLE`, la captura de contingencia en papel con RPT-062 (SC-72) y la 🔑 sin conexión con `pin_cache` (SC-73). **Falta de #23:** `sync/push` y `sync/pull` por lotes (hoy cada acción va a su ruta con `Idempotency-Key`), cambio de usuario por PIN sin conexión, y el pase de mesa por QR (PA-059, uso 3).
+
+> 🟢 **Ingreso sin emparejar (Deniscito, 2026-12-06, SC-74):** se quitó el código de emparejamiento. Se entra con usuario + contraseña o usuario + PIN en cualquier equipo; lo que ve cada quien sale de su rol (Configuración › Usuarios). Probado en el navegador: admin con contraseña → Administración, mesera con PIN → Mesero, cajero con PIN → Caja, PIN malo → "Usuario o PIN incorrectos".
 
 **Integración H4:** PR-200 a PR-220 con 2–3 dispositivos reales, PR-020 a PR-022, PR-026, PR-302, PR-502 a PR-506. **Al cerrar H4:** revisar los supuestos SC con "Revisar en H4" (doc 16 §2b).
 

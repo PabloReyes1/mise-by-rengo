@@ -180,9 +180,9 @@ erDiagram
 **`roles`**: id, name, description, max_discount_pct, max_discount_amount (los fija el gerente, S-05), is_system (no se puede borrar el de administrador).
 **`role_permissions`**: role_id, permission_code (catálogo en [03](03-actores-roles-permisos.md#3-catálogo-de-permisos); los códigos son del producto, no del cliente).
 **`user_roles`**: user_id, role_id. **`user_branches`**: user_id, branch_id.
-**`devices`**: id, branch_id, name, type (`WAITER`, `CASH`, `KDS`, `ADMIN`), device_token_hash, offline_prefix (ej. `M3`), platform (user agent resumido), last_seen_at, app_version, revoked_at.
+**`devices`**: se crea sola en el primer ingreso desde un navegador (SC-74). id, branch_id, name (`Equipo M3`, editable), type (`WAITER`, `CASH`, `KDS`, `ADMIN`; lo pone el rol de quien entró por última vez), device_token_hash, offline_prefix (ej. `M3`), platform (user agent resumido), last_seen_at, app_version, revoked_at.
 **`device_sessions`**: id, device_id, user_id, refresh_token_hash, expires_at, revoked_at, ip.
-**`pairing_codes`** (SC-02): id, branch_id, code_hash (sha256 del código de 6 dígitos, único), expires_at (10 min), used_at, created_by, created_at.
+**`pairing_codes`** (SC-02) — **sin uso desde 2026-12-06 (SC-74)**: ya no se empareja; la tabla se queda (las migraciones solo agregan, doc 06 "Eliminar algo") y se borra en una versión posterior. id, branch_id, code_hash (sha256 del código de 6 dígitos, único), expires_at (10 min), used_at, created_by, created_at.
 **`printers`**: id, branch_id, name, transport (`WEBUSB`, `WEBSERIAL`, `WEBBLUETOOTH`, `EPOS_LAN`, `QZ`), address (IP, nombre QZ o identificador USB vendor/product), paper_width, codepage, cut, drawer_kick boolean, active.
 **`device_printer_routes`**: device_id, doc_type, printer_id, mode (`DIRECT` / `DELEGATE`), copies.
 

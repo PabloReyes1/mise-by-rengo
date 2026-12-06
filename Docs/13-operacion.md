@@ -24,7 +24,7 @@
 
 Ejemplo: `sudo scripts/nuevo-cliente.sh LaFonda 3005 pos.lafonda.com --nombre-comercial "La Fonda"`
 
-Implementación: [scripts/nuevo-cliente.sh](../scripts/nuevo-cliente.sh). Se corre con `sudo` (crea roles de PostgreSQL y archivos en `/etc/caddy`, y corre como `mise` lo que es del servicio) y **requiere el backend ya compilado** en `/opt/mise/app` (`pnpm build`, ver §4), porque usa `backend/dist/seed-cli.js` y `backend/dist/pairing-code-cli.js`.
+Implementación: [scripts/nuevo-cliente.sh](../scripts/nuevo-cliente.sh). Se corre con `sudo` (crea roles de PostgreSQL y archivos en `/etc/caddy`, y corre como `mise` lo que es del servicio) y **requiere el backend ya compilado** en `/opt/mise/app` (`pnpm build`, ver §4), porque usa `backend/dist/seed-cli.js`.
 
 **Opciones:** `--nombre-comercial` (default `<Nombre>`), `--plantilla`, `--plan` (default `MVP`), `--modulos` (solo para `registry.csv`) y `--solo-infra` (omite los pasos 4 a 7b; solo para probar el servidor de staging, nunca para un cliente real).
 
@@ -44,7 +44,6 @@ Implementación: [scripts/nuevo-cliente.sh](../scripts/nuevo-cliente.sh). Se cor
 | 5 | Crear esquema `semantic` y vistas; `GRANT` de solo lectura a `_ro` | Capa semántica |
 | 6 | Seed (`seed-cli.js --template <plantilla> --trade-name <nombre comercial> --plan <plan>`, desde la carpeta del cliente): catálogo de unidades, tipos de orden, permisos, plantilla elegida (roles por defecto, métodos de pago, motivos, plantillas de ticket, sucursal inicial, estación por defecto, menú de ejemplo opcional), `client_settings` con el nombre, `license` con plan y módulos | Datos iniciales |
 | 7 | Crear usuario administrador inicial con contraseña temporal (se imprime una sola vez; obligatorio cambiarla al primer ingreso). Lo hace el mismo `seed-cli.js` del paso 6. En un cliente real nunca se usan `--with-menu`, `--with-tables` ni `--dev-user` | Acceso inicial |
-| 7b | Generar el código del primer dispositivo: `pairing-code-cli.js` desde la carpeta del cliente (en desarrollo: `pnpm --filter @mise/backend pairing-code`) (10 min, un solo uso, SC-14). Los demás dispositivos se emparejan desde Administración › Dispositivos | Primer dispositivo |
 | 8 | Agregar la fila a `clients/registry.csv` con `estado=ALTA` (así `ecosystem.config.cjs` ya ve al cliente), `pm2 start ecosystem.config.cjs --only mise-<nombre>` y `pm2 save` | Proceso `mise-<nombre>` |
 | 9 | Crear `/etc/caddy/clients/<nombre>.caddy` (ver §2.2); `caddy validate` y `systemctl reload caddy` | HTTPS y ruteo |
 | 10 | Esperar y verificar `https://<dominio>/api/health` → `status: ok` (reintentos hasta 60 s) | Verificación |

@@ -142,7 +142,7 @@ El estado no se basa solo en `navigator.onLine` (poco fiable):
 | Unir, trasladar o transferir ocupaciones que **no** están a cargo del dispositivo | No hay forma de avisar al dueño |
 | Operar ocupaciones a cargo de otro dispositivo | Solo lectura (último estado conocido, marcado "desactualizado") |
 | Iniciar sesión por primera vez en un dispositivo | Necesita `bootstrap` |
-| Emparejar dispositivos | Necesita servidor |
+| Primer ingreso en un equipo nuevo (se registra solo, SC-74) | Necesita servidor |
 
 ## 5. Folios
 
@@ -152,7 +152,7 @@ El estado no se basa solo en `navigator.onLine` (poco fiable):
 | Sin conexión | `<prefijo dispositivo>-<secuencia local de 4 dígitos>` | `M3-0005` |
 | Tras sincronizar | Se asigna el definitivo; se conservan ambos | `C-000131 (M3-0005)` |
 
-- El prefijo del dispositivo (`offline_prefix`) se asigna al emparejarlo y es único en la sucursal (`M1…M9`, `C1`, `K1`).
+- El prefijo del dispositivo (`offline_prefix`) se asigna cuando el equipo se registra solo en el primer ingreso (SC-74), con la letra del rol de quien entró, y es único (`M1…M9`, `C1`, `K1`). No cambia aunque después entre alguien de otro rol.
 - La secuencia local no se reinicia (evita repetir folios temporales en el mismo día); después de 9999 vuelve a 0001.
 - **Implementado (H4):** el folio temporal se asigna al enviar la ronda cuando el dispositivo está sin conexión (`core/offline/folio.ts`); el servidor guarda ambos y marca la ronda como `synced_late`. El KDS muestra "#C-000131 (M3-0005)".
 - Los impresos offline muestran el folio temporal; KDS, pantallas y reportes muestran el definitivo con el temporal entre paréntesis.

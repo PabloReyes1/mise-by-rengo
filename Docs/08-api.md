@@ -55,18 +55,18 @@ Si la acción requiere un permiso que el usuario no tiene, el servidor responde 
 ### 2.2 Autenticación y dispositivos
 | Método | Ruta | Descripción | Permiso |
 |---|---|---|---|
-| POST | `/api/devices/pairing-codes` | Genera código de emparejamiento (6 dígitos, 10 min) | `config.devices` |
-| POST | `/api/devices/pair` | `{ code, name, type }` → `{ deviceId, deviceToken, offlinePrefix }` | Código válido |
-| POST | `/api/auth/login` | `{ username, password }` → `{ accessToken, refreshToken, user, permissions, branches }` | Dispositivo |
-| POST | `/api/auth/pin` | `{ userId, pin }` en dispositivo registrado | Dispositivo |
+| ~~POST~~ | ~~`/api/devices/pairing-codes`~~ | **Eliminada el 2026-12-06 (SC-74):** ya no se empareja | — |
+| ~~POST~~ | ~~`/api/devices/pair`~~ | **Eliminada el 2026-12-06 (SC-74)** | — |
+| POST | `/api/auth/login` | `{ username, password }` → `{ accessToken, refreshToken, user, permissions, branches, device: { deviceId, deviceToken?, offlinePrefix, branchId, type } }`. Si el equipo no manda `X-Device-Id` + `X-Device-Token` válidos (o es de una sucursal del usuario que no tiene), se registra uno nuevo y `deviceToken` viene solo esa vez. `type` sale del rol (SC-74). El usuario no distingue mayúsculas | Público (límite por IP) |
+| POST | `/api/auth/pin` | `{ username, pin }` → igual que login. Error `PIN_INVALID` "Usuario o PIN incorrectos" sin decir cuál falló | Público (límite por IP) |
 | GET | `/api/auth/device-users` | Usuarios activos con PIN de la sucursal del dispositivo `[{ id, fullName }]`, para elegir antes del PIN (SC-07). Con `?permission=<código>` solo quienes tienen ese permiso: la ventana 🔑 lista así a quienes pueden autorizar (SC-40) | Dispositivo |
-| GET | `/api/auth/pin-cache` | `{ users: [{ id, fullName, pinHash, permissions }] }`: hash argon2id del PIN y permisos de los usuarios con PIN de la sucursal, para validar la 🔑 sin conexión (doc 09 §7, SC-73). Solo dispositivos `CASH` y `ADMIN`; otro tipo → 403 | Sesión + dispositivo |
+| GET | `/api/auth/pin-cache` | `{ users: [{ id, fullName, pinHash, permissions }] }`: hash argon2id del PIN y permisos de los usuarios con PIN de la sucursal, para validar la 🔑 sin conexión (doc 09 §7, SC-73). Solo equipos `CASH` y `ADMIN` (el tipo sale del rol de quien entró, SC-74); otro tipo → 403 | Sesión + dispositivo |
 | POST | `/api/auth/refresh` | Rota el refresh token | — |
 | POST | `/api/auth/logout` | Revoca la sesión | Autenticado |
 | GET | `/api/auth/pin-cache` | Hashes de PIN de usuarios de la sucursal con permisos de autorización (para validar 🔑 offline; ver doc 09) | Dispositivo de caja/gerente |
 | DELETE | `/api/devices/:id` | Revoca dispositivo | `config.devices` |
 
-**"Dispositivo"** = cabeceras `X-Device-Id` + `X-Device-Token` (el `deviceToken` que entregó `/api/devices/pair`, SC-01). El primer dispositivo de un cliente se empareja con un código generado en el servidor: `pnpm --filter @mise/backend pairing-code` (SC-14). `POST /api/devices/pair`, login, PIN y refresh tienen límite de intentos por IP (SC-09).
+**"Dispositivo"** = cabeceras `X-Device-Id` + `X-Device-Token` (el `deviceToken` que entregó el primer login o PIN en ese equipo, SC-01, SC-74). Login, PIN y refresh tienen límite de intentos por IP (SC-09).
 
 ### 2.3 Configuración
 | Método | Ruta | Permiso |
