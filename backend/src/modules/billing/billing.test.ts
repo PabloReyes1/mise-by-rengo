@@ -4,8 +4,7 @@ import { afterAll, beforeEach, describe, expect, it } from 'vitest';
 import type { App } from '../../core/app.js';
 import { toDbId } from '../../core/ids.js';
 import { resetDb } from '../../core/test-db.js';
-import { createUser, prisma, setupFixture } from '../../core/test-app.js';
-import { createPairingCode } from '../auth/index.js';
+import { createUser, prisma, setupFixture, registerTestDevice } from '../../core/test-app.js';
 
 type Headers = Record<string, string>;
 interface BillDto {
@@ -18,7 +17,6 @@ interface BillDto {
 }
 
 let app: App;
-let branchId: string;
 let admin: Headers;
 let waiter: Headers;
 let menu: MenuResponse;
@@ -26,14 +24,7 @@ let occupancyId: string;
 let bill1: string;
 
 async function loginAs(username: string, password: string): Promise<Headers> {
-  const { code } = await createPairingCode(prisma, { branchId: toDbId(branchId) });
-  const device = (
-    await app.inject({
-      method: 'POST',
-      url: '/api/devices/pair',
-      payload: { code, name: 'D', type: 'WAITER' },
-    })
-  ).json();
+  const device = await registerTestDevice('WAITER', 'D');
   const session = (
     await app.inject({
       method: 'POST',
@@ -86,8 +77,8 @@ async function bills(): Promise<BillDto[]> {
 }
 
 beforeEach(async () => {
-  ({ app, branchId } = await setupFixture({
-    rateLimits: { pairPerMinute: 1000, loginPerMinute: 1000 },
+  ({ app } = await setupFixture({
+    rateLimits: { loginPerMinute: 1000 },
   }));
   admin = await loginAs('dev', 'desarrollo-local');
   await createUser('ana', 'Mesero', { password: 'clave-mesero-1' });

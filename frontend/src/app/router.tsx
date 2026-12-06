@@ -17,7 +17,7 @@ import {
   TicketsPage,
   UsersPage,
 } from '../modules/admin/index.js';
-import { LoginPage, PairDevicePage } from '../modules/auth/index.js';
+import { LoginPage } from '../modules/auth/index.js';
 import {
   BillsPage,
   FloorPage,
@@ -92,9 +92,9 @@ const areaChildren: Record<string, RouteObject[]> = {
 };
 
 const routes: RouteObject[] = [
-  // Sin dispositivo → emparejar; sin sesión → entrar; con sesión → el área de su tipo
+  // Sin sesión → entrar; con sesión → el área de su rol (SC-74)
   { path: '/', element: <StartRedirect /> },
-  { path: '/emparejar', element: <PairDevicePage /> },
+  { path: '/emparejar', element: <Navigate to="/entrar" replace /> },
   { path: '/entrar', element: <LoginPage /> },
   ...DEVICE_AREAS.map((area): RouteObject => ({
     path: area.path,

@@ -10,7 +10,6 @@
     "start": "node dist/server.js",
     "seed": "tsx --conditions=@mise/source src/seed-cli.ts",
     "migrate": "prisma migrate deploy",
-    "pairing-code": "tsx --conditions=@mise/source src/pairing-code-cli.ts",
     "semantic": "tsx --conditions=@mise/source src/semantic-cli.ts"
   },
   "dependencies": {

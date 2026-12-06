@@ -1,9 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import {
-  authorizationSchema,
-  pairDeviceRequestSchema,
-  pinLoginRequestSchema,
-} from '../auth/index.js';
+import { authorizationSchema, deviceTypeFor, pinLoginRequestSchema } from '../auth/index.js';
 import { moneySchema } from '../common/index.js';
 import { branchSchema } from '../config/index.js';
 import { comboGroupSchema, saveModifierGroupSchema, saveProductSchema } from './index.js';
@@ -19,21 +15,17 @@ describe('contratos v1', () => {
   });
 
   it('PIN de 4 a 6 dígitos (RF-030)', () => {
-    expect(pinLoginRequestSchema.safeParse({ userId: ID, pin: '0000' }).success).toBe(true);
-    expect(pinLoginRequestSchema.safeParse({ userId: ID, pin: '123' }).success).toBe(false);
+    expect(pinLoginRequestSchema.safeParse({ username: 'ana', pin: '0000' }).success).toBe(true);
+    expect(pinLoginRequestSchema.safeParse({ username: 'ana', pin: '123' }).success).toBe(false);
     expect(authorizationSchema.safeParse({ userId: ID, pin: '1234567' }).success).toBe(false);
   });
 
-  it('emparejar: código de 6 dígitos y tipo de dispositivo conocido', () => {
-    expect(
-      pairDeviceRequestSchema.safeParse({ code: '482113', name: 'Caja 1', type: 'CASH' }).success,
-    ).toBe(true);
-    expect(
-      pairDeviceRequestSchema.safeParse({ code: '4821', name: 'Caja 1', type: 'CASH' }).success,
-    ).toBe(false);
-    expect(
-      pairDeviceRequestSchema.safeParse({ code: '482113', name: 'Caja', type: 'TV' }).success,
-    ).toBe(false);
+  it('tipo de equipo según el rol de quien entra (SC-74)', () => {
+    expect(deviceTypeFor(['config.menu', 'cash.open_shift', 'order.create'])).toBe('ADMIN');
+    expect(deviceTypeFor(['cash.open_shift', 'order.create'])).toBe('CASH');
+    expect(deviceTypeFor(['table.open', 'order.create'])).toBe('WAITER');
+    expect(deviceTypeFor(['kds.operate', 'kds.recall'])).toBe('KDS');
+    expect(deviceTypeFor([])).toBe('WAITER');
   });
 
   it('grupo de modificadores: el mínimo no puede pasar al máximo (RF-013)', () => {

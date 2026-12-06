@@ -1,8 +1,13 @@
-// Sesión del dispositivo y del usuario (ADR-008, Docs/03 §6).
-// - Dispositivo emparejado: dura hasta que lo revoquen.
+// Sesión del equipo y del usuario (ADR-008, Docs/03 §6).
+// - Equipo: se registra solo al entrar (SC-74) y dura hasta que lo revoquen.
 // - Sesión del usuario: token de 15 min que se refresca solo; vence tras 12 h sin actividad.
 // Se guardan en localStorage para sobrevivir a recargas (SC-13).
-import type { DeviceType, PairDeviceResponse, SessionResponse } from '@mise/shared/contracts/auth';
+import type {
+  DeviceType,
+  LoginDevice,
+  LoginResponse,
+  SessionResponse,
+} from '@mise/shared/contracts/auth';
 import { useSyncExternalStore } from 'react';
 import { apiFetch, configureApi } from '../api/index.js';
 
@@ -16,8 +21,8 @@ export {
   type AuthorizationRequest,
 } from './AuthorizationDialog.js';
 
-/** Dispositivo emparejado; el nombre se guarda solo en este equipo */
-export type Device = PairDeviceResponse & { name?: string };
+/** Equipo registrado al entrar (SC-74); el nombre se guarda solo en este equipo */
+export type Device = Omit<LoginDevice, 'deviceToken'> & { deviceToken: string; name?: string };
 export type Session = SessionResponse;
 
 const DEVICE_KEY = 'mise.device';
@@ -60,6 +65,16 @@ function createSessionStore() {
     },
     clearSession() {
       store.setSession(null);
+    },
+    /**
+     * Guarda la sesión de login o PIN y el equipo (SC-74). El token del equipo solo llega la primera
+     * vez; después se conserva el que ya está guardado.
+     */
+    setLogin({ device: next, ...rest }: LoginResponse) {
+      const token =
+        next.deviceToken ?? (device?.deviceId === next.deviceId ? device.deviceToken : undefined);
+      if (token) store.setDevice({ ...next, deviceToken: token, name: device?.name });
+      store.setSession(rest);
     },
     /** Vuelve a leer localStorage (pruebas y cambios en otra pestaña) */
     reset() {
@@ -150,7 +165,7 @@ export function hasPermission(session: Session | null, permission: string): bool
   return session?.permissions.includes(permission) ?? false;
 }
 
-/** Área inicial según el tipo de dispositivo (Docs/06 §3.4). */
+/** Área inicial según el tipo del equipo, que sale del rol de quien entra (SC-74, Docs/06 §3.4). */
 export function homePathFor(type: DeviceType): string {
   return { WAITER: '/mesero', CASH: '/caja', KDS: '/kds', ADMIN: '/admin' }[type];
 }

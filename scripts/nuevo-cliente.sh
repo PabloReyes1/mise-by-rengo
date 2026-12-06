@@ -9,7 +9,7 @@
 #   --plantilla <nombre>   Plantilla de configuración inicial (default: restaurante-basico)
 #   --plan <plan>          Plan comercial para registry.csv y el seed (default: MVP)
 #   --modulos <a,b>        Módulos activos para registry.csv (default: vacío)
-#   --solo-infra           Omite los pasos 4–7b (esquema, vistas, seed, administrador y código).
+#   --solo-infra           Omite los pasos 4–7 (esquema, vistas, seed y administrador).
 #                          Solo para probar el servidor de staging mientras no existan
 #                          las migraciones ni el seed. Nunca para un cliente real.
 #   -h, --help             Muestra esta ayuda
@@ -35,10 +35,9 @@ CADDY_TEMPLATE="$APP_DIR/templates/caddy/cliente.caddy"
 SERVICE_USER="mise"
 REGISTRY_HEADER="nombre,puerto,dominio,base,estado,plan,modulos,fecha_alta"
 
-# Comandos del backend compilado (Deniscito, backend/src/seed-cli.ts y pairing-code-cli.ts).
+# Comandos del backend compilado (Deniscito, backend/src/seed-cli.ts).
 # Leen DATABASE_URL del .env de la carpeta actual, así que se corren desde la carpeta del cliente.
 SEED_CMD=(node "$APP_DIR/backend/dist/seed-cli.js")
-PAIRING_CMD=(node "$APP_DIR/backend/dist/pairing-code-cli.js")
 
 # --- Mensajes -----------------------------------------------------------------
 log()  { printf '[NUEVO-CLIENTE] %s\n' "$*"; }
@@ -230,14 +229,9 @@ SQL
   log "6–7/13 Cargando datos iniciales (plantilla $PLANTILLA) y creando el administrador."
   ADMIN_INFO="$(cd "$CLIENT_DIR" && as_service "${SEED_CMD[@]}" \
     --template "$PLANTILLA" --trade-name "$NOMBRE_COMERCIAL" --plan "$PLAN")"
-
-  # --- Paso 7b: código para emparejar el primer dispositivo (SC-14) -------------
-  log "7b/13 Generando el código para emparejar el primer dispositivo."
-  PAIRING_INFO="$(cd "$CLIENT_DIR" && as_service "${PAIRING_CMD[@]}")"
 else
-  log "4–7b/13 Omitidos (--solo-infra)."
+  log "4–7/13 Omitidos (--solo-infra)."
   ADMIN_INFO="(sin administrador: alta con --solo-infra)"
-  PAIRING_INFO="(sin código de emparejamiento: alta con --solo-infra)"
 fi
 
 # --- Paso 8: registro (estado ALTA) y proceso pm2 ------------------------------
@@ -311,5 +305,4 @@ fi
 log "Listo: https://$DOMINIO"
 log "Administrador inicial (se muestra una sola vez):"
 printf '%s\n' "$ADMIN_INFO"
-log "Primer dispositivo (vence en 10 minutos; si vence, generar otro con pairing-code):"
-printf '%s\n' "$PAIRING_INFO"
+log "Los equipos se registran solos al entrar con usuario y contraseña o PIN (SC-74)."

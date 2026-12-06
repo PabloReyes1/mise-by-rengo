@@ -1,5 +1,5 @@
 // Marco común de las áreas: barra superior (restaurante, área, conexión, usuario) y el contenido.
-// Sin dispositivo emparejado o sin sesión, manda a emparejar o a entrar.
+// Sin sesión manda a entrar.
 import { LogOut } from 'lucide-react';
 import { Navigate, Outlet, useNavigate } from 'react-router';
 import { usePublicConfig } from '../core/config/index.js';
@@ -20,8 +20,7 @@ export function AppShell({ area }: { area: DeviceArea }) {
   // Tiempo real (Socket.IO): una conexión mientras haya sesión
   useRealtimeConnection();
 
-  if (!device) return <Navigate to="/emparejar" replace />;
-  if (!session) return <Navigate to="/entrar" replace />;
+  if (!device || !session) return <Navigate to="/entrar" replace />;
 
   return (
     <div className="flex min-h-dvh flex-col">

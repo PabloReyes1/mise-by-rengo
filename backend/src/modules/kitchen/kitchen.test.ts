@@ -4,28 +4,23 @@ import { afterAll, beforeEach, describe, expect, it } from 'vitest';
 import type { App } from '../../core/app.js';
 import { toApiId, toDbId } from '../../core/ids.js';
 import { resetDb } from '../../core/test-db.js';
-import { createUser, prisma, setupFixture } from '../../core/test-app.js';
-import { createPairingCode } from '../auth/index.js';
+import { createUser, prisma, setupFixture, registerTestDevice } from '../../core/test-app.js';
 
 type Headers = Record<string, string>;
 
 let app: App;
-let branchId: string;
 let admin: Headers;
 let waiter: Headers;
 let kds: Headers;
 let waiterId: string;
 let menu: MenuResponse;
 
-async function loginAs(username: string, password: string, type = 'WAITER'): Promise<Headers> {
-  const { code } = await createPairingCode(prisma, { branchId: toDbId(branchId) });
-  const device = (
-    await app.inject({
-      method: 'POST',
-      url: '/api/devices/pair',
-      payload: { code, name: 'D', type },
-    })
-  ).json();
+async function loginAs(
+  username: string,
+  password: string,
+  type: 'WAITER' | 'CASH' | 'KDS' | 'ADMIN' = 'WAITER',
+): Promise<Headers> {
+  const device = await registerTestDevice(type, 'D');
   const session = (
     await app.inject({
       method: 'POST',
@@ -85,8 +80,8 @@ async function eventsNamed(event: string) {
 }
 
 beforeEach(async () => {
-  ({ app, branchId } = await setupFixture({
-    rateLimits: { pairPerMinute: 1000, loginPerMinute: 1000 },
+  ({ app } = await setupFixture({
+    rateLimits: { loginPerMinute: 1000 },
   }));
   admin = await loginAs('dev', 'desarrollo-local');
   waiterId = await createUser('ana', 'Mesero', { password: 'clave-mesero-1' });

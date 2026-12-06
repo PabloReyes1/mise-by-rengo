@@ -3,8 +3,7 @@ import { afterAll, beforeEach, describe, expect, it } from 'vitest';
 import type { App } from '../../core/app.js';
 import { toApiId, toDbId } from '../../core/ids.js';
 import { resetDb } from '../../core/test-db.js';
-import { prisma, setupFixture } from '../../core/test-app.js';
-import { createPairingCode } from '../auth/index.js';
+import { prisma, setupFixture, registerTestDevice } from '../../core/test-app.js';
 
 type Headers = Record<string, string>;
 
@@ -13,15 +12,7 @@ let admin: Headers;
 let tableId: string;
 
 async function login(): Promise<Headers> {
-  const branch = await prisma.branch.findFirstOrThrow();
-  const { code } = await createPairingCode(prisma, { branchId: branch.id });
-  const device = (
-    await app.inject({
-      method: 'POST',
-      url: '/api/devices/pair',
-      payload: { code, name: 'D', type: 'ADMIN' },
-    })
-  ).json();
+  const device = await registerTestDevice('ADMIN', 'D');
   const session = (
     await app.inject({
       method: 'POST',
@@ -43,7 +34,7 @@ function rename(name: string, key?: string, headers: Headers = admin) {
 }
 
 beforeEach(async () => {
-  ({ app } = await setupFixture({ rateLimits: { pairPerMinute: 1000, loginPerMinute: 1000 } }));
+  ({ app } = await setupFixture({ rateLimits: { loginPerMinute: 1000 } }));
   admin = await login();
   const zone = (
     await app.inject({ method: 'POST', url: '/api/zones', headers: admin, payload: { name: 'Z' } })
