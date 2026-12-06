@@ -141,11 +141,13 @@ Un usuario puede tener varios roles; sus permisos son la unión. Los permisos se
 
 ## 6. Sesiones por tipo de dispositivo
 
+**Cambio 2026-12-06 (SC-74):** ya no se registra ni se empareja ningún equipo. En cualquier equipo se entra con **usuario + contraseña** o **usuario + PIN** (se elige en la misma pantalla y el equipo recuerda la última forma usada). Lo que ve cada quien depende de **su rol**, que el administrador asigna en Configuración › Usuarios: Administrador y Gerente → Administración, Cajero → Caja, Mesero → Mesero, Cocina → KDS. La tabla de abajo queda como guía de uso por tipo de equipo.
+
 **No hay bloqueo por inactividad** (S-04). El token de acceso dura poco (15 min) y se refresca solo mientras se usa la app; la sesión **vence después de 12 horas sin actividad**.
 
 | Tipo de dispositivo | Inicio de sesión | Vencimiento de la sesión | Cambio de usuario |
 |---|---|---|---|
 | Celular personal de mesero | Usuario + contraseña la primera vez; luego PIN | 12 h sin actividad | No (dispositivo personal) |
-| Caja (compartido) | Dispositivo registrado por admin; usuarios con PIN | 12 h sin actividad | Sí, con PIN |
-| KDS (compartido) | Dispositivo registrado; sesión de rol Cocina | 12 h sin actividad (la pantalla queda siempre encendida) | Con PIN para acciones con autor |
+| Caja (compartido) | Usuario + PIN (o contraseña) | 12 h sin actividad | Sí, con PIN |
+| KDS (compartido) | Usuario de rol Cocina + PIN (o contraseña) | 12 h sin actividad (la pantalla queda siempre encendida) | Con PIN para acciones con autor |
 | Administración | Usuario + contraseña | 12 h sin actividad | — |

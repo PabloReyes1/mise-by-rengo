@@ -9,7 +9,10 @@ import { usePublicConfig, useRegional, useTicketPrinter } from '../../../core/co
 import { formatDateTime, formatMoney, toMoney } from '../../../core/format/index.js';
 import { corteDocument, type PrintDocument } from '../../../core/print/index.js';
 import { Button, Modal, NumberInput, TextInput } from '../../../core/ui/index.js';
+import { OutboxRejectedError } from '../../../core/offline/index.js';
+import { useSession } from '../../../core/session/index.js';
 import { useCloseShift } from '../api/cash-api.js';
+import { localFinalReport } from '../hooks/provisional-close.js';
 
 /** Billetes y monedas de quetzal (SC-59: se podrán configurar por caja, PA-025). */
 const DENOMINATIONS = [
@@ -62,6 +65,7 @@ export function printCorte(
         amount: m(fromCents(toCents(c.denomination) * c.quantity)),
       })),
       billsPaid: report.billsPaid,
+      provisional: report.status === 'CERRADO_PROVISIONAL',
       discounts: m(report.discountsTotal),
       netSales: m(report.netSales),
       reprint,
@@ -75,18 +79,29 @@ export function CloseShiftDialog({
   onClose,
 }: {
   register: CashRegister;
-  /** Reporte al empezar el corte (expectedCash null si es a ciegas) */
+  /**
+   * Reporte al empezar el corte (expectedCash null si es a ciegas). Con closedOffline, es el corte
+   * provisional sin conexión y provisionalExpectedCash trae el esperado del dispositivo
+   */
   start: ShiftReport | null;
   onClose: () => void;
 }) {
   return (
-    <Modal open={start !== null} onClose={onClose} title={`Corte · ${register.name}`}>
+    <Modal
+      open={start !== null}
+      onClose={onClose}
+      title={
+        start?.closedOffline ? `Corte provisional · ${register.name}` : `Corte · ${register.name}`
+      }
+    >
       {start && <CloseForm start={start} onDone={onClose} />}
     </Modal>
   );
 }
 
 function CloseForm({ start, onDone }: { start: ShiftReport; onDone: () => void }) {
+  const session = useSession();
+  const provisional = start.closedOffline ? start.provisionalExpectedCash : null;
   const regional = useRegional();
   const printCorteDoc = useTicketPrinter('CORTE');
   const config = usePublicConfig();
@@ -99,8 +114,11 @@ function CloseForm({ start, onDone }: { start: ShiftReport; onDone: () => void }
     DENOMINATIONS.reduce((t, d) => t + toCents(d) * (counts[d] ?? 0), 0),
   );
   const counted = byDenomination ? countedFromBills : toMoney(total);
+  // Sin conexión el servidor no puede pedir el comentario: se pide aquí si hay diferencia
+  const missingComment =
+    provisional !== null && counted !== null && counted !== provisional && !comment.trim();
   const error =
-    close.error instanceof ApiError
+    close.error instanceof ApiError || close.error instanceof OutboxRejectedError
       ? close.error.message
       : close.error
         ? 'No se pudo cerrar'
@@ -111,7 +129,14 @@ function CloseForm({ start, onDone }: { start: ShiftReport; onDone: () => void }
       className="flex flex-col gap-4"
       onSubmit={(e) => {
         e.preventDefault();
-        if (!counted) return;
+        if (!counted || missingComment) return;
+        const closedAt = new Date().toISOString();
+        const countList = byDenomination
+          ? DENOMINATIONS.filter((d) => (counts[d] ?? 0) > 0).map((d) => ({
+              denomination: d,
+              quantity: counts[d]!,
+            }))
+          : [];
         close.mutate(
           {
             shiftId: start.shiftId,
@@ -125,9 +150,22 @@ function CloseForm({ start, onDone }: { start: ShiftReport; onDone: () => void }
                 }
               : {}),
             ...(comment.trim() ? { comment: comment.trim() } : {}),
+            ...(provisional ? { provisional: { expectedCash: provisional, closedAt } } : {}),
           },
           {
-            onSuccess: (report) => {
+            onSuccess: (outcome) => {
+              // Sin conexión se imprime el corte provisional con lo que sabe el dispositivo
+              const report =
+                outcome.status === 'applied'
+                  ? outcome.data
+                  : localFinalReport(start, {
+                      expected: provisional ?? start.expectedCash ?? '0.00',
+                      counted,
+                      counts: countList,
+                      comment: comment.trim() || null,
+                      closedAt,
+                      closedByName: session?.user.fullName ?? '',
+                    });
               printCorte(report, config.data?.tradeName ?? '', regional, printCorteDoc);
               onDone();
             },
@@ -135,6 +173,13 @@ function CloseForm({ start, onDone }: { start: ShiftReport; onDone: () => void }
         );
       }}
     >
+      {provisional !== null && (
+        <p role="status" className="rounded-md bg-warning px-4 py-3 text-base text-primary">
+          Sin conexión: el corte queda provisional. El esperado sale de lo que conoce esta caja; al
+          volver la conexión se cierra con todas las operaciones y, si cambia, el gerente lo revisa.
+          Abrir otro turno pide conexión.
+        </p>
+      )}
       <p className="text-base">
         {start.expectedCash !== null
           ? `Efectivo esperado: ${formatMoney(start.expectedCash, regional)}`
@@ -181,6 +226,7 @@ function CloseForm({ start, onDone }: { start: ShiftReport; onDone: () => void }
       <TextInput
         label="Comentario"
         hint="Obligatorio si hay diferencia"
+        error={missingComment ? 'Hay diferencia: escribe un comentario' : undefined}
         value={comment}
         maxLength={500}
         onChange={(e) => setComment(e.target.value)}

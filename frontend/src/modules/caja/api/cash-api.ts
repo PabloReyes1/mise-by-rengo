@@ -1,8 +1,10 @@
 // Caja: cajas, turno y movimientos (Docs/08 §2.8). Reasignado a Deniscito (doc 17 §3.1, H3 #18).
-// Abrir turno es solo en línea (PA-042): va directo a la API, sin outbox.
+// Abrir turno es solo en línea (PA-042): va directo a la API, sin outbox. Retiros, depósitos y el
+// corte van por la outbox (Docs/09 §4.3): sin conexión se guardan y el corte queda provisional.
 import type { Authorization } from '@mise/shared/contracts/auth';
 import type { PaidBillSummary } from '@mise/shared/contracts/billing';
 import type {
+  CashMovement,
   CashRegister,
   ShiftDetail,
   ShiftReport,
@@ -13,6 +15,9 @@ import type { FloorResponse, Occupancy } from '@mise/shared/contracts/floor';
 import { newId } from '@mise/shared/domain/ids';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { apiFetch } from '../../../core/api/index.js';
+import { runOperation, type OperationOutcome } from '../../../core/offline/index.js';
+import { sessionStore } from '../../../core/session/index.js';
+import { applyMovementLocally } from '../hooks/provisional-close.js';
 
 export const REGISTERS_KEY = ['cash', 'registers'] as const;
 export const shiftKey = (id: string) => ['cash', 'shift', id] as const;
@@ -37,6 +42,8 @@ export function useCashReasons(type: 'CASH_WITHDRAWAL' | 'CASH_DEPOSIT') {
     queryKey: ['reasons', type],
     queryFn: () => apiFetch<Reason[]>(`/reasons?type=${type}`),
     staleTime: 10 * 60_000,
+    // Se guardan para registrar retiros y depósitos sin conexión (Docs/09 §4.3)
+    gcTime: 24 * 3_600_000,
   });
 }
 
@@ -61,8 +68,38 @@ export interface MovementInput {
 export function useAddMovement() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: ({ shiftId, ...body }: MovementInput & { id: string }) =>
-      apiFetch<ShiftDetail>(`/shifts/${shiftId}/movements`, { method: 'POST', body }),
+    networkMode: 'always',
+    mutationFn: async ({
+      shiftId,
+      reasonName,
+      ...body
+    }: MovementInput & { id: string; reasonName?: string }) => {
+      const outcome = await runOperation<ShiftDetail>({
+        type: 'cash.movement',
+        entityId: shiftId,
+        method: 'POST',
+        path: `/shifts/${shiftId}/movements`,
+        body,
+        label: body.type === 'RETIRO' ? 'Retiro de efectivo' : 'Depósito de efectivo',
+      });
+      if (outcome.status === 'applied') return outcome.data;
+      // Sin conexión: se ve al momento en el turno (y en el esperado del corte provisional)
+      const current = qc.getQueryData<ShiftDetail>(shiftKey(shiftId));
+      if (!current) throw new Error('Sin conexión y sin los datos del turno en este dispositivo');
+      const local: CashMovement = {
+        id: body.id,
+        shiftId,
+        type: body.type,
+        amount: body.amount,
+        reasonId: body.reasonId,
+        reasonName: reasonName ?? null,
+        note: body.note ?? null,
+        userName: sessionStore.getSession()?.user.fullName ?? '',
+        authorizedByName: null,
+        at: new Date().toISOString(),
+      };
+      return applyMovementLocally(current, local);
+    },
     onSuccess: (shift) => {
       qc.setQueryData(shiftKey(shift.id), shift);
       void qc.invalidateQueries({ queryKey: REGISTERS_KEY });
@@ -100,16 +137,35 @@ export function useStartClose() {
 export function useCloseShift() {
   const qc = useQueryClient();
   return useMutation({
+    networkMode: 'always',
     mutationFn: (v: {
       shiftId: string;
       countedCash: string;
       counts?: { denomination: string; quantity: number }[];
       comment?: string;
-    }) => {
+      /** Corte sin conexión: el esperado del dispositivo y la hora (PA-042) */
+      provisional?: { expectedCash: string; closedAt: string };
+    }): Promise<OperationOutcome<ShiftReport>> => {
       const { shiftId, ...body } = v;
-      return apiFetch<ShiftReport>(`/shifts/${shiftId}/close`, { method: 'POST', body });
+      return runOperation<ShiftReport>({
+        type: 'cash.close_shift',
+        entityId: shiftId,
+        method: 'POST',
+        path: `/shifts/${shiftId}/close`,
+        body,
+        label: v.provisional ? 'Corte de caja provisional' : 'Corte de caja',
+      });
     },
-    onSuccess: () => void qc.invalidateQueries({ queryKey: REGISTERS_KEY }),
+    onSuccess: (outcome, v) => {
+      if (outcome.status === 'queued') {
+        // Sin conexión la caja queda sin turno: abrir otro pide conexión (PA-042)
+        qc.setQueryData<CashRegister[]>(REGISTERS_KEY, (list) =>
+          list?.map((r) => (r.openShift?.id === v.shiftId ? { ...r, openShift: null } : r)),
+        );
+        return;
+      }
+      void qc.invalidateQueries({ queryKey: REGISTERS_KEY });
+    },
   });
 }
 

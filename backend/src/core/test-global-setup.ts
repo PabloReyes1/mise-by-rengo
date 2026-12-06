@@ -2,6 +2,7 @@
 import { execSync } from 'node:child_process';
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
+import { applySemanticViews } from '../semantic-cli.js';
 
 export default function setup(): void {
   const backendDir = join(import.meta.dirname, '..', '..');
@@ -16,4 +17,6 @@ export default function setup(): void {
     env: { ...process.env, DATABASE_URL: url },
     stdio: 'pipe',
   });
+  // Las vistas de reportes no son migraciones: se aplican desde backend/sql/semantic (Docs/13 §4)
+  applySemanticViews(url);
 }

@@ -175,6 +175,12 @@ export const payBillRequestSchema = z.object({
   customerTaxName: z.string().trim().max(120).optional(),
   version: versionSchema,
   authorization: authorizationSchema.optional(),
+  /**
+   * Cobro de una pre-cuenta tomada por QR sin conexión (Docs/09 §6.2 y §6.5): el total y los
+   * ítems que traía. No se revisa la versión; si la cuenta cambió, se cobra lo de la pre-cuenta y
+   * el gerente revisa el conflicto.
+   */
+  fromQr: z.object({ total: moneySchema, itemIds: z.array(idSchema).min(1).max(100) }).optional(),
 });
 export type PayBillRequest = z.infer<typeof payBillRequestSchema>;
 

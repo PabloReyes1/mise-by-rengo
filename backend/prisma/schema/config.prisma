@@ -59,6 +59,8 @@ model Branch {
   timezone    String?
   active      Boolean @default(true)
   folioPrefix String  @default("") @map("folio_prefix")
+  /// Versión de la llave que firma los QR entre dispositivos (Docs/09 §6.5); sube al dar de baja un dispositivo
+  offlineKeyVersion Int @default(1) @map("offline_key_version")
 
   ticketTemplates TicketTemplate[]
   servicePeriods  ServicePeriod[]

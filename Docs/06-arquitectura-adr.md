@@ -191,7 +191,7 @@ El archivo `/etc/caddy/Caddyfile` importa `/etc/caddy/clients/*.caddy` (un bloqu
 - **Estado:** Aceptado. Detalle en [09-modo-sin-internet.md](09-modo-sin-internet.md).
 - **Decisión:** Mitigación en capas: (1) router dual WAN con 4G; (2) PWA offline-first con IndexedDB (Dexie), outbox idempotente y folios temporales; (3) impresión local directa (ADR-003); (4) procedimiento de contingencia en papel.
 - **Alternativa descartada:** servidor local (on-premise) — fuera de alcance por costo de hardware, soporte y sincronización bidireccional.
-- **Limitación aceptada:** sin internet los dispositivos no se ven entre sí.
+- **Limitación aceptada:** sin internet los dispositivos no se ven entre sí. Lo único que se pasan es lo que una persona muestra en un QR y otra escanea (doc 09 §6.5, propuesta 2026-11-30); Bluetooth entre dispositivos no es posible en una PWA ni en iPhone.
 
 ### ADR-006 — Identificadores ULID generados en el dispositivo
 - **Estado:** Aceptado.
@@ -206,7 +206,7 @@ El archivo `/etc/caddy/Caddyfile` importa `/etc/caddy/clients/*.caddy` (un bloqu
 
 ### ADR-008 — Autenticación por dispositivo
 - **Estado:** Aceptado.
-- **Decisión:** Registro de dispositivo por un administrador (código de emparejamiento de 6 dígitos válido 10 min). Cada dispositivo tiene un `device_token` de larga duración (revocable). Las sesiones de usuario se abren sobre un dispositivo registrado: usuario+contraseña o PIN → JWT de acceso (15 min) que se refresca solo mientras se usa la app + token de refresco rotativo que vence tras **12 horas sin actividad** (S-04). No hay bloqueo de pantalla por inactividad. `JWT_SECRET` distinto por cliente.
+- **Decisión (cambiada el 2026-12-06, SC-74):** ~~Registro de dispositivo por un administrador (código de emparejamiento de 6 dígitos válido 10 min).~~ **Sin emparejar:** se entra en cualquier equipo con **usuario + contraseña** o **usuario + PIN**. La primera vez que alguien entra en un navegador, el servidor registra ese equipo solo (por dentro hace falta para los folios temporales, la regla "a cargo" y los QR sin conexión) y le entrega un `device_token` de larga duración (revocable). El tipo del equipo (mesero, caja, cocina, administración) **sale del rol de quien entra** y cambia con cada ingreso; el administrador solo asigna roles en Configuración › Usuarios. Las sesiones de usuario: usuario+contraseña o usuario+PIN → JWT de acceso (15 min) que se refresca solo mientras se usa la app + token de refresco rotativo que vence tras **12 horas sin actividad** (S-04). No hay bloqueo de pantalla por inactividad. `JWT_SECRET` distinto por cliente.
 
 ### ADR-009 — Imágenes en la base, en tabla separada
 - **Estado:** Aceptado.
@@ -276,7 +276,7 @@ En muchos restaurantes los meseros tomarán pedidos **con su teléfono** y no ha
 
 | Equipo | Propuesta de trabajo | Alternativa | Notas |
 |---|---|---|---|
-| Celular de mesero (propio) | Android 10+ con Chrome actual, o iPhone con iOS 16.4+ y Safari; 3 GB de RAM | — | Requisitos mínimos para instalar la PWA. Cada celular se empareja como dispositivo (RF-031) |
+| Celular de mesero (propio) | Android 10+ con Chrome actual, o iPhone con iOS 16.4+ y Safari; 3 GB de RAM | — | Requisitos mínimos para instalar la PWA. Cada celular queda registrado solo al entrar por primera vez (RF-031, SC-74) |
 | Impresora de cocina | **Epson TM-m30III**, modelo con Ethernet (80 mm, corte automático, ePOS-Print) | **Epson TM-T20III Ethernet** (más barata; la ficha de Epson indica soporte ePOS para imprimir desde web y móviles) | Confirmar con el distribuidor local que el modelo trae **ePOS** antes de comprar. IP fija por DHCP |
 | Impresora de caja | La misma que en cocina (TM-m30III Ethernet) | TM-T20III Ethernet | Mismo modelo = repuesto intercambiable y un solo transporte (`epos-lan`), sin QZ Tray |
 | Cajón de dinero | Cajón estándar con conector RJ11 a la impresora de caja | — | Lo abre la impresora al cobrar en efectivo |

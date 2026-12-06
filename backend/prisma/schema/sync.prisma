@@ -1,6 +1,6 @@
 // Módulo sync (Docs/07 §4.7, Docs/09 §4). Dueño: Pablito.
 // H1: registro de idempotencia de cada acción enviada con `Idempotency-Key` (Docs/08 §1).
-// sync_conflicts, folio_sequences y connectivity_logs llegan en H4 con sync/push y sync/pull.
+// H4: sync_conflicts y connectivity_logs (abajo); folio_sequences llega con sync/push y sync/pull.
 
 model SyncOperation {
   idempotencyKey  String    @id @map("idempotency_key")
@@ -17,4 +17,50 @@ model SyncOperation {
 
   @@index([deviceId, receivedAt])
   @@map("sync_operations")
+}
+
+/// Conflictos de sincronización para revisión del gerente (Docs/09 §6.3 y §6.4, Docs/07).
+/// H4: los crea el cobro de una pre-cuenta tomada por QR y las copias por QR cuyo original no
+/// llega (Docs/09 §6.5). Los demás tipos llegan con sync/push.
+model SyncConflict {
+  id         String    @id @db.Uuid
+  branchId   String    @map("branch_id") @db.Uuid
+  /// PAGO_DUPLICADO, DIFERENCIA_DE_PAGO, ITEM_EN_CUENTA_PAGADA, QR_SIN_ORIGEN, ...
+  type       String
+  /// ABIERTO o RESUELTO
+  status     String    @default("ABIERTO")
+  /// { billId?, orderId?, occupancyId?, ... } para enlazar
+  entities   Json
+  /// Lo necesario para decidir: montos, copia del QR, ítems movidos, ...
+  detail     Json
+  /// Dispositivo que lo provocó; idempotente con su clave (una sola vez por operación)
+  deviceId   String?   @map("device_id") @db.Uuid
+  dedupeKey  String?   @unique @map("dedupe_key")
+  createdAt  DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  /// ACEPTADO o DESCARTADO
+  resolution String?
+  note       String?
+  resolvedBy String?   @map("resolved_by") @db.Uuid
+  resolvedAt DateTime? @map("resolved_at") @db.Timestamptz(6)
+
+  @@index([branchId, status, createdAt])
+  @@map("sync_conflicts")
+}
+
+/// Cortes de conexión de cada dispositivo (Docs/09 §12, RPT-061). Los manda el dispositivo al
+/// volver la conexión; `id` lo genera el dispositivo (reenviar no duplica).
+model ConnectivityLog {
+  id            String   @id @db.Uuid
+  deviceId      String   @map("device_id") @db.Uuid
+  branchId      String   @map("branch_id") @db.Uuid
+  offlineFrom   DateTime @map("offline_from") @db.Timestamptz(6)
+  offlineTo     DateTime @map("offline_to") @db.Timestamptz(6)
+  durationS     Int      @map("duration_s")
+  pendingOpsMax Int      @default(0) @map("pending_ops_max")
+  networkType   String?  @map("network_type")
+  notes         String?
+  receivedAt    DateTime @default(now()) @map("received_at") @db.Timestamptz(6)
+
+  @@index([branchId, offlineFrom])
+  @@map("connectivity_logs")
 }

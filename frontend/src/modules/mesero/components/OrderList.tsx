@@ -1,7 +1,7 @@
 // Rondas de la mesa con su estado (Docs/05 §5.3): el estado siempre en texto, nunca solo color.
 import type { Order, OrderItem } from '@mise/shared/contracts/orders';
 import { canDeliver } from '@mise/shared/domain/orders';
-import { HandPlatter, Printer, X } from 'lucide-react';
+import { HandPlatter, Printer, QrCode, X } from 'lucide-react';
 import { useRegional } from '../../../core/config/index.js';
 import { formatMoney, formatTime } from '../../../core/format/index.js';
 import { Badge, Button, Card, cx, type BadgeTone } from '../../../core/ui/index.js';
@@ -29,6 +29,8 @@ export interface OrderListProps {
   onCancelItem?: (item: OrderItem) => void;
   /** Reimprimir la comanda de la ronda */
   onPrint?: (order: Order) => void;
+  /** Ronda enviada sin conexión: mostrar su QR a la pantalla de cocina (Docs/09 §6.5) */
+  onShowQr?: (order: Order) => void;
 }
 
 export function OrderList({
@@ -38,6 +40,7 @@ export function OrderList({
   delivering,
   onCancelItem,
   onPrint,
+  onShowQr,
 }: OrderListProps) {
   const regional = useRegional();
   if (orders.length === 0) {
@@ -110,6 +113,11 @@ export function OrderList({
                   );
                 })}
               </ul>
+              {onShowQr && isLocalOrder(o) && (
+                <Button icon={<QrCode />} onClick={() => onShowQr(o)}>
+                  Mostrar a cocina
+                </Button>
+              )}
               {onPrint && o.status !== 'CANCELADO' && (
                 <Button variant="outline" icon={<Printer />} onClick={() => onPrint(o)}>
                   Imprimir comanda

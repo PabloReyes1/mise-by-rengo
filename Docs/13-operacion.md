@@ -24,7 +24,7 @@
 
 Ejemplo: `sudo scripts/nuevo-cliente.sh LaFonda 3005 pos.lafonda.com --nombre-comercial "La Fonda"`
 
-Implementación: [scripts/nuevo-cliente.sh](../scripts/nuevo-cliente.sh). Se corre con `sudo` (crea roles de PostgreSQL y archivos en `/etc/caddy`, y corre como `mise` lo que es del servicio) y **requiere el backend ya compilado** en `/opt/mise/app` (`pnpm build`, ver §4), porque usa `backend/dist/seed-cli.js` y `backend/dist/pairing-code-cli.js`.
+Implementación: [scripts/nuevo-cliente.sh](../scripts/nuevo-cliente.sh). Se corre con `sudo` (crea roles de PostgreSQL y archivos en `/etc/caddy`, y corre como `mise` lo que es del servicio) y **requiere el backend ya compilado** en `/opt/mise/app` (`pnpm build`, ver §4), porque usa `backend/dist/seed-cli.js`.
 
 **Opciones:** `--nombre-comercial` (default `<Nombre>`), `--plantilla`, `--plan` (default `MVP`), `--modulos` (solo para `registry.csv`) y `--solo-infra` (omite los pasos 4 a 7b; solo para probar el servidor de staging, nunca para un cliente real).
 
@@ -44,7 +44,6 @@ Implementación: [scripts/nuevo-cliente.sh](../scripts/nuevo-cliente.sh). Se cor
 | 5 | Crear esquema `semantic` y vistas; `GRANT` de solo lectura a `_ro` | Capa semántica |
 | 6 | Seed (`seed-cli.js --template <plantilla> --trade-name <nombre comercial> --plan <plan>`, desde la carpeta del cliente): catálogo de unidades, tipos de orden, permisos, plantilla elegida (roles por defecto, métodos de pago, motivos, plantillas de ticket, sucursal inicial, estación por defecto, menú de ejemplo opcional), `client_settings` con el nombre, `license` con plan y módulos | Datos iniciales |
 | 7 | Crear usuario administrador inicial con contraseña temporal (se imprime una sola vez; obligatorio cambiarla al primer ingreso). Lo hace el mismo `seed-cli.js` del paso 6. En un cliente real nunca se usan `--with-menu`, `--with-tables` ni `--dev-user` | Acceso inicial |
-| 7b | Generar el código del primer dispositivo: `pairing-code-cli.js` desde la carpeta del cliente (en desarrollo: `pnpm --filter @mise/backend pairing-code`) (10 min, un solo uso, SC-14). Los demás dispositivos se emparejan desde Administración › Dispositivos | Primer dispositivo |
 | 8 | Agregar la fila a `clients/registry.csv` con `estado=ALTA` (así `ecosystem.config.cjs` ya ve al cliente), `pm2 start ecosystem.config.cjs --only mise-<nombre>` y `pm2 save` | Proceso `mise-<nombre>` |
 | 9 | Crear `/etc/caddy/clients/<nombre>.caddy` (ver §2.2); `caddy validate` y `systemctl reload caddy` | HTTPS y ruteo |
 | 10 | Esperar y verificar `https://<dominio>/api/health` → `status: ok` (reintentos hasta 60 s) | Verificación |
@@ -139,6 +138,8 @@ flowchart TD
 
 **Ventana recomendada:** fuera del horario de servicio (ej. 04:00–10:00 hora de Guatemala). El frontend muestra "Nueva versión disponible" y se actualiza cuando no hay operaciones pendientes.
 
+> **Implementado (H4 #25, 2026-11-30): `scripts/desplegar.sh [<rama-o-etiqueta>]`.** El `pnpm install` y la compilación se hacen en un *worktree* aparte (`/opt/mise/build/<versión>`), así que lo que corre no se toca hasta el cambio de `dist`; las migraciones se aplican con el Prisma de esa versión. Si la migración no es aditiva, el código de `app/` vuelve a la versión anterior. El `dist` anterior queda en `dist.prev` y `sudo scripts/desplegar.sh --rollback` vuelve a él. Un despliegue a la vez (`flock`). `verificar-migracion.sh <anterior> [<nueva>]` revisa solo las migraciones nuevas y rechaza también editar o borrar una ya publicada; una línea con `-- verificar-migracion: permitido <motivo>` deja la excepción escrita.
+
 ## 5. Respaldos y restauración
 
 | Tipo | Cuándo | Dónde | Retención |
@@ -156,6 +157,15 @@ flowchart TD
 1. Por defecto restaura en una base **temporal** para revisar.
 2. Restauración real: `pm2 stop mise-<nombre>` → respaldo de seguridad del estado actual → `DROP`/`CREATE` de la base → `pg_restore` → `prisma migrate deploy` (por si el respaldo es de una versión anterior) → `pm2 start` → verificar health.
 3. Avisar al cliente: los dispositivos con operaciones en outbox posteriores al respaldo las reenviarán; se revisan conflictos.
+
+> **Implementado (H4 #25, 2026-11-30):** `respaldo-cliente.sh <Nombre> [--tipo daily|predeploy|manual] [--etiqueta x]` (deja el archivo en `backups/<Cliente>/<tipo>/`, 640 de `mise`, y anota tamaño y duración en `backups/respaldos.log`), `respaldo.sh` (diario + semanal + mensual + retención + copia externa), `restaurar-cliente.sh <Nombre> <archivo> [--real] [--si]` (sin `--real` restaura en `mise_<nombre>_restaurada_<fecha>` y compara filas con producción; `--borrar-temporal <base>` la borra) y `prueba-restauracion.sh [<Nombre>]` (día 15, rota el cliente por mes). La copia externa usa `BACKUP_REMOTE` (y `BACKUP_REMOTE_PORT`, 23 en Storage Box) de `monitor.env`, con `rsync --delete` por SSH. `scripts/probar-respaldos-docker.sh` prueba estos scripts y `monitor.sh` contra un PostgreSQL 18 en Docker.
+>
+> **cron** (`/etc/cron.d/mise`, como root):
+> ```
+> * * * * *  root /opt/mise/app/scripts/monitor.sh >> /opt/mise/logs/monitor.log 2>&1
+> 0 3 * * *  root /opt/mise/app/scripts/respaldo.sh >> /opt/mise/logs/respaldo.log 2>&1
+> 30 4 15 * * root /opt/mise/app/scripts/prueba-restauracion.sh >> /opt/mise/logs/respaldo.log 2>&1
+> ```
 
 ## 6. Monitoreo — `monitor.sh` (cron cada minuto)
 
@@ -180,6 +190,8 @@ Lee `monitor.env` (`TELEGRAM_BOT_TOKEN`, `TELEGRAM_CHAT_ID`, umbrales, `REPEAT_M
 2. Primera detección → mensaje "🔴 [ALERTA] mise-lafonda: /api/health sin respuesta (2 intentos)".
 3. Mientras siga, repite cada `REPEAT_MINUTES` (default 15) "🔴 [SIGUE] ... desde hace 30 min".
 4. Al normalizarse → "✅ [RESUELTO] ... duración 34 min".
+
+> **Implementado (H4 #25, 2026-11-30): `scripts/monitor.sh`.** Umbrales configurables en `monitor.env` (`REPEAT_MINUTES`, `MEM_PROCESS_MB`, `RAM_FREE_PCT`, `DISK_USED_PCT`, `LOAD_PER_CPU`, `PG_CONN_PCT`, `CERT_DAYS`, `BACKUP_DEADLINE_HOUR`). Un reinicio de proceso avisa una vez ("🟡 [AVISO]"), no queda abierto. El certificado se revisa una vez por hora. `sudo scripts/monitor.sh --prueba` manda un mensaje de prueba a Telegram.
 
 **Logs del backend:** pino en JSON, nivel `warn` en producción (configurable por `.env`). Etiquetas fáciles de buscar al inicio del mensaje: `[AUTH]`, `[SYNC]`, `[PRINT]`, `[KDS]`, `[PAY]`, `[CASH]`, `[DB]`, `[AI]`, `[RT]` (tiempo real), `[BOOT]`. Cada log incluye `client`, `branchId`, `deviceId`, `userId`, `reqId` cuando aplique; **nunca** contraseñas, PIN, tokens ni datos de tarjeta. Ejemplo de búsqueda: `grep '\[SYNC\]' clients/LaFonda/logs/*.log`.
 

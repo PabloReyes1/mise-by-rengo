@@ -2,12 +2,11 @@ import { afterAll, beforeEach, describe, expect, it } from 'vitest';
 import type { App } from '../../core/app.js';
 import { authenticate } from '../../core/auth.js';
 import { resetDb } from '../../core/test-db.js';
-import { createUser, prisma, setupFixture } from '../../core/test-app.js';
-import { authorize, createPairingCode } from './index.js';
-import { toDbId } from '../../core/ids.js';
+import { createUser, prisma, registerTestDevice, setupFixture } from '../../core/test-app.js';
+import { authorize } from './index.js';
+import { verifySecret } from '../../core/secrets.js';
 
 let app: App;
-let branchId: string;
 
 interface Device {
   deviceId: string;
@@ -20,15 +19,13 @@ interface Session {
   permissions: string[];
 }
 
-async function pair(type = 'ADMIN', name = 'Tablet admin'): Promise<Device> {
-  const { code } = await createPairingCode(prisma, { branchId: toDbId(branchId) });
-  const res = await app.inject({
-    method: 'POST',
-    url: '/api/devices/pair',
-    payload: { code, name, type },
-  });
-  expect(res.statusCode).toBe(200);
-  return res.json();
+/** Equipo ya registrado (alguien entró antes en él, SC-74) */
+async function pair(
+  type: 'WAITER' | 'CASH' | 'KDS' | 'ADMIN' = 'ADMIN',
+  name = 'Tablet admin',
+): Promise<Device> {
+  const d = await registerTestDevice(type, name);
+  return { ...d, offlinePrefix: '' };
 }
 
 function deviceHeaders(d: Device) {
@@ -59,8 +56,8 @@ function bearer(d: Device, s: Session) {
 }
 
 beforeEach(async () => {
-  ({ app, branchId } = await setupFixture({
-    rateLimits: { pairPerMinute: 1000, loginPerMinute: 1000 },
+  ({ app } = await setupFixture({
+    rateLimits: { loginPerMinute: 1000 },
     register: (a) => {
       // Ruta de prueba para la autorización 🔑
       a.post(
@@ -77,57 +74,51 @@ afterAll(async () => {
   await resetDb(prisma);
 });
 
-describe('emparejar dispositivo (ADR-008)', () => {
-  it('con un código válido entrega el token del dispositivo y su prefijo de folios', async () => {
-    const d = await pair('WAITER', 'Celular de Ana');
-    expect(d.deviceToken.length).toBeGreaterThanOrEqual(32);
-    expect(d.offlinePrefix).toBe('M1');
-    expect((await pair('WAITER', 'Celular de Luis')).offlinePrefix).toBe('M2');
-    expect((await pair('CASH', 'Caja 1')).offlinePrefix).toBe('C1');
+describe('el equipo se registra solo al entrar (SC-74)', () => {
+  const freshLogin = (payload: object, url = '/api/auth/login', headers = {}) =>
+    app.inject({ method: 'POST', url, headers, payload });
+
+  it('sin equipo previo: entra con usuario y contraseña y recibe el token y el prefijo', async () => {
+    const res = await freshLogin({ username: 'dev', password: 'desarrollo-local' });
+    expect(res.statusCode).toBe(200);
+    const { device } = res.json();
+    expect(device.deviceToken.length).toBeGreaterThanOrEqual(32);
+    expect(device.type).toBe('ADMIN');
+    expect(device.offlinePrefix).toBe('A1');
+    expect(await prisma.auditLog.count({ where: { action: 'device.registered' } })).toBe(1);
   });
 
-  it('el código sirve una sola vez', async () => {
-    const { code } = await createPairingCode(prisma, { branchId: toDbId(branchId) });
-    const payload = { code, name: 'Caja', type: 'CASH' };
-    expect(
-      (await app.inject({ method: 'POST', url: '/api/devices/pair', payload })).statusCode,
-    ).toBe(200);
-    const again = await app.inject({ method: 'POST', url: '/api/devices/pair', payload });
-    expect(again.statusCode).toBe(400);
-  });
-
-  it('un código vencido no sirve', async () => {
-    const { code } = await createPairingCode(prisma, { branchId: toDbId(branchId), ttlMs: -1 });
-    const res = await app.inject({
-      method: 'POST',
-      url: '/api/devices/pair',
-      payload: { code, name: 'Caja', type: 'CASH' },
-    });
-    expect(res.statusCode).toBe(400);
-  });
-
-  it('el administrador genera códigos con config.devices; el mesero no', async () => {
-    const admin = await pair();
-    const s = await session(admin);
-    const ok = await app.inject({
-      method: 'POST',
-      url: '/api/devices/pairing-codes',
-      headers: bearer(admin, s),
-      payload: { branchId },
-    });
-    expect(ok.statusCode).toBe(200);
-    expect(ok.json().code).toMatch(/^\d{6}$/);
-
+  it('el tipo sale del rol: mesero, caja y cocina', async () => {
     await createUser('ana', 'Mesero');
-    const waiter = await session(admin, 'ana', 'clave-segura-123');
-    const denied = await app.inject({
-      method: 'POST',
-      url: '/api/devices/pairing-codes',
-      headers: bearer(admin, waiter),
-      payload: { branchId },
-    });
-    expect(denied.statusCode).toBe(403);
-    expect(denied.json().error.code).toBe('AUTHORIZATION_REQUIRED');
+    await createUser('caro', 'Cajero');
+    await createUser('coco', 'Cocina');
+    const type = async (username: string) =>
+      (await freshLogin({ username, password: 'clave-segura-123' })).json().device;
+    expect(await type('ana')).toMatchObject({ type: 'WAITER', offlinePrefix: 'M1' });
+    expect(await type('caro')).toMatchObject({ type: 'CASH', offlinePrefix: 'C1' });
+    expect(await type('coco')).toMatchObject({ type: 'KDS', offlinePrefix: 'K1' });
+  });
+
+  it('con un equipo ya registrado lo reutiliza (sin token nuevo) y toma el rol de quien entra', async () => {
+    const first = (await freshLogin({ username: 'dev', password: 'desarrollo-local' })).json();
+    await createUser('ana', 'Mesero');
+    const headers = deviceHeaders({ ...first.device, offlinePrefix: '' });
+    const again = (
+      await freshLogin(
+        { username: 'ana', password: 'clave-segura-123' },
+        '/api/auth/login',
+        headers,
+      )
+    ).json();
+    expect(again.device.deviceId).toBe(first.device.deviceId);
+    expect(again.device.deviceToken).toBeUndefined();
+    expect(again.device.type).toBe('WAITER');
+    expect(await prisma.device.count()).toBe(1);
+  });
+
+  it('el usuario no distingue mayúsculas', async () => {
+    const res = await freshLogin({ username: 'DEV', password: 'desarrollo-local' });
+    expect(res.statusCode).toBe(200);
   });
 });
 
@@ -137,15 +128,6 @@ describe('iniciar sesión con usuario y contraseña', () => {
     const s = await session(d);
     expect(s.accessToken).toBeTruthy();
     expect(s.permissions).toContain('config.roles');
-  });
-
-  it('sin un dispositivo emparejado no se puede iniciar sesión', async () => {
-    const res = await app.inject({
-      method: 'POST',
-      url: '/api/auth/login',
-      payload: { username: 'dev', password: 'desarrollo-local' },
-    });
-    expect(res.statusCode).toBe(401);
   });
 
   it('contraseña incorrecta: 401 sin decir qué estuvo mal, y queda en la bitácora', async () => {
@@ -200,26 +182,28 @@ describe('PIN en dispositivos compartidos (RF-032)', () => {
     expect(await names('/api/auth/device-users?permission=no.existe')).toEqual([]);
   });
 
-  it('entra con el PIN correcto y rechaza uno incorrecto con PIN_INVALID', async () => {
+  it('entra con usuario + PIN y rechaza un PIN o usuario incorrecto con PIN_INVALID', async () => {
     const d = await pair('CASH', 'Caja 1');
-    const [user] = (
-      await app.inject({ method: 'GET', url: '/api/auth/device-users', headers: deviceHeaders(d) })
-    ).json();
-    const ok = await app.inject({
-      method: 'POST',
-      url: '/api/auth/pin',
-      headers: deviceHeaders(d),
-      payload: { userId: user.id, pin: '0000' },
-    });
-    expect(ok.statusCode).toBe(200);
-    const bad = await app.inject({
-      method: 'POST',
-      url: '/api/auth/pin',
-      headers: deviceHeaders(d),
-      payload: { userId: user.id, pin: '9999' },
-    });
+    const pin = (username: string, value: string, headers = deviceHeaders(d)) =>
+      app.inject({
+        method: 'POST',
+        url: '/api/auth/pin',
+        headers,
+        payload: { username, pin: value },
+      });
+    expect((await pin('dev', '0000')).statusCode).toBe(200);
+    // También en un equipo nuevo, sin registrar
+    const fresh = await pin('dev', '0000', {} as ReturnType<typeof deviceHeaders>);
+    expect(fresh.statusCode).toBe(200);
+    expect(fresh.json().device.deviceToken).toBeTruthy();
+    const bad = await pin('dev', '9999');
     expect(bad.statusCode).toBe(401);
     expect(bad.json().error.code).toBe('PIN_INVALID');
+    const nobody = await pin('nadie', '0000');
+    expect(nobody.json().error).toMatchObject({
+      code: 'PIN_INVALID',
+      message: 'Usuario o PIN incorrectos',
+    });
   });
 });
 
@@ -274,7 +258,7 @@ describe('refrescar y cerrar sesión (S-04)', () => {
 });
 
 describe('revocar dispositivo (RF-035)', () => {
-  it('un dispositivo revocado no puede operar ni volver a iniciar sesión', async () => {
+  it('un equipo revocado no puede operar; al volver a entrar se registra como equipo nuevo', async () => {
     const admin = await pair();
     const adminSession = await session(admin);
     const caja = await pair('CASH', 'Caja 1');
@@ -295,7 +279,8 @@ describe('revocar dispositivo (RF-035)', () => {
     expect(op.statusCode).toBe(403);
     expect(op.json().error.code).toBe('DEVICE_REVOKED');
     const again = await login(caja, 'dev', 'desarrollo-local');
-    expect(again.json().error.code).toBe('DEVICE_REVOKED');
+    expect(again.statusCode).toBe(200);
+    expect(again.json().device.deviceId).not.toBe(caja.deviceId);
   });
 });
 
@@ -348,14 +333,42 @@ describe('autorización 🔑 con el PIN de otro usuario (RF-033, Docs/08 §1)', 
   });
 });
 
-describe('límite de intentos (fuerza bruta del código de 6 dígitos)', () => {
+describe('límite de intentos de login por IP (SC-09)', () => {
   it('pasado el límite por minuto responde 429 RATE_LIMITED', async () => {
-    const limited = await setupFixture({ rateLimits: { pairPerMinute: 2, loginPerMinute: 1000 } });
-    const payload = { code: '000000', name: 'X', type: 'CASH' };
-    await limited.app.inject({ method: 'POST', url: '/api/devices/pair', payload });
-    await limited.app.inject({ method: 'POST', url: '/api/devices/pair', payload });
-    const res = await limited.app.inject({ method: 'POST', url: '/api/devices/pair', payload });
+    const limited = await setupFixture({ rateLimits: { loginPerMinute: 2 } });
+    const payload = { username: 'dev', pin: '1111' };
+    await limited.app.inject({ method: 'POST', url: '/api/auth/pin', payload });
+    await limited.app.inject({ method: 'POST', url: '/api/auth/pin', payload });
+    const res = await limited.app.inject({ method: 'POST', url: '/api/auth/pin', payload });
     expect(res.statusCode).toBe(429);
     expect(res.json().error.code).toBe('RATE_LIMITED');
+  });
+});
+
+describe('🔑 sin conexión: pin_cache (Docs/09 §7)', () => {
+  it('el equipo de caja o administración recibe los hash de PIN; el de un mesero no', async () => {
+    await createUser('ana', 'Mesero', { pin: '1234' });
+    const caja = await pair('CASH', 'Caja 1');
+    const s = await session(caja);
+    const res = await app.inject({
+      method: 'GET',
+      url: '/api/auth/pin-cache',
+      headers: { ...bearer(caja, s), ...deviceHeaders(caja) },
+    });
+    expect(res.statusCode).toBe(200);
+    const ana = res.json().users.find((u: { fullName: string }) => u.fullName === 'ana');
+    expect(ana.pinHash).toMatch(/^\$argon2id\$/);
+    expect(await verifySecret(ana.pinHash, '1234')).toBe(true);
+    expect(ana.permissions).toContain('order.create');
+    expect(ana.permissions).not.toContain('table.transfer_waiter');
+
+    const cel = await pair('WAITER', 'Celular');
+    const s2 = await session(cel, 'ana', 'clave-segura-123');
+    const no = await app.inject({
+      method: 'GET',
+      url: '/api/auth/pin-cache',
+      headers: { ...bearer(cel, s2), ...deviceHeaders(cel) },
+    });
+    expect(no.statusCode).toBe(403);
   });
 });

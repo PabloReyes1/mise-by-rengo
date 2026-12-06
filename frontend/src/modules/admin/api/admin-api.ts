@@ -138,16 +138,6 @@ export function useSaveModifierGroup() {
   );
 }
 
-export function useCreatePairingCode() {
-  return useMutation({
-    mutationFn: (branchId: string) =>
-      apiFetch<{ code: string; expiresAt: string }>('/devices/pairing-codes', {
-        method: 'POST',
-        body: { branchId },
-      }),
-  });
-}
-
 /** Se movió a core/format (también lo usa caja). */
 export { toMoney } from '../../../core/format/index.js';
 

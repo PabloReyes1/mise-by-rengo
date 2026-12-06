@@ -3,25 +3,16 @@ import { afterAll, beforeEach, describe, expect, it } from 'vitest';
 import type { App } from '../../core/app.js';
 import { toApiId, toDbId } from '../../core/ids.js';
 import { resetDb } from '../../core/test-db.js';
-import { createUser, prisma, setupFixture } from '../../core/test-app.js';
-import { createPairingCode } from '../auth/index.js';
+import { createUser, prisma, setupFixture, registerTestDevice } from '../../core/test-app.js';
 
 type Headers = Record<string, string>;
 let app: App;
-let branchId: string;
 let admin: Headers;
 let cashier: Headers;
 let registerId: string;
 
 async function loginAs(username: string, password: string): Promise<Headers> {
-  const { code } = await createPairingCode(prisma, { branchId: toDbId(branchId) });
-  const device = (
-    await app.inject({
-      method: 'POST',
-      url: '/api/devices/pair',
-      payload: { code, name: 'Caja', type: 'CASH' },
-    })
-  ).json();
+  const device = await registerTestDevice('CASH', 'Caja');
   const session = (
     await app.inject({
       method: 'POST',
@@ -41,8 +32,8 @@ const reason = async (type: string) =>
   toApiId((await prisma.reason.findFirstOrThrow({ where: { type } })).id);
 
 beforeEach(async () => {
-  ({ app, branchId } = await setupFixture({
-    rateLimits: { pairPerMinute: 1000, loginPerMinute: 1000 },
+  ({ app } = await setupFixture({
+    rateLimits: { loginPerMinute: 1000 },
   }));
   admin = await loginAs('dev', 'desarrollo-local');
   await createUser('carlos', 'Cajero', { password: 'clave-caja-123' });
@@ -237,6 +228,57 @@ describe('corte de caja (Docs/05 paso 13)', () => {
     ).json();
     expect(report).toMatchObject({ status: 'CERRADO', countedCash: '200.00' });
     expect((await open(cashier)).statusCode).toBe(201);
+  });
+});
+
+describe('corte sin conexión (PA-042, Docs/09 §4.3)', () => {
+  const conflicts = () =>
+    app.inject({ method: 'GET', url: '/api/sync/conflicts', headers: admin }).then((r) => r.json());
+
+  it('si el esperado del dispositivo coincide, cierra sin conflicto y a la hora del corte', async () => {
+    const shift = (await open(cashier, '500.00')).json();
+    const closedAt = new Date(Date.now() - 60_000).toISOString();
+    const res = await post(`/api/shifts/${shift.id}/close`, cashier, {
+      countedCash: '490.00',
+      provisional: { expectedCash: '500.00', closedAt },
+    });
+    // Sin conexión no se exige el comentario (se pidió en el dispositivo)
+    expect(res.statusCode).toBe(200);
+    expect(res.json()).toMatchObject({
+      status: 'CERRADO',
+      closedOffline: true,
+      provisionalExpectedCash: '500.00',
+      expectedCash: '500.00',
+      difference: '-10.00',
+      closedAt,
+    });
+    expect(await conflicts()).toEqual([]);
+  });
+
+  it('si llegó algo que el dispositivo no conocía, el servidor manda y queda CORTE_DIFERENTE', async () => {
+    const shift = (await open(cashier, '500.00')).json();
+    // Un depósito desde otro dispositivo mientras la caja estaba sin conexión
+    await post(`/api/shifts/${shift.id}/movements`, admin, {
+      id: newId(),
+      type: 'DEPOSITO',
+      amount: '50.00',
+      reasonId: await reason('CASH_DEPOSIT'),
+    });
+    const res = await post(`/api/shifts/${shift.id}/close`, cashier, {
+      countedCash: '500.00',
+      provisional: { expectedCash: '500.00', closedAt: new Date().toISOString() },
+    });
+    expect(res.json()).toMatchObject({ expectedCash: '550.00', difference: '-50.00' });
+    const [c] = await conflicts();
+    expect(c).toMatchObject({ type: 'CORTE_DIFERENTE', entities: { shiftId: shift.id } });
+    expect(c.summary).toContain('Q500.00');
+    expect(c.summary).toContain('Q550.00');
+    // Repetir el mismo corte (outbox) no duplica nada
+    await post(`/api/shifts/${shift.id}/close`, cashier, {
+      countedCash: '500.00',
+      provisional: { expectedCash: '500.00', closedAt: new Date().toISOString() },
+    });
+    expect(await conflicts()).toHaveLength(1);
   });
 });
 

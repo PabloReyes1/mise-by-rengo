@@ -3,3 +3,4 @@
 import { cashRoutes } from './cash.routes.js';
 
 export const cashModule = cashRoutes;
+export { offlineClosedShiftFor, recalcOfflineShift } from './close.service.js';

@@ -2,6 +2,7 @@
 // H1: restaurante, menú, mesas y dispositivos (con prueba de impresión). H3: usuarios, roles, métodos de pago, motivos, cajas, dispositivos, tickets, insumos y costeo.
 export { AdminLayout } from './pages/AdminLayout.js';
 export { CashRegistersPage } from './pages/CashRegistersPage.js';
+export { ConflictsPage } from './pages/ConflictsPage.js';
 export { CostingPage } from './pages/CostingPage.js';
 export { DevicesPage } from './pages/DevicesPage.js';
 export { IngredientsPage } from './pages/IngredientsPage.js';

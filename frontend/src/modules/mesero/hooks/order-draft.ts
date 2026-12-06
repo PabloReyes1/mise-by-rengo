@@ -149,7 +149,8 @@ export function toLocalOrder(
     occupancyId: body.occupancyId,
     roundNumber: input.roundNumber,
     folio: null,
-    tempFolio: null,
+    // Folio temporal del dispositivo si se envió sin conexión (Docs/09 §5)
+    tempFolio: body.tempFolio ?? null,
     status: 'ENVIADO',
     sentBy: input.userId,
     sentAt: body.clientSentAt,
@@ -194,5 +195,8 @@ export function toLocalOrder(
   };
 }
 
-/** Pedido que existe solo en el celular: todavía sin folio del servidor. */
-export const isLocalOrder = (o: Pick<Order, 'folio' | 'tempFolio'>) => !o.folio && !o.tempFolio;
+/**
+ * Pedido que existe solo en el celular: todavía sin folio del servidor (puede tener el temporal
+ * del dispositivo, Docs/09 §5).
+ */
+export const isLocalOrder = (o: Pick<Order, 'folio'>) => !o.folio;

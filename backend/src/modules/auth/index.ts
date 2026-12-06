@@ -1,5 +1,5 @@
 // Módulo auth (Docs/08 §2.2, ADR-008). Dueño: Deniscito.
-// Lo que otros módulos pueden usar: authorize (permisos con 🔑) y createPairingCode (comando de servidor).
+// Lo que otros módulos pueden usar: authorize (permisos con 🔑).
 import type { FastifyPluginCallback } from 'fastify';
 import fp from 'fastify-plugin';
 import { authRoutes } from './auth.routes.js';
@@ -7,7 +7,6 @@ import { assertDeviceActive } from './auth.service.js';
 import { usersRoutes } from './users.routes.js';
 
 export { authorize } from './authorize.js';
-export { createPairingCode } from './auth.service.js';
 
 const plugin: FastifyPluginCallback = (app, _options, done) => {
   // core/auth revisa en cada petición que el dispositivo no esté revocado (RF-035)

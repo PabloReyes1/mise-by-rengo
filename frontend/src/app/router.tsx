@@ -4,6 +4,7 @@ import { createBrowserRouter, Navigate, type RouteObject } from 'react-router';
 import {
   AdminLayout,
   CashRegistersPage,
+  ConflictsPage,
   CostingPage,
   DevicesPage,
   IngredientsPage,
@@ -16,7 +17,7 @@ import {
   TicketsPage,
   UsersPage,
 } from '../modules/admin/index.js';
-import { LoginPage, PairDevicePage } from '../modules/auth/index.js';
+import { LoginPage } from '../modules/auth/index.js';
 import {
   BillsPage,
   FloorPage,
@@ -25,6 +26,12 @@ import {
   OrderPage,
 } from '../modules/mesero/index.js';
 import { CajaPage } from '../modules/caja/index.js';
+import {
+  CatalogPage,
+  DashboardPage,
+  ReportesLayout,
+  ReportPage,
+} from '../modules/reportes/index.js';
 import { KdsPage } from '../modules/cocina/index.js';
 import { AppShell } from './AppShell.js';
 import { DEVICE_AREAS } from './device-areas.js';
@@ -50,6 +57,17 @@ const areaChildren: Record<string, RouteObject[]> = {
       ],
     },
   ],
+  // Reportes (Deniscito, H4 #24)
+  '/reportes': [
+    {
+      element: <ReportesLayout />,
+      children: [
+        { index: true, element: <DashboardPage /> },
+        { path: 'catalogo', element: <CatalogPage /> },
+        { path: ':code', element: <ReportPage /> },
+      ],
+    },
+  ],
   '/admin': [
     {
       element: <AdminLayout />,
@@ -67,15 +85,16 @@ const areaChildren: Record<string, RouteObject[]> = {
         { path: 'dispositivos', element: <DevicesPage /> },
         { path: 'usuarios', element: <UsersPage /> },
         { path: 'roles', element: <RolesPage /> },
+        { path: 'conflictos', element: <ConflictsPage /> },
       ],
     },
   ],
 };
 
 const routes: RouteObject[] = [
-  // Sin dispositivo → emparejar; sin sesión → entrar; con sesión → el área de su tipo
+  // Sin sesión → entrar; con sesión → el área de su rol (SC-74)
   { path: '/', element: <StartRedirect /> },
-  { path: '/emparejar', element: <PairDevicePage /> },
+  { path: '/emparejar', element: <Navigate to="/entrar" replace /> },
   { path: '/entrar', element: <LoginPage /> },
   ...DEVICE_AREAS.map((area): RouteObject => ({
     path: area.path,

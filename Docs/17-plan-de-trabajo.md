@@ -75,6 +75,8 @@ Tareas que hizo la otra persona para no quedar bloqueada (regla 1). El dueño de
 
 | Fecha | Tarea | Hito | Dueño | La hizo | Motivo |
 |---|---|---|---|---|---|
+| 2026-11-30 | #23 (parte): traspaso por QR (`core/offline/qr`, llave de sucursal `GET /api/sync/offline-key`), detección de conexión (`core/offline/connectivity.ts`), folios temporales, conflictos (`sync_conflicts`, rutas y pantalla `admin/conflictos`), cobro de pre-cuenta por QR (`fromQr` en `bills/:id/pay`, caja), copias sin original (`qr-orphans`), registro de cortes (`connectivity_logs`), RPT-060 y RPT-061, regla "a cargo" sin conexión (`ownerDeviceId`) | H4 | Pablito (`sync`, `core/offline`) | Deniscito | Diseño conjunto con el KDS sin conexión; acordado con Pablito |
+| 2026-11-30 | #25 Operación: `desplegar.sh` (worktree aparte, `dist.prev` y `--rollback`), `verificar-migracion.sh`, `respaldo-cliente.sh`, `respaldo.sh` (diario, semanal, mensual, retención y copia externa), `restaurar-cliente.sh` (temporal o real), `prueba-restauracion.sh` (mensual) y `monitor.sh` con avisos por Telegram; `comun.sh` con lo compartido. Respaldo, restauración temporal, prueba mensual y monitor probados contra PostgreSQL 18 en Docker; `desplegar.sh` y la restauración real se prueban en staging | H4 | Pablito (`scripts/`) | Deniscito | Acuerdo de avanzar sin esperar al otro (regla 1); el plan ya preveía que P2 tomara `scripts/` (§6) |
 | 2026-11-23 | #22 Recetas y costeo (parte 2, cierra #22): pantallas Configuración › Insumos (crear, editar, cambiar costo con historial y productos afectados) y Configuración › Costeo (receta por producto y modificador, objetivo del restaurante, por categoría y por producto, precio sugerido, margen y alerta, filtro "solo bajo el objetivo"). Se ocultan si la licencia apaga `recipes` | H3 | Deniscito (`admin`) | Pablito | Acuerdo de avanzar sin esperar al otro (regla 1) |
 | 2026-11-23 | #22 Recetas y costeo (parte 1, API): insumos con historial de costo, unidades y conversiones, recetas por producto y modificador con merma, objetivos de costo (producto > categoría > restaurante), precio sugerido, margen y alerta, productos afectados al cambiar un costo y costo congelado en la venta (RF-139). Falta la pantalla | H3 | Deniscito (`recipes`) | Pablito | Acuerdo de avanzar sin esperar al otro (regla 1) |
 | 2026-11-23 | #21 Administración (parte 6, cierra #21): plantillas de ticket. Pantalla Configuración › Tickets con vista previa; todos los impresos (comanda, pre-cuenta, recibo, corte, movimientos) usan encabezado, pie, logo y papel de su plantilla (`core/print`, `core/config`); `TextArea` nuevo en `core/ui` | H3 | Deniscito (`config`, `admin`, `core/print`) | Pablito | Acuerdo de avanzar sin esperar al otro (regla 1) |
@@ -115,7 +117,7 @@ Tareas que hizo la otra persona para no quedar bloqueada (regla 1). El dueño de
 | 1 | Cimientos del backend (`backend/src/core`, `system`) | `.env` validado, escucha en `127.0.0.1`, `GET /api/health`, errores, logs con etiquetas, montos en `numeric` | 🧱 | — | P2 | S0 |
 | 2 | Cimientos compartidos (`shared/domain/ids`, `contracts/errors`) | ULID, formato de errores | 🧱 | — | P2 | S0 |
 | 3 | Cimientos del frontend (`app`, `styles`, `core/api`, `core/ui`) | Rutas, sistema de temas con Botanical Graphite como único tema y validador de contraste (doc 18 §8, +2–3 días), componentes base, cliente `/api` relativo, PWA instalable | 🧱 | 1 | P2 | S0 |
-| 4 | **Login y permisos** (`auth`) | Emparejar dispositivo, login, PIN, JWT por cliente (15 min, se refresca; vence a las 12 h sin actividad), permisos en el backend, 🔑, bloqueo por intentos | 🔒 | 1, 2 | P2 | H1 (sem. 1–2) |
+| 4 | **Login y permisos** (`auth`) | ~~Emparejar dispositivo~~ (se quitó el 2026-12-06, SC-74: el equipo se registra solo), login con usuario + contraseña o usuario + PIN, JWT por cliente (15 min, se refresca; vence a las 12 h sin actividad), permisos en el backend, 🔑, bloqueo por intentos | 🔒 | 1, 2 | P2 | H1 (sem. 1–2) |
 | 5 | **Bitácora** (`audit`) | Registro de solo `INSERT`; cada módulo la usa desde su primera acción sensible | 🧱 | 4 | P2 | H1 |
 | 6 | **Configuración y licencia** (`config`, `core/config`) | Datos del restaurante, sucursal, regionales, módulos activos (`403 MODULE_DISABLED`), `config/public` | 🔒🧱 | 4 | P2 | H1 |
 | 7 | **Outbox e idempotencia** (`core/offline` base + `Idempotency-Key` en el backend) | Toda acción operativa pasa por la outbox desde el día 1, aunque todavía no haya modo sin internet (doc 09 §4.2) | 🧱 | 3 | P1 | H1 |
@@ -134,7 +136,7 @@ Tareas que hizo la otra persona para no quedar bloqueada (regla 1). El dueño de
 | 20 | Corte y reapertura (`cash`, `billing`) | Corte a ciegas, conteo por denominación configurable, diferencia, reporte impreso, corte provisional sin conexión; reabrir cuenta pagada en efectivo desde cualquier turno del día con `REVERSO_REAPERTURA` (no hay anulaciones) | Flujo (pasos 13–14) | 19 | P1 | H3 |
 | 21 | Administración completa (`admin`) | Usuarios, roles, dispositivos, impresoras y rutas, métodos de pago, motivos, tickets | Configuración | 4, 6, 11 | P2 | H3 |
 | 22 | Recetas y costeo (`recipes`) | Insumos, recetas, costo teórico, precio sugerido, margen | Gestión | 8 | P2 | H3 |
-| 23 | **Sin internet completo** (`sync` + `core/offline`) | Folios temporales, regla "a cargo", `sync/push`/`pull`, conflictos, impresión local, QR de pre-cuenta | 🚀 | 7, 12–20 | P1 | H4 |
+| 23 | **Sin internet completo** (`sync` + `core/offline`) | Folios temporales, regla "a cargo", `sync/push`/`pull`, conflictos, impresión local, QR entre dispositivos (pre-cuenta y comanda, doc 09 §6.5) | 🚀 | 7, 12–20 | P1 | H4 |
 | 24 | Dashboard y reportes (`reports` + `reportes`) | Vistas `semantic`, métricas, dashboard del día, reportes del MVP, CSV/XLSX | Gestión | 19, 22 | P2 | H4 |
 | 25 | **Operación** (`scripts/`) | `desplegar.sh`, respaldos diarios + copia externa, restauración probada, `monitor.sh` + Telegram | 🚀 | 10 | P1 | H4 |
 | 26 | Chatbot (`ai`) | Fase 2 | F2 | 24 | P2 | F2 |
@@ -203,8 +205,18 @@ Tareas que hizo la otra persona para no quedar bloqueada (regla 1). El dueño de
 
 | Persona 1 (Pablito) | Persona 2 (Deniscito) |
 |---|---|
-| `sync` + `core/offline`: `sync/push` y `sync/pull`, folios temporales, regla "a cargo", conflictos y su pantalla en `admin` (P2 da el lugar en el menú), QR de pre-cuenta, registro de cortes | `reports` + `reportes`: vistas `semantic`, métricas, dashboard, reportes del MVP, CSV/XLSX |
-| `scripts/`: `desplegar.sh`, `respaldo.sh`, `restaurar-cliente.sh`, `monitor.sh` | KDS sin conexión: banner, "LLEGÓ TARDE", impresión local de la comanda desde el celular |
+| `sync` + `core/offline`: `sync/push` y `sync/pull`, folios temporales, regla "a cargo", conflictos y su pantalla en `admin` (P2 da el lugar en el menú), QR de pre-cuenta y formato del QR (`core/offline/qr`, doc 09 §6.5), `QR_SIN_ORIGEN`, registro de cortes | `reports` + `reportes`: vistas `semantic`, métricas, dashboard, reportes del MVP, CSV/XLSX |
+| `scripts/`: `desplegar.sh`, `respaldo.sh`, `restaurar-cliente.sh`, `monitor.sh` | KDS sin conexión: banner, "LLEGÓ TARDE", impresión local de la comanda desde el celular, "Mostrar a cocina" y "Escanear comanda" (cámara o lector 2D, etiqueta "POR QR") |
+
+> 🟢 **#24 Dashboard y reportes hecho (Deniscito, 2026-11-30):** vistas `semantic`, dashboard del día, los 24 reportes del MVP con CSV y Excel, y el área `/reportes`. RPT-060 a 062 (conflictos, cortes de conexión, capturas en papel) se agregan con #23, porque leen sus tablas. Sigue: #25 Operación (reasignado), KDS sin conexión y #23.
+>
+> 🟢 **#25 Operación hecho (Deniscito para Pablito, 2026-11-30):** ver §3.1. Falta probar `desplegar.sh` y la restauración real en el servidor de staging. Sigue: KDS sin conexión y #23.
+>
+> 🟡 **Diseño conjunto KDS sin conexión + #23 propuesto (Deniscito, 2026-11-30):** como Mise es una PWA, los dispositivos no pueden hablar por Bluetooth ni por la red local; sin internet se pasan la comanda, la pre-cuenta y (si se aprueba) la mesa por **QR** (doc 09 §6.5, PA-059). El formato del QR (`core/offline/qr`) es común: lo hace quien empiece primero y el otro lo usa.
+>
+> 🟢 **KDS sin conexión + parte de #23 hechos (Deniscito, aprobado con Pablito, 2026-11-30):** ver §3.1. Probado de punta a punta en el navegador con tres dispositivos (mesero sin conexión → cocina por QR → pre-cuenta cobrada en caja por QR → al volver la conexión todo se une sin duplicar). **Hecho después (2026-11-30):** corte provisional sin conexión (PA-042) con retiros y depósitos por la outbox, `MESA_DOBLE`, la captura de contingencia en papel con RPT-062 (SC-72) y la 🔑 sin conexión con `pin_cache` (SC-73). **Falta de #23:** `sync/push` y `sync/pull` por lotes (hoy cada acción va a su ruta con `Idempotency-Key`), cambio de usuario por PIN sin conexión, y el pase de mesa por QR (PA-059, uso 3).
+
+> 🟢 **Ingreso sin emparejar (Deniscito, 2026-12-06, SC-74):** se quitó el código de emparejamiento. Se entra con usuario + contraseña o usuario + PIN en cualquier equipo; lo que ve cada quien sale de su rol (Configuración › Usuarios). Probado en el navegador: admin con contraseña → Administración, mesera con PIN → Mesero, cajero con PIN → Caja, PIN malo → "Usuario o PIN incorrectos".
 
 **Integración H4:** PR-200 a PR-220 con 2–3 dispositivos reales, PR-020 a PR-022, PR-026, PR-302, PR-502 a PR-506. **Al cerrar H4:** revisar los supuestos SC con "Revisar en H4" (doc 16 §2b).
 

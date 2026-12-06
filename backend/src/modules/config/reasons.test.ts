@@ -1,26 +1,16 @@
 import { newId } from '@mise/shared/domain/ids';
 import { afterAll, beforeEach, describe, expect, it } from 'vitest';
 import type { App } from '../../core/app.js';
-import { toDbId } from '../../core/ids.js';
 import { resetDb } from '../../core/test-db.js';
-import { createUser, prisma, setupFixture } from '../../core/test-app.js';
-import { createPairingCode } from '../auth/index.js';
+import { createUser, prisma, setupFixture, registerTestDevice } from '../../core/test-app.js';
 
 type Headers = Record<string, string>;
 type Reason = { id: string; type: string; name: string; active: boolean; sort: number };
 let app: App;
-let branchId: string;
 let admin: Headers;
 
 async function loginAs(username: string, password: string): Promise<Headers> {
-  const { code } = await createPairingCode(prisma, { branchId: toDbId(branchId) });
-  const device = (
-    await app.inject({
-      method: 'POST',
-      url: '/api/devices/pair',
-      payload: { code, name: 'Tablet', type: 'ADMIN' },
-    })
-  ).json<{ deviceId: string; deviceToken: string }>();
+  const device = await registerTestDevice('ADMIN', 'Tablet');
   const res = await app.inject({
     method: 'POST',
     url: '/api/auth/login',
@@ -34,8 +24,8 @@ const call = (method: 'GET' | 'POST' | 'PUT', url: string, headers: Headers, pay
   app.inject({ method, url, headers, ...(payload ? { payload } : {}) });
 
 beforeEach(async () => {
-  ({ app, branchId } = await setupFixture({
-    rateLimits: { pairPerMinute: 1000, loginPerMinute: 1000 },
+  ({ app } = await setupFixture({
+    rateLimits: { loginPerMinute: 1000 },
   }));
   admin = await loginAs('dev', 'desarrollo-local');
 });

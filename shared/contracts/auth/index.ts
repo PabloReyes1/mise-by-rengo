@@ -6,41 +6,46 @@ export const DEVICE_TYPES = ['WAITER', 'CASH', 'KDS', 'ADMIN'] as const;
 export const deviceTypeSchema = z.enum(DEVICE_TYPES);
 export type DeviceType = z.infer<typeof deviceTypeSchema>;
 
-/** Cabecera con el token del dispositivo emparejado (SC-01). */
+/** Cabecera con el token del equipo (SC-01). El equipo se registra solo al entrar (SC-74). */
 export const DEVICE_TOKEN_HEADER = 'x-device-token';
 
 export const pinSchema = z.string().regex(/^\d{4,6}$/, 'El PIN debe tener de 4 a 6 dígitos');
 
-// POST /api/devices/pairing-codes (config.devices)
-export const pairingCodeRequestSchema = z.object({ branchId: idSchema });
-export const pairingCodeResponseSchema = z.object({
-  code: z.string().regex(/^\d{6}$/),
-  expiresAt: z.iso.datetime(),
-});
+/**
+ * Tipo del equipo según el rol de quien entra (SC-74): define su pantalla de inicio, sus salas de
+ * tiempo real y si guarda los PIN para la 🔑 sin conexión. Cambia cada vez que entra alguien.
+ */
+export function deviceTypeFor(permissions: readonly string[]): DeviceType {
+  const has = (p: string) => permissions.includes(p);
+  if (['config.restaurant', 'config.menu', 'config.users', 'config.roles'].some(has))
+    return 'ADMIN';
+  if (has('cash.open_shift')) return 'CASH';
+  if (has('order.create') || has('table.open')) return 'WAITER';
+  if (has('kds.operate')) return 'KDS';
+  return 'WAITER';
+}
 
-// POST /api/devices/pair (código válido)
-export const pairDeviceRequestSchema = z.object({
-  code: z.string().regex(/^\d{6}$/, 'El código tiene 6 dígitos'),
-  name: z.string().trim().min(1).max(60),
-  type: deviceTypeSchema,
-});
-export const pairDeviceResponseSchema = z.object({
+/** Equipo registrado al entrar. El token solo viene la primera vez (se guarda en el equipo). */
+export const loginDeviceSchema = z.object({
   deviceId: idSchema,
-  deviceToken: z.string().min(32),
+  deviceToken: z.string().min(32).optional(),
   offlinePrefix: z.string(),
   branchId: idSchema,
   type: deviceTypeSchema,
 });
-export type PairDeviceResponse = z.infer<typeof pairDeviceResponseSchema>;
+export type LoginDevice = z.infer<typeof loginDeviceSchema>;
 
-// POST /api/auth/login (dispositivo)
+// POST /api/auth/login (sin código ni equipo previo, SC-74)
 export const loginRequestSchema = z.object({
-  username: z.string().trim().min(1).max(60),
+  username: z.string().trim().toLowerCase().min(1).max(60),
   password: z.string().min(1).max(200),
 });
 
-// POST /api/auth/pin (dispositivo)
-export const pinLoginRequestSchema = z.object({ userId: idSchema, pin: pinSchema });
+// POST /api/auth/pin: usuario + PIN (SC-74)
+export const pinLoginRequestSchema = z.object({
+  username: z.string().trim().toLowerCase().min(1).max(60),
+  pin: pinSchema,
+});
 
 // POST /api/auth/refresh y POST /api/auth/logout
 export const refreshRequestSchema = z.object({ refreshToken: z.string().min(32) });
@@ -62,12 +67,33 @@ export const sessionResponseSchema = z.object({
 });
 export type SessionResponse = z.infer<typeof sessionResponseSchema>;
 
+// Respuesta de login y PIN: la sesión y el equipo en que se abrió (SC-74)
+export const loginResponseSchema = sessionResponseSchema.extend({ device: loginDeviceSchema });
+export type LoginResponse = z.infer<typeof loginResponseSchema>;
+
 // GET /api/auth/device-users (dispositivo, SC-07): usuarios para elegir antes del PIN.
 // Con `?permission=` solo quienes tienen ese permiso: los que pueden autorizar una 🔑 (SC-40).
 export const deviceUsersQuerySchema = z.object({
   permission: z.string().trim().min(1).max(60).optional(),
 });
 export const deviceUsersResponseSchema = z.array(z.object({ id: idSchema, fullName: z.string() }));
+
+/**
+ * GET /api/auth/pin-cache (Docs/09 §7): solo cajas y administración. Hash argon2id del PIN y
+ * permisos de cada usuario con PIN de la sucursal, para validar la 🔑 sin conexión. El servidor
+ * vuelve a validar el PIN y el permiso al sincronizar.
+ */
+export const pinCacheResponseSchema = z.object({
+  users: z.array(
+    z.object({
+      id: idSchema,
+      fullName: z.string(),
+      pinHash: z.string(),
+      permissions: z.array(z.string()),
+    }),
+  ),
+});
+export type PinCacheResponse = z.infer<typeof pinCacheResponseSchema>;
 
 /** Autorización 🔑 en la misma petición (Docs/08 §1): vale para una sola acción. */
 export const authorizationSchema = z.object({ userId: idSchema, pin: pinSchema });
@@ -198,7 +224,7 @@ export const adminDeviceSchema = z.object({
   id: idSchema,
   name: z.string(),
   type: deviceTypeSchema,
-  /** Navegador y sistema con que se emparejó */
+  /** Navegador y sistema con que se registró */
   platform: z.string(),
   appVersion: z.string().nullable(),
   lastSeenAt: isoDateTimeSchema.nullable(),

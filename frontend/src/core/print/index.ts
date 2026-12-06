@@ -5,6 +5,7 @@
 // En reserva (no se usan hoy, con sus pruebas): ESC/POS, XML ePOS y los transportes directos
 // epos-lan y webusb, por si después hace falta que la comanda salga sola sin tocar "Imprimir".
 export { printWithDialog, ticketHtml } from './browser-print.js';
+export { qrSvg } from './qr.js';
 export {
   cancellationDocument,
   comandaDocument,

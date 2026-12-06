@@ -30,7 +30,7 @@
 | 402 | `LICENSE_SUSPENDED`, `LICENSE_READ_ONLY` |
 | 403 | `FORBIDDEN`, `AUTHORIZATION_REQUIRED` (pide 🔑), `MODULE_DISABLED`, `BRANCH_FORBIDDEN`, `DEVICE_REVOKED` |
 | 404 | `NOT_FOUND` |
-| 409 | `STALE_VERSION`, `TABLE_OCCUPIED`, `SHIFT_ALREADY_OPEN`, `BILL_PAID`, `ITEM_ALREADY_ASSIGNED`, `PRODUCT_SOLD_OUT`, `CONFLICT_REGISTERED`, `REOPEN_NOT_ALLOWED`, `SPLIT_NOT_ALLOWED`, `USERNAME_TAKEN`, `LAST_ADMIN`, `ROLE_NAME_TAKEN`, `ROLE_IN_USE`, `INGREDIENT_NAME_TAKEN` (no puede quedar sin nadie activo que administre usuarios) |
+| 409 | `STALE_VERSION`, `TABLE_OCCUPIED`, `SHIFT_ALREADY_OPEN`, `BILL_PAID`, `ITEM_ALREADY_ASSIGNED`, `PRODUCT_SOLD_OUT`, `CONFLICT_REGISTERED`, `REOPEN_NOT_ALLOWED`, `SPLIT_NOT_ALLOWED`, `USERNAME_TAKEN`, `LAST_ADMIN`, `ROLE_NAME_TAKEN`, `ROLE_IN_USE`, `INGREDIENT_NAME_TAKEN` (no puede quedar sin nadie activo que administre usuarios), `QR_ITEMS_PENDING` (cobro de una pre-cuenta por QR cuyos ítems todavía no suben del celular del mesero, doc 09 §6.5), `PAPER_ALREADY_CAPTURED` (ese número del talonario de papel ya se capturó, doc 09 §10.2) |
 | 423 | `ACCOUNT_LOCKED` |
 | 426 | `UPGRADE_REQUIRED` |
 | 429 | `RATE_LIMITED`, `AI_QUOTA_EXCEEDED` |
@@ -55,17 +55,18 @@ Si la acción requiere un permiso que el usuario no tiene, el servidor responde 
 ### 2.2 Autenticación y dispositivos
 | Método | Ruta | Descripción | Permiso |
 |---|---|---|---|
-| POST | `/api/devices/pairing-codes` | Genera código de emparejamiento (6 dígitos, 10 min) | `config.devices` |
-| POST | `/api/devices/pair` | `{ code, name, type }` → `{ deviceId, deviceToken, offlinePrefix }` | Código válido |
-| POST | `/api/auth/login` | `{ username, password }` → `{ accessToken, refreshToken, user, permissions, branches }` | Dispositivo |
-| POST | `/api/auth/pin` | `{ userId, pin }` en dispositivo registrado | Dispositivo |
+| ~~POST~~ | ~~`/api/devices/pairing-codes`~~ | **Eliminada el 2026-12-06 (SC-74):** ya no se empareja | — |
+| ~~POST~~ | ~~`/api/devices/pair`~~ | **Eliminada el 2026-12-06 (SC-74)** | — |
+| POST | `/api/auth/login` | `{ username, password }` → `{ accessToken, refreshToken, user, permissions, branches, device: { deviceId, deviceToken?, offlinePrefix, branchId, type } }`. Si el equipo no manda `X-Device-Id` + `X-Device-Token` válidos (o es de una sucursal del usuario que no tiene), se registra uno nuevo y `deviceToken` viene solo esa vez. `type` sale del rol (SC-74). El usuario no distingue mayúsculas | Público (límite por IP) |
+| POST | `/api/auth/pin` | `{ username, pin }` → igual que login. Error `PIN_INVALID` "Usuario o PIN incorrectos" sin decir cuál falló | Público (límite por IP) |
 | GET | `/api/auth/device-users` | Usuarios activos con PIN de la sucursal del dispositivo `[{ id, fullName }]`, para elegir antes del PIN (SC-07). Con `?permission=<código>` solo quienes tienen ese permiso: la ventana 🔑 lista así a quienes pueden autorizar (SC-40) | Dispositivo |
+| GET | `/api/auth/pin-cache` | `{ users: [{ id, fullName, pinHash, permissions }] }`: hash argon2id del PIN y permisos de los usuarios con PIN de la sucursal, para validar la 🔑 sin conexión (doc 09 §7, SC-73). Solo equipos `CASH` y `ADMIN` (el tipo sale del rol de quien entró, SC-74); otro tipo → 403 | Sesión + dispositivo |
 | POST | `/api/auth/refresh` | Rota el refresh token | — |
 | POST | `/api/auth/logout` | Revoca la sesión | Autenticado |
 | GET | `/api/auth/pin-cache` | Hashes de PIN de usuarios de la sucursal con permisos de autorización (para validar 🔑 offline; ver doc 09) | Dispositivo de caja/gerente |
 | DELETE | `/api/devices/:id` | Revoca dispositivo | `config.devices` |
 
-**"Dispositivo"** = cabeceras `X-Device-Id` + `X-Device-Token` (el `deviceToken` que entregó `/api/devices/pair`, SC-01). El primer dispositivo de un cliente se empareja con un código generado en el servidor: `pnpm --filter @mise/backend pairing-code` (SC-14). `POST /api/devices/pair`, login, PIN y refresh tienen límite de intentos por IP (SC-09).
+**"Dispositivo"** = cabeceras `X-Device-Id` + `X-Device-Token` (el `deviceToken` que entregó el primer login o PIN en ese equipo, SC-01, SC-74). Login, PIN y refresh tienen límite de intentos por IP (SC-09).
 
 ### 2.3 Configuración
 | Método | Ruta | Permiso |
@@ -91,7 +92,7 @@ Si la acción requiere un permiso que el usuario no tiene, el servidor responde 
 | ~~GET/POST/PUT~~ | ~~`/api/printers`, `/api/devices/:id/printer-routes`~~ | **No se hacen:** con ADR-003 actualizado (2026-11-23) se imprime con el diálogo del sistema y no se configuran impresoras en Mise | — |
 | GET | `/api/license` | `config.restaurant` |
 | GET | `/api/config/logo?v=<settingsVersion>` | Público; WebP con caché de un año (SC-19) |
-| GET | `/api/bootstrap?since=<settingsVersion>` | Paquete para offline: configuración, menú (sin imágenes), mesas, roles, métodos, motivos, plantillas | Autenticado |
+| GET | `/api/bootstrap?since=<settingsVersion>` | Paquete para offline: configuración, menú (sin imágenes), mesas, roles, métodos, motivos, plantillas (la llave de los QR va aparte: `GET /api/sync/offline-key`) | Autenticado |
 
 **Usuarios (H3 #21, 2026-11-23, SC-61):**
 - `GET /api/users` → `[{ id, fullName, username, email, active, hasPin, locked, roleIds, branchIds, lastLoginAt }]` (activos e inactivos). Nunca trae contraseña ni PIN.
@@ -184,7 +185,7 @@ Si la acción requiere un permiso que el usuario no tiene, el servidor responde 
 | GET | `/api/shifts/:id` | Resumen (el esperado solo con `cash.view_expected`) | `cash.open_shift` |
 | POST | `/api/shifts/:id/movements` | `{ id, type, amount, reasonId, note, authorization? }` → el turno con sus movimientos; cada uno trae `userName` y `authorizedByName` (quien dio la 🔑) para el comprobante (doc 11 §4.5) | `cash.movement` |
 | POST | `/api/shifts/:id/start-close` | Pasa a `EN_CORTE`; rechaza si hay operaciones de esa caja sin sincronizar | `cash.close_shift` |
-| POST | `/api/shifts/:id/close` | `{ countedCash, counts?, comment?, provisional?: { expectedCash, closedAt } }` → reporte de corte. Si llega por `sync/push` con `provisional` (corte hecho sin conexión), el servidor recalcula el esperado con todas las operaciones, cierra el turno y, si difiere, crea el conflicto `CORTE_DIFERENTE` | `cash.close_shift` |
+| POST | `/api/shifts/:id/close` | `{ countedCash, counts?, comment?, provisional?: { expectedCash, closedAt } }` → reporte de corte. Si llega con `provisional` (corte hecho sin conexión; H4: por la outbox a esta misma ruta), el servidor recalcula el esperado con todas las operaciones, cierra el turno y, si difiere, crea el conflicto `CORTE_DIFERENTE` | `cash.close_shift` |
 | POST | `/api/cash-registers/:id/open-drawer` | Registro de apertura sin venta | `cash.open_drawer` |
 
 ### 2.9 Recetas y costeo
@@ -210,20 +211,26 @@ Si la acción requiere un permiso que el usuario no tiene, el servidor responde 
 ### 2.10 Dashboard y reportes
 | Método | Ruta | Descripción | Permiso |
 |---|---|---|---|
-| GET | `/api/dashboard/today?branchId=` | Indicadores del día + comparación | `dashboard.view_own` / `view_all` |
-| GET | `/api/reports` | Catálogo de reportes disponibles para el usuario | `reports.view` |
-| GET | `/api/reports/:code?from&to&branchId&groupBy&...` | Ejecuta el reporte (ver doc 12) | `reports.view` (+ `reports.financial` si aplica) |
-| GET | `/api/reports/:code/export?format=csv|xlsx|pdf` | Archivo descargable (streaming) | `reports.export` |
-| GET | `/api/audit-log?entity&entityId&userId&from&to` | Bitácora | `reports.audit` |
+| GET | `/api/dashboard/today?branchId=` | Indicadores del día de negocio contra el mismo día de la semana anterior hasta la misma hora (`{ value, previous, changePct }`; `changePct` null con base 0). Con `view_own` cuenta solo las mesas del mesero (RF-153) | `dashboard.view_own` / `view_all` |
+| GET | `/api/reports` | Catálogo que el usuario puede ver: `{ code, title, group, description, financial, audit, filters }`. Se ocultan RPT-033 sin propinas y RPT-050 a 052 con `recipes` apagado | `reports.view` |
+| GET | `/api/reports/options` | Día de negocio de hoy y listas para los filtros (sucursales, usuarios, cajas, categorías, tipos de orden) | `reports.view` |
+| GET | `/api/reports/:code?from&to&branchId&groupBy&orderType&categoryId&waiterId&registerId&status&userId&action&compareFrom&compareTo&onlyBelowTarget` | Ejecuta el reporte (doc 12): `{ columns: [{ key, label, type }], rows, totals, notes }`. `from`/`to` son días de negocio. Montos como string con 2 decimales | `reports.view` (+ `reports.financial` 💰 / `reports.audit` 🔒) |
+| GET | `/api/reports/:code/export?format=csv\|xlsx&separator=,\|;\|tab` + los filtros | Archivo descargable. PDF: F2 | `reports.export` |
+
+La bitácora se consulta como el reporte RPT-043 (con filtros de usuario y acción); no hay una ruta `/api/audit-log` aparte.
 
 ### 2.11 Sincronización (modo sin internet)
 | Método | Ruta | Descripción | Permiso |
 |---|---|---|---|
-| POST | `/api/sync/push` | Lote ordenado de operaciones de la outbox (ver doc 09 §5) → resultado por operación | Dispositivo |
+| POST | `/api/sync/push` | Lote ordenado de operaciones de la outbox (ver doc 09 §4) → resultado por operación. | Dispositivo |
 | GET | `/api/sync/pull?sinceSeq=` | Cambios desde el último `seq` (ocupaciones, pedidos, cuentas, estado de menú) | Dispositivo |
 | POST | `/api/sync/connectivity-logs` | Registro de cortes de conexión | Dispositivo |
 | GET | `/api/sync/conflicts?status=ABIERTO` | Conflictos | `sync.resolve_conflicts` |
-| POST | `/api/sync/conflicts/:id/resolve` | `{ resolution, note }` | `sync.resolve_conflicts` |
+| POST | `/api/sync/conflicts/:id/resolve` | `{ resolution: ACEPTADO \| DESCARTADO, note }` → 204 | `sync.resolve_conflicts` |
+| GET | `/api/sync/conflicts/count` | `{ open }` para la insignia del menú | Autenticado |
+| GET | `/api/sync/offline-key` | Llaves para firmar y leer los QR: `{ branchId, keys: [{ version, key }] }` (actual y anterior; doc 09 §6.5) | Dispositivo |
+| POST | `/api/sync/qr-orphans` | `{ payload }` (la copia por QR): si el original no existe crea `QR_SIN_ORIGEN` una sola vez → `{ arrived, created }` | Dispositivo |
+| POST | `/api/sync/connectivity-logs` | `{ logs: [{ id, offlineFrom, offlineTo, pendingOpsMax, networkType }] }` (hasta 100; reenviar no duplica) → `{ saved }` | Dispositivo |
 
 ### 2.12 Chatbot de IA
 | Método | Ruta | Descripción | Permiso |

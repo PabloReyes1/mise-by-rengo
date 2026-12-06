@@ -4,7 +4,7 @@ export type KeypadKey =
   '0' | '1' | '2' | '3' | '4' | '5' | '6' | '7' | '8' | '9' | '.' | 'backspace';
 
 export interface KeypadOptions {
-  /** amount = monto con 2 decimales · pin = dígitos ocultos · code = dígitos visibles (emparejar) */
+  /** amount = monto con 2 decimales · pin = dígitos ocultos · code = dígitos visibles */
   mode: 'amount' | 'pin' | 'code';
   maxLength: number;
 }

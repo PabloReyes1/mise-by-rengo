@@ -1,7 +1,7 @@
 // Detalle de una mesa abierta (o para llevar): comensales, pedidos, cuentas con su total y
 // acciones de sala (tomar pedido, entregar, trasladar, unir, transferir).
 import type { FloorTable } from '@mise/shared/contracts/floor';
-import type { OrderItem } from '@mise/shared/contracts/orders';
+import type { Order, OrderItem } from '@mise/shared/contracts/orders';
 import {
   ArrowLeft,
   ArrowRightLeft,
@@ -17,8 +17,8 @@ import { Link, useLocation, useNavigate, useParams } from 'react-router';
 import { ApiError } from '../../../core/api/index.js';
 import { useRegional, useTicketPrinter } from '../../../core/config/index.js';
 import { formatMoney, formatTime } from '../../../core/format/index.js';
-import { useOutbox } from '../../../core/offline/index.js';
-import { useSession } from '../../../core/session/index.js';
+import { QrShowDialog, useConnectivity, useOutbox } from '../../../core/offline/index.js';
+import { useDevice, useSession } from '../../../core/session/index.js';
 import { Badge, Button, Card, Modal, Select } from '../../../core/ui/index.js';
 import {
   useBranchUsers,
@@ -38,7 +38,12 @@ import {
   useOccupancyOrders,
 } from '../api/order-api.js';
 import { CancelItemDialog } from '../components/CancelItemDialog.js';
-import { comandaTable, printCancellation, printOrderComanda } from '../components/comanda.js';
+import {
+  comandaQrTexts,
+  comandaTable,
+  printCancellation,
+  printOrderComanda,
+} from '../components/comanda.js';
 import { readyAlerts } from '../hooks/ready-alerts.js';
 import { occupancyTitle } from '../components/occupancy-title.js';
 import { OrderList } from '../components/OrderList.js';
@@ -58,11 +63,14 @@ export function OccupancyPage() {
   const location = useLocation();
   const navigate = useNavigate();
   // Al volver de tomar el pedido: enviado o guardado sin conexión
-  const sent = (location.state as { sent?: 'applied' | 'queued' } | null)?.sent;
+  const navState = location.state as { sent?: 'applied' | 'queued'; qrOrderId?: string } | null;
+  const sent = navState?.sent;
   const [notice, setNotice] = useState<string | null>(
     sent === 'queued' ? QUEUED_MESSAGE : sent === 'applied' ? 'Pedido enviado a cocina.' : null,
   );
   const queue = useOutbox();
+  const connection = useConnectivity();
+  const device = useDevice();
   const orders = useOccupancyOrders(id);
   const bills = useOccupancyBills(id);
   const deliver = useDeliverOrder(id);
@@ -76,6 +84,42 @@ export function OccupancyPage() {
   const merge = useMergeOccupancy();
   const transfer = useTransferOccupancy();
   const guests = useUpdateGuests();
+  // QR de la ronda para la pantalla de cocina, sin conexión (Docs/09 §6.5)
+  const [qrOrder, setQrOrder] = useState<Order | null>(null);
+  const [qrTexts, setQrTexts] = useState<string[] | null>(null);
+  const [qrError, setQrError] = useState<string | null>(null);
+  const autoQr = useRef(navState?.qrOrderId ?? null);
+  useEffect(() => {
+    // Recién enviada sin conexión: se abre sola una vez
+    const wanted = autoQr.current;
+    const order = wanted ? orders.data?.find((o) => o.id === wanted) : undefined;
+    if (order && !order.folio) {
+      autoQr.current = null;
+      setQrOrder(order);
+    }
+  }, [orders.data]);
+  useEffect(() => {
+    setQrTexts(null);
+    setQrError(null);
+    const occ = occupancy.data;
+    if (!qrOrder || !occ) return;
+    let live = true;
+    void comandaQrTexts(qrOrder, {
+      occupancy: occ,
+      table: comandaTable(occ, floor.data?.zones ?? []),
+    }).then((texts) => {
+      if (!live) return;
+      if (texts) setQrTexts(texts);
+      else
+        setQrError(
+          'Este celular todavía no tiene la llave de los QR: ábrelo una vez con conexión. Mientras tanto, usa la comanda impresa.',
+        );
+    });
+    return () => {
+      live = false;
+    };
+  }, [qrOrder, occupancy.data, floor.data]);
+
   const error = actionError(
     move.error ??
       merge.error ??
@@ -121,7 +165,9 @@ export function OccupancyPage() {
   const occ = occupancy.data;
   const tables = floor.data?.zones.flatMap((z) => z.tables) ?? [];
   const title = occupancyTitle(occ, tables);
-  const isOpen = occ.status === 'ABIERTA';
+  // Regla "a cargo" (Docs/09 §6.1): sin conexión, la mesa de otro dispositivo es de solo lectura
+  const othersOffline = connection === 'offline' && occ.ownerDeviceId !== device?.deviceId;
+  const isOpen = occ.status === 'ABIERTA' && !othersOffline;
   const done = (outcome: { status: 'applied' | 'queued' }) => {
     setDialog(null);
     setNotice(outcome.status === 'queued' ? QUEUED_MESSAGE : null);
@@ -147,7 +193,9 @@ export function OccupancyPage() {
       <header className="flex flex-col gap-2">
         <div className="flex flex-wrap items-center gap-3">
           <h2 className="text-xl font-bold">{title}</h2>
-          {!isOpen && <Badge>{occ.status === 'FUSIONADA' ? 'Unida a otra mesa' : 'Cerrada'}</Badge>}
+          {occ.status !== 'ABIERTA' && (
+            <Badge>{occ.status === 'FUSIONADA' ? 'Unida a otra mesa' : 'Cerrada'}</Badge>
+          )}
         </div>
         <p className="text-base text-secondary tabular">
           Abierta a las {formatTime(occ.openedAt, regional)} · Atiende {occ.waiterName}
@@ -155,6 +203,18 @@ export function OccupancyPage() {
         </p>
       </header>
 
+      {othersOffline && occ.status === 'ABIERTA' && (
+        <p
+          role="status"
+          className="flex items-start gap-2 rounded-md bg-warning p-3 text-base text-primary"
+        >
+          <Info aria-hidden className="mt-0.5 size-5 shrink-0" />
+          <span>
+            Sin conexión: esta mesa está a cargo de otro dispositivo. Se ve como estaba la última
+            vez y no se puede cambiar desde aquí; pídele a {occ.waiterName} que la atienda.
+          </span>
+        </p>
+      )}
       {notice && (notice !== QUEUED_MESSAGE || queue.pending.length > 0) && (
         <p role="status" className="flex items-start gap-2 rounded-md bg-surface p-3 text-base">
           <Info aria-hidden className="mt-0.5 size-5 shrink-0 text-secondary" />
@@ -215,6 +275,7 @@ export function OccupancyPage() {
                 },
               );
             }}
+            onShowQr={(o) => setQrOrder(o)}
             onPrint={(o) =>
               printOrderComanda(o, {
                 occupancy: occ,
@@ -234,6 +295,14 @@ export function OccupancyPage() {
           />
         )}
       </section>
+      <QrShowDialog
+        open={qrOrder !== null}
+        onClose={() => setQrOrder(null)}
+        title={qrOrder ? `Ronda ${qrOrder.roundNumber} para cocina` : 'Comanda para cocina'}
+        description="Sin conexión, cocina no recibe el pedido sola: muéstrale este código a la pantalla de cocina."
+        texts={qrTexts}
+        error={qrError}
+      />
       <CancelItemDialog
         item={cancelling}
         loading={cancelItem.isPending}

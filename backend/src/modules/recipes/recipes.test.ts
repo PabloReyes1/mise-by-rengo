@@ -5,27 +5,18 @@ import { afterAll, beforeEach, describe, expect, it } from 'vitest';
 import type { App } from '../../core/app.js';
 import { toDbId } from '../../core/ids.js';
 import { resetDb } from '../../core/test-db.js';
-import { createUser, prisma, setupFixture } from '../../core/test-app.js';
+import { createUser, prisma, setupFixture, registerTestDevice } from '../../core/test-app.js';
 import { Prisma } from '../../generated/prisma/client.js';
-import { createPairingCode } from '../auth/index.js';
 import { costing, roundPrice, unitFactor } from './costing.js';
 
 type Headers = Record<string, string>;
 let app: App;
-let branchId: string;
 let admin: Headers;
 let units: Unit[];
 let menu: MenuResponse;
 
 async function loginAs(username: string, password: string): Promise<Headers> {
-  const { code } = await createPairingCode(prisma, { branchId: toDbId(branchId) });
-  const device = (
-    await app.inject({
-      method: 'POST',
-      url: '/api/devices/pair',
-      payload: { code, name: 'D', type: 'ADMIN' },
-    })
-  ).json();
+  const device = await registerTestDevice('ADMIN', 'D');
   const session = (
     await app.inject({
       method: 'POST',
@@ -72,8 +63,8 @@ async function coffeeRecipe() {
 }
 
 beforeEach(async () => {
-  ({ app, branchId } = await setupFixture({
-    rateLimits: { pairPerMinute: 1000, loginPerMinute: 1000 },
+  ({ app } = await setupFixture({
+    rateLimits: { loginPerMinute: 1000 },
   }));
   admin = await loginAs('dev', 'desarrollo-local');
   units = (await call('GET', '/api/units')).json();

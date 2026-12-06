@@ -115,11 +115,18 @@ export const occupancySchema = z.object({
   orderTypeCode: z.string(),
   waiterId: idSchema,
   waiterName: z.string(),
+  /**
+   * Dispositivo a cargo (Docs/09 §6.1): sin conexión solo él puede cambiar la ocupación; los
+   * demás la ven en solo lectura
+   */
+  ownerDeviceId: idSchema,
   guests: z.int(),
   customerName: z.string().nullable(),
   customerPhone: z.string().nullable(),
   status: occupancyStatusSchema,
   mergedIntoId: idSchema.nullable(),
+  /** Nº del talonario si es una captura de contingencia en papel */
+  paperNumber: z.int().nullable().optional(),
   openedAt: isoDateTimeSchema,
   closedAt: isoDateTimeSchema.nullable(),
   /** Día de negocio (zona horaria + hora de corte, ADR-011) */
@@ -148,6 +155,17 @@ export const openOccupancyRequestSchema = z.object({
   customerPhone: z.string().trim().max(30).optional(),
   /** 🔑 si quien abre no tiene table.open */
   authorization: authorizationSchema.optional(),
+  /**
+   * Se abrió sin conexión (Docs/09 §6.3): si al llegar otro dispositivo ya ocupó la mesa, no se
+   * rechaza; queda como ocupación sin mesa ("Mesa 5-B") y el conflicto MESA_DOBLE
+   */
+  openedOffline: z.boolean().optional(),
+  /**
+   * Captura de contingencia (Docs/09 §10.2, payment.register y table.view_all): la comanda de
+   * papel del talonario `number`, con la hora real `at`. Va sin mesa; el pedido entra ya entregado
+   * y el cobro con esa hora
+   */
+  paper: z.object({ number: z.int().min(1).max(999_999), at: isoDateTimeSchema }).optional(),
 });
 export type OpenOccupancyRequest = z.infer<typeof openOccupancyRequestSchema>;
 

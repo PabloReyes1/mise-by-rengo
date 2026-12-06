@@ -7,12 +7,13 @@ import { useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
 import { useRegional, useTicketPrinter } from '../../../core/config/index.js';
 import { formatMoney } from '../../../core/format/index.js';
+import { connectivity, nextTempFolio } from '../../../core/offline/index.js';
 import { useSession } from '../../../core/session/index.js';
 import { Button, cx, Modal, Select } from '../../../core/ui/index.js';
 import { useAuthorizedAction } from '../api/authorized-action.js';
 import { useFloor, useOccupancy } from '../api/floor-api.js';
 import { useMenu, useOccupancyBills, useOccupancyOrders, useSendOrder } from '../api/order-api.js';
-import { comandaTable, printDraftComanda, printOrderComanda } from '../components/comanda.js';
+import { comandaTable, printOrderComanda } from '../components/comanda.js';
 import { actionError } from '../components/errors.js';
 import { occupancyTitle } from '../components/occupancy-title.js';
 import { ProductDialog } from '../components/ProductDialog.js';
@@ -88,14 +89,18 @@ export function OrderPage() {
     }
   };
 
-  const submit = () => {
+  const submit = async () => {
     if (!targetBill || draft.lines.length === 0) return;
+    // Sin conexión la ronda lleva el folio temporal del dispositivo (Docs/09 §5)
+    const offline = connectivity.get() === 'offline' || !navigator.onLine;
+    const tempFolio = offline ? await nextTempFolio() : null;
     const body = toSendOrder(draft, {
       id: newId(),
       occupancyId: id,
       billId: targetBill.id,
       now: new Date(),
     });
+    if (tempFolio) body.tempFolio = tempFolio;
     // Copia local por si queda sin conexión: la mesa la muestra como "Sin enviar"
     const local = toLocalOrder(draft, body, {
       roundNumber: (orders.data?.length ?? 0) + 1,
@@ -107,20 +112,24 @@ export function OrderPage() {
       `Enviar el pedido de ${title}`,
       {
         onDone: (outcome) => {
-          // Comanda (#14): se abre el diálogo de imprimir; sin conexión, desde el borrador enviado
+          // Comanda (#14): se abre el diálogo de imprimir. Sin conexión sale con el folio
+          // temporal y el QR para la pantalla de cocina (Docs/09 §6.5)
           if (occupancy.data) {
-            const ctx = {
+            printOrderComanda(outcome.status === 'applied' ? outcome.data : local, {
               occupancy: occupancy.data,
               table: comandaTable(occupancy.data, floor.data?.zones ?? []),
               regional,
               print: printComanda,
-            };
-            if (outcome.status === 'applied') printOrderComanda(outcome.data, ctx);
-            else printDraftComanda(draft, (orders.data?.length ?? 0) + 1, ctx);
+            });
           }
           clear();
           setReviewing(false);
-          void navigate(`/mesero/ocupacion/${id}`, { state: { sent: outcome.status } });
+          void navigate(`/mesero/ocupacion/${id}`, {
+            state: {
+              sent: outcome.status,
+              ...(outcome.status === 'queued' ? { qrOrderId: body.id } : {}),
+            },
+          });
         },
       },
     );
@@ -329,7 +338,7 @@ export function OrderPage() {
             icon={<Send />}
             loading={send.isPending}
             disabled={draft.lines.length === 0 || !targetBill}
-            onClick={submit}
+            onClick={() => void submit()}
           >
             Enviar a cocina
           </Button>

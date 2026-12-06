@@ -53,12 +53,25 @@ describe('sessionStore', () => {
     });
   });
 
-  it('cerrar sesión borra la sesión pero no el dispositivo emparejado', () => {
+  it('cerrar sesión borra la sesión pero no el equipo registrado', () => {
     sessionStore.setDevice(device);
     sessionStore.setSession(session);
     sessionStore.clearSession();
     expect(sessionStore.getSession()).toBeNull();
     expect(sessionStore.getDevice()).toEqual(device);
+  });
+
+  it('al entrar guarda el equipo nuevo, y después conserva su token (SC-74)', () => {
+    sessionStore.setLogin({ ...session, device });
+    expect(sessionStore.getDevice()).toMatchObject(device);
+    expect(sessionStore.getSession()).toEqual(session);
+    // Siguiente ingreso en el mismo equipo: llega sin token y con el tipo del nuevo rol
+    const { deviceToken: _omit, ...sinToken } = device;
+    sessionStore.setLogin({ ...session, device: { ...sinToken, type: 'WAITER' } });
+    expect(sessionStore.getDevice()).toMatchObject({
+      deviceToken: device.deviceToken,
+      type: 'WAITER',
+    });
   });
 });
 

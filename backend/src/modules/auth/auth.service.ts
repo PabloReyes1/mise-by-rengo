@@ -1,11 +1,15 @@
 // Reglas de auth (ADR-008, Docs/03 §5 y §6, RF-030 a RF-035). IDs de la API = ULID; base = uuid.
-import type { DeviceType } from '@mise/shared/contracts/auth';
-import type { SessionResponse } from '@mise/shared/contracts/auth';
+import {
+  deviceTypeFor,
+  type DeviceType,
+  type LoginResponse,
+  type SessionResponse,
+} from '@mise/shared/contracts/auth';
 import { signAccessToken } from '../../core/auth.js';
 import type { Env } from '../../core/env.js';
 import { AppError } from '../../core/errors.js';
 import { newDbId, toApiId, toDbId } from '../../core/ids.js';
-import { hashToken, numericCode, randomToken, verifySecret } from '../../core/secrets.js';
+import { hashToken, randomToken, verifySecret } from '../../core/secrets.js';
 import type { PrismaClient } from '../../generated/prisma/client.js';
 import { recordAudit } from '../audit/index.js';
 
@@ -14,8 +18,6 @@ export const ACCESS_TOKEN_TTL = '15m';
 const ACCESS_TOKEN_SECONDS = 15 * 60;
 /** La sesión vence tras 12 h sin actividad (S-04): cada refresco la extiende */
 const SESSION_IDLE_MS = 12 * 60 * 60 * 1000;
-/** Código de emparejamiento: 6 dígitos, 10 min (ADR-008) */
-const PAIRING_CODE_TTL_MS = 10 * 60 * 1000;
 /** Bloqueo por intentos (SC-11) */
 const MAX_FAILED_ATTEMPTS = 5;
 const LOCK_MS = 15 * 60 * 1000;
@@ -26,6 +28,15 @@ export interface RequestMeta {
   ip: string;
 }
 
+/** Lo que el equipo manda al entrar: su id y token si ya tiene uno (SC-74). */
+export interface LoginClient {
+  deviceId?: string;
+  deviceToken?: string;
+  /** Sucursal preferida (X-Branch-Id), si el usuario tiene varias */
+  branchId?: string;
+  platform: string;
+}
+
 export interface DeviceRow {
   id: string;
   branchId: string;
@@ -34,75 +45,63 @@ export interface DeviceRow {
 
 // ─── Dispositivos ────────────────────────────────────────────────────────────
 
-export async function createPairingCode(
+/**
+ * Registra el equipo la primera vez que alguien entra en él (SC-74): sin código ni elección de tipo.
+ * El prefijo para folios sin conexión (`M3`, `C1`…) sale del tipo y no se repite (doc 09 §5).
+ */
+async function registerDevice(
   prisma: PrismaClient,
-  {
-    branchId,
-    createdBy,
-    ttlMs = PAIRING_CODE_TTL_MS,
-  }: { branchId: string; createdBy?: string; ttlMs?: number },
-): Promise<{ code: string; expiresAt: Date }> {
-  await prisma.branch.findUniqueOrThrow({ where: { id: branchId } });
-  // Un código vigente no puede repetirse (se busca por su hash)
-  for (;;) {
-    const code = numericCode(6);
-    const codeHash = hashToken(code);
-    const clash = await prisma.pairingCode.findUnique({ where: { codeHash } });
-    if (clash && !clash.usedAt && clash.expiresAt > new Date()) continue;
-    if (clash) await prisma.pairingCode.delete({ where: { codeHash } });
-    const expiresAt = new Date(Date.now() + ttlMs);
-    await prisma.pairingCode.create({
-      data: { id: newDbId(), branchId, codeHash, expiresAt, createdBy: createdBy ?? branchId },
-    });
-    return { code, expiresAt };
+  input: { branchId: string; type: DeviceType; platform: string; userId: string },
+  meta: RequestMeta,
+): Promise<{ device: DeviceRow & { offlinePrefix: string }; deviceToken: string }> {
+  const deviceToken = randomToken();
+  const letter = PREFIX_LETTER[input.type];
+  for (let attempt = 0; ; attempt++) {
+    try {
+      const device = await prisma.$transaction(async (tx) => {
+        const sameType = await tx.device.count({
+          where: { offlinePrefix: { startsWith: letter } },
+        });
+        const offlinePrefix = `${letter}${sameType + 1 + attempt}`;
+        const created = await tx.device.create({
+          data: {
+            id: newDbId(),
+            branchId: input.branchId,
+            name: `Equipo ${offlinePrefix}`,
+            type: input.type,
+            deviceTokenHash: hashToken(deviceToken),
+            offlinePrefix,
+            platform: input.platform.slice(0, 120),
+          },
+        });
+        await recordAudit(tx, {
+          action: 'device.registered',
+          entity: 'device',
+          entityId: toApiId(created.id),
+          userId: input.userId,
+          deviceId: created.id,
+          branchId: created.branchId,
+          ip: meta.ip,
+          after: { name: created.name, type: created.type },
+        });
+        return created;
+      });
+      return { device, deviceToken };
+    } catch (error) {
+      // Dos equipos nuevos a la vez pueden pedir el mismo prefijo: se prueba con el siguiente
+      if (attempt < 5 && (error as { code?: string }).code === 'P2002') continue;
+      throw error;
+    }
   }
 }
 
-export async function pairDevice(
-  prisma: PrismaClient,
-  input: { code: string; name: string; type: DeviceType; platform: string },
-  meta: RequestMeta,
-) {
-  const deviceToken = randomToken();
-  const device = await prisma.$transaction(async (tx) => {
-    const pairing = await tx.pairingCode.findUnique({ where: { codeHash: hashToken(input.code) } });
-    if (!pairing || pairing.usedAt || pairing.expiresAt <= new Date()) {
-      throw new AppError('VALIDATION_ERROR', 'El código no es válido o ya venció. Pide uno nuevo.');
-    }
-    await tx.pairingCode.update({ where: { id: pairing.id }, data: { usedAt: new Date() } });
-
-    const letter = PREFIX_LETTER[input.type];
-    const sameType = await tx.device.count({ where: { offlinePrefix: { startsWith: letter } } });
-    const created = await tx.device.create({
-      data: {
-        id: newDbId(),
-        branchId: pairing.branchId,
-        name: input.name,
-        type: input.type,
-        deviceTokenHash: hashToken(deviceToken),
-        offlinePrefix: `${letter}${sameType + 1}`,
-        platform: input.platform.slice(0, 120),
-      },
-    });
-    await recordAudit(tx, {
-      action: 'device.paired',
-      entity: 'device',
-      entityId: toApiId(created.id),
-      deviceId: created.id,
-      branchId: created.branchId,
-      ip: meta.ip,
-      after: { name: created.name, type: created.type },
-    });
-    return created;
-  });
-
-  return {
-    deviceId: toApiId(device.id),
-    deviceToken,
-    offlinePrefix: device.offlinePrefix,
-    branchId: toApiId(device.branchId),
-    type: input.type,
-  };
+/** El equipo que se presenta, si es válido y sigue activo; si no, ninguno. */
+async function knownDevice(prisma: PrismaClient, client: LoginClient): Promise<DeviceRow | null> {
+  try {
+    return await authenticateDevice(prisma, client.deviceId, client.deviceToken);
+  } catch {
+    return null;
+  }
 }
 
 /** Verifica X-Device-Id + X-Device-Token. Devuelve el dispositivo (uuid). */
@@ -112,17 +111,26 @@ export async function authenticateDevice(
   deviceToken: string | undefined,
 ): Promise<DeviceRow> {
   if (!deviceId || !deviceToken) {
-    throw new AppError('UNAUTHENTICATED', 'Este dispositivo no está emparejado');
+    throw new AppError(
+      'UNAUTHENTICATED',
+      'Este equipo no está registrado. Inicia sesión de nuevo.',
+    );
   }
   let id: string;
   try {
     id = toDbId(deviceId);
   } catch {
-    throw new AppError('UNAUTHENTICATED', 'Este dispositivo no está emparejado');
+    throw new AppError(
+      'UNAUTHENTICATED',
+      'Este equipo no está registrado. Inicia sesión de nuevo.',
+    );
   }
   const device = await prisma.device.findUnique({ where: { id } });
   if (!device || device.deviceTokenHash !== hashToken(deviceToken)) {
-    throw new AppError('UNAUTHENTICATED', 'Este dispositivo no está emparejado');
+    throw new AppError(
+      'UNAUTHENTICATED',
+      'Este equipo no está registrado. Inicia sesión de nuevo.',
+    );
   }
   if (device.revokedAt) throw new AppError('DEVICE_REVOKED', 'Este dispositivo fue dado de baja');
   return device;
@@ -151,6 +159,11 @@ export async function revokeDevice(
     if (!device) throw new AppError('NOT_FOUND', 'El dispositivo no existe');
     const now = new Date();
     await tx.device.update({ where: { id }, data: { revokedAt: now } });
+    // Llave nueva para los QR de la sucursal: el dispositivo dado de baja ya no firma (Docs/09 §6.5)
+    await tx.branch.update({
+      where: { id: device.branchId },
+      data: { offlineKeyVersion: { increment: 1 } },
+    });
     await tx.deviceSession.updateMany({
       where: { deviceId: id, revokedAt: null },
       data: { revokedAt: now },
@@ -208,19 +221,44 @@ async function registerFailure(prisma: PrismaClient, userId: string) {
   }
 }
 
+/**
+ * Abre la sesión en el equipo que se presenta o en uno nuevo (SC-74). El tipo del equipo pasa a ser
+ * el del rol de quien entra: así la pantalla, el tiempo real y la 🔑 sin conexión siguen al usuario.
+ */
 async function openSession(
   prisma: PrismaClient,
   env: Env,
   userId: string,
-  device: DeviceRow,
+  client: LoginClient,
+  known: DeviceRow | null,
   meta: RequestMeta,
-): Promise<SessionResponse> {
+): Promise<LoginResponse> {
   const { user, permissions, branches } = await userAccess(prisma, userId);
-  if (!branches.some((b) => b.id === device.branchId)) {
-    throw new AppError('BRANCH_FORBIDDEN', 'No tienes acceso a la sucursal de este dispositivo');
+  if (branches.length === 0) {
+    throw new AppError('BRANCH_FORBIDDEN', 'No tienes acceso a ninguna sucursal');
+  }
+  const type = deviceTypeFor(permissions);
+  let device = known && branches.some((b) => b.id === known.branchId) ? known : null;
+  let deviceToken: string | undefined;
+  if (!device) {
+    let preferred: string | undefined;
+    try {
+      preferred = client.branchId ? toDbId(client.branchId) : undefined;
+    } catch {
+      preferred = undefined;
+    }
+    // Con varias sucursales: la que pide el equipo o la primera por nombre (SC-74)
+    const branch = branches.find((b) => b.id === preferred) ?? branches[0]!;
+    const created = await registerDevice(
+      prisma,
+      { branchId: branch.id, type, platform: client.platform, userId },
+      meta,
+    );
+    device = created.device;
+    deviceToken = created.deviceToken;
   }
   const refreshToken = randomToken();
-  await prisma.$transaction([
+  const [, , updated] = await prisma.$transaction([
     prisma.user.update({
       where: { id: userId },
       data: { failedAttempts: 0, lockedUntil: null, lastLoginAt: new Date() },
@@ -235,9 +273,25 @@ async function openSession(
         ip: meta.ip,
       },
     }),
-    prisma.device.update({ where: { id: device.id }, data: { lastSeenAt: new Date() } }),
+    prisma.device.update({ where: { id: device.id }, data: { lastSeenAt: new Date(), type } }),
   ]);
-  return buildSession(env, { user, permissions, branches, deviceId: device.id, refreshToken });
+  const session = await buildSession(env, {
+    user,
+    permissions,
+    branches,
+    deviceId: device.id,
+    refreshToken,
+  });
+  return {
+    ...session,
+    device: {
+      deviceId: toApiId(updated.id),
+      ...(deviceToken ? { deviceToken } : {}),
+      offlinePrefix: updated.offlinePrefix,
+      branchId: toApiId(updated.branchId),
+      type,
+    },
+  };
 }
 
 async function buildSession(
@@ -274,10 +328,11 @@ async function buildSession(
 export async function loginWithPassword(
   prisma: PrismaClient,
   env: Env,
-  device: DeviceRow,
+  client: LoginClient,
   input: { username: string; password: string },
   meta: RequestMeta,
-): Promise<SessionResponse> {
+): Promise<LoginResponse> {
+  const device = await knownDevice(prisma, client);
   const user = await prisma.user.findUnique({ where: { username: input.username } });
   const fail = async () => {
     if (user) await registerFailure(prisma, user.id);
@@ -286,8 +341,8 @@ export async function loginWithPassword(
       entity: 'user',
       entityId: input.username,
       userId: user?.id ?? null,
-      deviceId: device.id,
-      branchId: device.branchId,
+      deviceId: device?.id ?? null,
+      branchId: device?.branchId ?? null,
       ip: meta.ip,
     });
     // No se dice si falló el usuario o la contraseña
@@ -296,19 +351,21 @@ export async function loginWithPassword(
   if (!user || !user.active) throw await fail();
   assertNotLocked(user);
   if (!(await verifySecret(user.passwordHash, input.password))) throw await fail();
-  return openSession(prisma, env, user.id, device, meta);
+  return openSession(prisma, env, user.id, client, device, meta);
 }
 
 export async function loginWithPin(
   prisma: PrismaClient,
   env: Env,
-  device: DeviceRow,
-  input: { userId: string; pin: string },
+  client: LoginClient,
+  input: { username: string; pin: string },
   meta: RequestMeta,
-): Promise<SessionResponse> {
-  const user = await prisma.user.findUnique({ where: { id: toDbId(input.userId) } });
+): Promise<LoginResponse> {
+  const device = await knownDevice(prisma, client);
+  const user = await prisma.user.findUnique({ where: { username: input.username } });
+  // No se dice si falló el usuario o el PIN
   if (!user || !user.active || !user.pinHash) {
-    throw new AppError('PIN_INVALID', 'PIN incorrecto');
+    throw new AppError('PIN_INVALID', 'Usuario o PIN incorrectos');
   }
   assertNotLocked(user);
   if (!(await verifySecret(user.pinHash, input.pin))) {
@@ -316,15 +373,15 @@ export async function loginWithPin(
     await recordAudit(prisma, {
       action: 'auth.pin_failed',
       entity: 'user',
-      entityId: input.userId,
+      entityId: toApiId(user.id),
       userId: user.id,
-      deviceId: device.id,
-      branchId: device.branchId,
+      deviceId: device?.id ?? null,
+      branchId: device?.branchId ?? null,
       ip: meta.ip,
     });
-    throw new AppError('PIN_INVALID', 'PIN incorrecto');
+    throw new AppError('PIN_INVALID', 'Usuario o PIN incorrectos');
   }
-  return openSession(prisma, env, user.id, device, meta);
+  return openSession(prisma, env, user.id, client, device, meta);
 }
 
 /**
@@ -345,6 +402,42 @@ export async function deviceUsers(prisma: PrismaClient, device: DeviceRow, permi
     select: { id: true, fullName: true },
   });
   return users.map((u) => ({ id: toApiId(u.id), fullName: u.fullName }));
+}
+
+/**
+ * Datos para validar la 🔑 sin conexión (Docs/09 §7, `pin_cache`). Solo en cajas y equipos de
+ * administración: un celular de mesero no los recibe.
+ */
+export async function pinCache(prisma: PrismaClient, device: DeviceRow) {
+  if (device.type !== 'CASH' && device.type !== 'ADMIN') {
+    throw new AppError('FORBIDDEN', 'Solo las cajas guardan los PIN para autorizar sin conexión');
+  }
+  const users = await prisma.user.findMany({
+    where: {
+      active: true,
+      pinHash: { not: null },
+      branches: { some: { branchId: device.branchId } },
+    },
+    orderBy: { fullName: 'asc' },
+    select: {
+      id: true,
+      fullName: true,
+      pinHash: true,
+      roles: {
+        select: { role: { select: { permissions: { select: { permissionCode: true } } } } },
+      },
+    },
+  });
+  return {
+    users: users.map((u) => ({
+      id: toApiId(u.id),
+      fullName: u.fullName,
+      pinHash: u.pinHash!,
+      permissions: [
+        ...new Set(u.roles.flatMap((r) => r.role.permissions.map((p) => p.permissionCode))),
+      ].sort(),
+    })),
+  };
 }
 
 export async function refreshSession(

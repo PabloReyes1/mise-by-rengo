@@ -4,10 +4,8 @@ import type { AddressInfo } from 'node:net';
 import { io as connect, type Socket } from 'socket.io-client';
 import { afterAll, afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { App } from '../../core/app.js';
-import { toDbId } from '../../core/ids.js';
 import { resetDb } from '../../core/test-db.js';
-import { prisma, setupFixture } from '../../core/test-app.js';
-import { createPairingCode } from '../auth/index.js';
+import { createUser, prisma, registerTestDevice, setupFixture } from '../../core/test-app.js';
 import { purgeOldEvents, RETENTION_MS } from './realtime.service.js';
 
 let app: App;
@@ -20,21 +18,18 @@ interface Session {
   deviceId: string;
 }
 
+/** El tipo del equipo lo da el rol de quien entra (SC-74): Cocina → KDS, Mesero → WAITER */
 async function loginOn(type: 'WAITER' | 'KDS'): Promise<Session> {
-  const { code } = await createPairingCode(prisma, { branchId: toDbId(branchId) });
-  const device = (
-    await app.inject({
-      method: 'POST',
-      url: '/api/devices/pair',
-      payload: { code, name: type, type },
-    })
-  ).json<{ deviceId: string; deviceToken: string }>();
+  const device = await registerTestDevice(type, type);
+  const username = type === 'KDS' ? 'coci' : 'mese';
+  if (!(await prisma.user.findUnique({ where: { username } })))
+    await createUser(username, type === 'KDS' ? 'Cocina' : 'Mesero');
   const session = (
     await app.inject({
       method: 'POST',
       url: '/api/auth/login',
       headers: { 'x-device-id': device.deviceId, 'x-device-token': device.deviceToken },
-      payload: { username: 'dev', password: 'desarrollo-local' },
+      payload: { username, password: 'clave-segura-123' },
     })
   ).json<{ accessToken: string }>();
   return { token: session.accessToken, deviceId: device.deviceId };
@@ -68,7 +63,7 @@ const until = async (check: () => boolean, ms = 2000) => {
 
 beforeEach(async () => {
   ({ app, branchId } = await setupFixture({
-    rateLimits: { pairPerMinute: 1000, loginPerMinute: 1000 },
+    rateLimits: { loginPerMinute: 1000 },
   }));
   await app.listen({ port: 0, host: '127.0.0.1' });
   url = `http://127.0.0.1:${(app.server.address() as AddressInfo).port}`;

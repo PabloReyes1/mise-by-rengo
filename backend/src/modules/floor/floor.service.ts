@@ -20,6 +20,7 @@ import { AppError } from '../../core/errors.js';
 import { newDbId, toApiId, toDbId } from '../../core/ids.js';
 import { Prisma, type PrismaClient } from '../../generated/prisma/client.js';
 import { changedFields, recordAudit } from '../audit/index.js';
+import { createConflict } from '../sync/index.js';
 import { businessDate } from './business-date.js';
 
 type Tx = Prisma.TransactionClient;
@@ -110,11 +111,13 @@ function toOccupancy(o: OccupancyRow, names: Map<string, string>): Occupancy {
     orderTypeCode: o.orderType.code,
     waiterId: toApiId(o.waiterId),
     waiterName: names.get(o.waiterId) ?? '',
+    ownerDeviceId: toApiId(o.ownerDeviceId),
     guests: o.guests,
     customerName: o.customerName,
     customerPhone: o.customerPhone,
     status: o.status as OccupancyStatus,
     mergedIntoId: o.mergedIntoId ? toApiId(o.mergedIntoId) : null,
+    paperNumber: o.paperNumber,
     openedAt: o.openedAt.toISOString(),
     closedAt: o.closedAt?.toISOString() ?? null,
     businessDate: o.businessDate.toISOString().slice(0, 10),
@@ -415,11 +418,17 @@ export async function openOccupancy(
 
   const existing = await loadOccupancy(prisma, id);
   if (existing) {
-    if (existing.branchId !== toApiId(branchId) || existing.tableId !== (input.tableId ?? null)) {
+    // Una MESA_DOBLE se guardó sin mesa: el reenvío de la outbox trae la mesa original
+    const sameTable =
+      existing.tableId === (input.tableId ?? null) ||
+      (input.openedOffline === true && existing.tableId === null);
+    if (existing.branchId !== toApiId(branchId) || !sameTable) {
       throw new AppError('VALIDATION_ERROR', 'Ese id ya se usó para otra ocupación');
     }
     return { occupancy: existing, created: false };
   }
+
+  const paper = input.paper ? paperCapture(input, actor, now) : null;
 
   try {
     const occupancy = await prisma.$transaction(async (tx) => {
@@ -427,7 +436,13 @@ export async function openOccupancy(
       if (!orderType?.active) {
         throw new AppError('VALIDATION_ERROR', `El tipo de orden ${input.orderTypeCode} no existe`);
       }
-      if (orderType.requiresTable && !input.tableId) {
+      if (paper) {
+        const taken = await tx.occupancy.findFirst({
+          where: { branchId, paperNumber: paper.number },
+          select: { id: true },
+        });
+        if (taken) throw paperTaken(paper.number, taken.id);
+      } else if (orderType.requiresTable && !input.tableId) {
         throw new AppError('VALIDATION_ERROR', 'Elige una mesa');
       }
       if (!orderType.requiresTable && input.tableId) {
@@ -446,13 +461,20 @@ export async function openOccupancy(
       const deviceId = toDbId(actor.deviceId);
 
       let tableId: string | null = null;
+      let doubled: { name: string; otherId: string | null } | null = null;
       if (input.tableId) {
         tableId = toDbId(input.tableId);
         const table = await tx.diningTable.findFirst({
           where: { id: tableId, active: true, zone: { branchId } },
         });
         if (!table) throw new AppError('NOT_FOUND', 'La mesa no existe');
-        if (table.status !== 'LIBRE') {
+        // Sin conexión dos dispositivos abrieron la misma mesa (Docs/09 §6.3): la segunda queda
+        // sin mesa, con el nombre "Mesa 5-B", para no perder sus pedidos; el gerente la une o la
+        // traslada (MESA_DOBLE)
+        if (table.status === 'OCUPADA' && input.openedOffline) {
+          doubled = { name: table.name, otherId: table.currentOccupancyId };
+          tableId = null;
+        } else if (table.status !== 'LIBRE') {
           const message =
             table.status === 'BLOQUEADA'
               ? `La mesa ${table.name} está bloqueada`
@@ -469,13 +491,19 @@ export async function openOccupancy(
           orderTypeId: orderType.id,
           waiterId,
           guests: input.guests,
-          customerName: input.customerName || null,
+          customerName: doubled ? `Mesa ${doubled.name}-B` : input.customerName || null,
           customerPhone: input.customerPhone || null,
           ownerDeviceId: deviceId,
           createdDeviceId: deviceId,
-          openedAt: now,
+          paperNumber: paper?.number ?? null,
+          paperAt: paper?.at ?? null,
+          openedAt: paper?.at ?? now,
           businessDate: new Date(
-            businessDate(now, branch.timezone ?? settings.timezone, settings.businessDayCutoff),
+            businessDate(
+              paper?.at ?? now,
+              branch.timezone ?? settings.timezone,
+              settings.businessDayCutoff,
+            ),
           ),
           bills: {
             create: {
@@ -497,6 +525,21 @@ export async function openOccupancy(
         if (count === 0) throw new AppError('TABLE_OCCUPIED', 'La mesa ya está ocupada');
       }
 
+      if (doubled) {
+        await createConflict(tx, {
+          branchId,
+          type: 'MESA_DOBLE',
+          entities: {
+            occupancyId: input.id,
+            ...(doubled.otherId ? { otherOccupancyId: toApiId(doubled.otherId) } : {}),
+            tableId: input.tableId!,
+          },
+          detail: { where: `Mesa ${doubled.name}`, newName: `Mesa ${doubled.name}-B` },
+          deviceId: actor.deviceId,
+          dedupeKey: `mesa-doble:${input.id}`,
+        });
+      }
+
       return (await loadOccupancy(tx, id))!;
     });
     return { occupancy, created: true };
@@ -505,10 +548,48 @@ export async function openOccupancy(
     if (isUniqueViolation(error)) {
       const again = await loadOccupancy(prisma, id);
       if (again) return { occupancy: again, created: false };
+      if (paper) throw paperTaken(paper.number, null);
       throw new AppError('TABLE_OCCUPIED', 'La mesa ya está ocupada');
     }
     throw error;
   }
+}
+
+const PAPER_MAX_DAYS = 30;
+
+/**
+ * Captura de contingencia (Docs/09 §10.2): la hace el cajero o el gerente (payment.register y
+ * table.view_all), sin mesa, con la hora del papel (no en el futuro ni de hace más de 30 días).
+ */
+function paperCapture(input: OpenOccupancyRequest, actor: Actor, now: Date) {
+  const paper = input.paper!;
+  if (
+    !actor.permissions.includes('payment.register') ||
+    !actor.permissions.includes('table.view_all')
+  ) {
+    throw new AppError('FORBIDDEN', 'Capturar comandas de papel es del cajero o el gerente');
+  }
+  if (input.tableId) {
+    throw new AppError('VALIDATION_ERROR', 'Una captura de papel va sin mesa');
+  }
+  const at = new Date(paper.at);
+  if (at.getTime() > now.getTime() + 60_000) {
+    throw new AppError('VALIDATION_ERROR', 'La hora del papel no puede ser futura');
+  }
+  if (now.getTime() - at.getTime() > PAPER_MAX_DAYS * 86_400_000) {
+    throw new AppError(
+      'VALIDATION_ERROR',
+      `La comanda de papel es de hace más de ${PAPER_MAX_DAYS} días`,
+    );
+  }
+  return { number: paper.number, at: at > now ? now : at };
+}
+
+function paperTaken(number: number, occupancyId: string | null) {
+  return new AppError('PAPER_ALREADY_CAPTURED', `La comanda de papel Nº ${number} ya se capturó`, {
+    paperNumber: number,
+    ...(occupancyId ? { occupancyId: toApiId(occupancyId) } : {}),
+  });
 }
 
 export async function listOccupancies(

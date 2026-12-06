@@ -3,14 +3,12 @@ import { afterAll, beforeEach, describe, expect, it } from 'vitest';
 import type { App } from '../../core/app.js';
 import { toDbId } from '../../core/ids.js';
 import { resetDb } from '../../core/test-db.js';
-import { createUser, prisma, setupFixture } from '../../core/test-app.js';
-import { createPairingCode } from '../auth/index.js';
+import { createUser, prisma, setupFixture, registerTestDevice } from '../../core/test-app.js';
 import { businessDate } from './business-date.js';
 
 type Headers = Record<string, string>;
 
 let app: App;
-let branchId: string;
 let admin: Headers;
 let waiter: Headers;
 let waiterId: string;
@@ -18,14 +16,7 @@ let zoneId: string;
 let tableId: string;
 
 async function loginAs(username: string, password: string): Promise<Headers> {
-  const { code } = await createPairingCode(prisma, { branchId: toDbId(branchId) });
-  const device = (
-    await app.inject({
-      method: 'POST',
-      url: '/api/devices/pair',
-      payload: { code, name: 'D', type: 'WAITER' },
-    })
-  ).json();
+  const device = await registerTestDevice('WAITER', 'D');
   const session = (
     await app.inject({
       method: 'POST',
@@ -52,8 +43,8 @@ async function open(headers: Headers, body: Record<string, unknown> = {}) {
 }
 
 beforeEach(async () => {
-  ({ app, branchId } = await setupFixture({
-    rateLimits: { pairPerMinute: 1000, loginPerMinute: 1000 },
+  ({ app } = await setupFixture({
+    rateLimits: { loginPerMinute: 1000 },
   }));
   admin = await loginAs('dev', 'desarrollo-local');
   waiterId = await createUser('ana', 'Mesero', { password: 'clave-mesero-1' });
@@ -167,6 +158,34 @@ describe('abrir mesa (POST /api/occupancies, Docs/05 paso 2)', () => {
     const res = await open(admin);
     expect(res.statusCode).toBe(409);
     expect(res.json().error.code).toBe('TABLE_OCCUPIED');
+  });
+
+  it('abierta sin conexión en dos dispositivos: la segunda queda "Mesa X-B" y MESA_DOBLE', async () => {
+    const first = (await open(waiter)).json();
+    const id = newId();
+    const res = await open(admin, { id, openedOffline: true });
+    expect(res.statusCode).toBe(201);
+    const second = res.json();
+    const table = await prisma.diningTable.findUniqueOrThrow({ where: { id: toDbId(tableId) } });
+    expect(second).toMatchObject({
+      tableId: null,
+      orderTypeCode: 'MESA',
+      customerName: `Mesa ${table.name}-B`,
+    });
+    // La mesa sigue siendo de la primera
+    expect(table.currentOccupancyId).toBe(toDbId(first.id));
+    // Reenviar desde la outbox devuelve la misma, sin otro conflicto
+    const again = await open(admin, { id, openedOffline: true });
+    expect(again.json().id).toBe(id);
+    const conflicts = (
+      await app.inject({ method: 'GET', url: '/api/sync/conflicts', headers: admin })
+    ).json();
+    expect(conflicts).toHaveLength(1);
+    expect(conflicts[0]).toMatchObject({
+      type: 'MESA_DOBLE',
+      entities: { occupancyId: id, otherOccupancyId: first.id },
+    });
+    expect(conflicts[0].summary).toContain(`Mesa ${table.name}-B`);
   });
 
   it('dos dispositivos abriendo la misma mesa a la vez: solo uno gana', async () => {

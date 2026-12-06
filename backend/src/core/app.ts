@@ -18,6 +18,7 @@ import { kitchenModule } from '../modules/kitchen/index.js';
 import { ordersModule } from '../modules/orders/index.js';
 import { realtimeModule } from '../modules/realtime/index.js';
 import { recipesModule } from '../modules/recipes/index.js';
+import { reportsModule } from '../modules/reports/index.js';
 import { syncModule } from '../modules/sync/index.js';
 import { systemModule } from '../modules/system/index.js';
 import type { Env } from './env.js';
@@ -37,10 +38,9 @@ const DB_TIMEOUT_MS = 2000;
 
 /** Intentos por minuto e IP en las rutas públicas sensibles (SC-09). */
 export interface RateLimits {
-  pairPerMinute: number;
   loginPerMinute: number;
 }
-const DEFAULT_RATE_LIMITS: RateLimits = { pairPerMinute: 10, loginPerMinute: 30 };
+const DEFAULT_RATE_LIMITS: RateLimits = { loginPerMinute: 30 };
 
 /** Fotos de productos: hasta 10 MB antes de redimensionar (Docs/06 §3.1) */
 const MAX_UPLOAD_BYTES = 10 * 1024 * 1024;
@@ -105,6 +105,7 @@ export async function buildApp(options: BuildAppOptions): Promise<App> {
     await app.register(billingModule);
     await app.register(cashModule);
     await app.register(recipesModule);
+    await app.register(reportsModule);
   }
 
   await options.register?.(app);

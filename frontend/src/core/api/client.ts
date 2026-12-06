@@ -95,3 +95,30 @@ export async function apiFetch<T>(path: string, request: ApiRequest = {}): Promi
   if (response.status === 204) return undefined as T;
   return (await response.json()) as T;
 }
+
+/**
+ * Descarga un archivo de la API (exportaciones de reportes) con las cabeceras de sesión y lo
+ * entrega al navegador con el nombre que manda el servidor.
+ */
+export async function apiDownload(path: string, fallbackName: string): Promise<void> {
+  let response: Response;
+  try {
+    response = await fetch(`/api${path}`, { headers: config.getHeaders() });
+  } catch {
+    throw new ApiError(0, 'NETWORK_ERROR', 'Sin conexión con el servidor');
+  }
+  if (!response.ok) {
+    const error = await readError(response);
+    if (error.code === 'TOKEN_EXPIRED' && config.onTokenExpired && (await config.onTokenExpired()))
+      return apiDownload(path, fallbackName);
+    throw error;
+  }
+  const disposition = response.headers.get('content-disposition') ?? '';
+  const name = /filename="([^"]+)"/.exec(disposition)?.[1] ?? fallbackName;
+  const url = URL.createObjectURL(await response.blob());
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = name;
+  link.click();
+  URL.revokeObjectURL(url);
+}

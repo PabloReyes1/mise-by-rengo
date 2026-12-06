@@ -4,16 +4,33 @@
 import type { CashMovement, CashRegister, ShiftDetail } from '@mise/shared/contracts/cash';
 import { newId } from '@mise/shared/domain/ids';
 import type { ShiftReport } from '@mise/shared/contracts/cash';
-import { ArrowDownToLine, ArrowUpFromLine, Calculator, LockOpen, Printer } from 'lucide-react';
+import {
+  ArrowDownToLine,
+  ArrowUpFromLine,
+  Calculator,
+  LockOpen,
+  NotebookPen,
+  Printer,
+} from 'lucide-react';
 import { useState } from 'react';
 import { Link } from 'react-router';
 import { ApiError } from '../../../core/api/index.js';
 import { usePublicConfig, useRegional, useTicketPrinter } from '../../../core/config/index.js';
 import { formatDateTime, formatMoney, formatTime, toMoney } from '../../../core/format/index.js';
 import { movimientoDocument } from '../../../core/print/index.js';
-import { authorizationRequired, useAuthorizationPrompt } from '../../../core/session/index.js';
+import { useConnectivity } from '../../../core/offline/index.js';
+import {
+  authorizationRequired,
+  hasPermission,
+  useAuthorizationPrompt,
+  useSession,
+} from '../../../core/session/index.js';
 import { Badge, Button, Card, Modal, Select, TextInput } from '../../../core/ui/index.js';
 import { CloseShiftDialog } from '../components/CloseShiftDialog.js';
+import { PaperCaptureDialog } from '../components/PaperCaptureDialog.js';
+import { QrPrechecks } from '../components/QrPrechecks.js';
+import { useQrPrechecks } from '../api/qr-precheck-api.js';
+import { localExpected, localStartReport } from '../hooks/provisional-close.js';
 import { TodayBills } from '../components/TodayBills.js';
 import { useBrowserOnline } from '../hooks/use-online.js';
 import {
@@ -82,6 +99,7 @@ export function CajaPage() {
         )}
       </header>
       {register.openShift ? <ShiftView register={register} /> : <OpenShift register={register} />}
+      {register.openShift && <QrPrechecks cashRegisterId={register.id} />}
       <OpenTables cashRegisterId={register.id} />
       <TodayBills cashRegisterId={register.id} />
     </div>
@@ -143,6 +161,13 @@ function ShiftView({ register }: { register: CashRegister }) {
   const [moving, setMoving] = useState<'RETIRO' | 'DEPOSITO' | null>(null);
   const startClose = useStartClose();
   const [closing, setClosing] = useState<ShiftReport | null>(null);
+  const [capturing, setCapturing] = useState(false);
+  const connection = useConnectivity();
+  const session = useSession();
+  const prechecks = useQrPrechecks();
+  // Motivos cargados de antemano: sin conexión el retiro o depósito los necesita
+  useCashReasons('CASH_WITHDRAWAL');
+  useCashReasons('CASH_DEPOSIT');
   const printMovement = usePrintMovement(register.name);
   const data = shift.data ?? { ...summary, movements: [] };
   const row = (label: string, value: string, strong = false) => (
@@ -185,10 +210,47 @@ function ShiftView({ register }: { register: CashRegister }) {
             variant="secondary"
             icon={<Calculator />}
             loading={startClose.isPending}
-            onClick={() => startClose.mutate(summary.id, { onSuccess: setClosing })}
+            onClick={() => {
+              if (connection !== 'offline') {
+                startClose.mutate(summary.id, { onSuccess: setClosing });
+                return;
+              }
+              // Sin conexión: corte provisional con lo que conoce esta caja (PA-042)
+              const qrCash = prechecks.list
+                .filter(
+                  (p) =>
+                    p.status === 'ESPERANDO' &&
+                    p.cashRegisterId === register.id &&
+                    p.payment.tendered !== undefined,
+                )
+                .map((p) => p.payment.amount);
+              const expected = localExpected(data, qrCash);
+              setClosing(
+                localStartReport(
+                  register.name,
+                  data,
+                  expected,
+                  hasPermission(session, 'cash.view_expected'),
+                ),
+              );
+            }}
           >
-            Hacer corte
+            {connection === 'offline' ? 'Hacer corte provisional' : 'Hacer corte'}
           </Button>
+          {/* Comandas del talonario de papel, al volver el sistema (Docs/09 §10.2) */}
+          {hasPermission(session, 'payment.register') &&
+            hasPermission(session, 'table.view_all') && (
+              <Button
+                variant="outline"
+                icon={<NotebookPen />}
+                disabled={connection === 'offline'}
+                onClick={() => setCapturing(true)}
+              >
+                {connection === 'offline'
+                  ? 'Capturar papel: requiere conexión'
+                  : 'Capturar comanda de papel'}
+              </Button>
+            )}
         </div>
       </Card>
 
@@ -242,6 +304,11 @@ function ShiftView({ register }: { register: CashRegister }) {
         onSaved={(m) => printMovement(m, false)}
       />
       <CloseShiftDialog register={register} start={closing} onClose={() => setClosing(null)} />
+      <PaperCaptureDialog
+        open={capturing}
+        onClose={() => setCapturing(false)}
+        cashRegisterId={register.id}
+      />
     </>
   );
 }
@@ -308,7 +375,8 @@ function MovementForm({
       reasonId,
       ...(note.trim() ? { note: note.trim() } : {}),
     };
-    add.mutate(input, {
+    const reasonName = reasons.data?.find((r) => r.id === reasonId)?.name;
+    add.mutate(reasonName ? { ...input, reasonName } : input, {
       onSuccess: (shift) => onDone(shift, input.id),
       onError: (error) => {
         const permission = authorizationRequired(error);
@@ -397,7 +465,9 @@ export function OpenTables({ cashRegisterId }: { cashRegisterId: string }) {
               <span className="font-semibold">
                 {o.tableId
                   ? `Mesa ${[floor.get(o.tableId) ?? '', ...o.mergedTables.map((t) => t.name)].filter(Boolean).join(' + ')}`
-                  : `Para llevar${o.customerName ? `: ${o.customerName}` : ''}`}
+                  : o.orderTypeCode === 'MESA'
+                    ? (o.customerName ?? 'Mesa sin asignar')
+                    : `Para llevar${o.customerName ? `: ${o.customerName}` : ''}`}
               </span>
               <span className="text-sm text-secondary">
                 {o.waiterName} · desde {formatTime(o.openedAt, regional)}

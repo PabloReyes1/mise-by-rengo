@@ -3,11 +3,17 @@
 import type { FastifyPluginCallback } from 'fastify';
 import fp from 'fastify-plugin';
 import { registerIdempotency } from './idempotency.js';
+import { conflictRoutes } from './conflicts.routes.js';
+import { offlineKeyRoutes } from './offline-key.js';
 
 const plugin: FastifyPluginCallback = (app, _options, done) => {
   registerIdempotency(app);
+  void app.register(offlineKeyRoutes);
+  void app.register(conflictRoutes);
   done();
 };
 
 // fastify-plugin: la idempotencia aplica a las rutas de todos los módulos
 export const syncModule = fp(plugin, { name: 'sync' });
+
+export { createConflict, type NewConflict } from './conflicts.js';

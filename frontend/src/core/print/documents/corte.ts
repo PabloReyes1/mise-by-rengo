@@ -28,6 +28,8 @@ export interface CorteInput {
   discounts: string;
   netSales: string;
   reprint: boolean;
+  /** Corte sin conexión: todavía no lo cierra el servidor (PA-042) */
+  provisional?: boolean;
 }
 
 export function corteDocument(c: CorteInput): PrintDocument {
@@ -38,6 +40,16 @@ export function corteDocument(c: CorteInput): PrintDocument {
       { kind: 'text', text: 'CORTE DE CAJA', align: 'center', bold: true, size: 'tall' },
       { kind: 'text', text: c.restaurant.toUpperCase(), align: 'center' },
       ...(c.reprint ? [{ kind: 'text', text: 'REIMPRESIÓN', align: 'center' } as PrintLine] : []),
+      ...(c.provisional
+        ? [
+            {
+              kind: 'text',
+              text: 'PROVISIONAL — sin sincronizar',
+              align: 'center',
+              bold: true,
+            } as PrintLine,
+          ]
+        : []),
       { kind: 'rule', char: '=' },
       { kind: 'text', text: `Caja: ${c.register}` },
       { kind: 'pair', left: `Abrió: ${c.openedBy}`, right: c.openedAt },

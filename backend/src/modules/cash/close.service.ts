@@ -2,12 +2,16 @@
 // Esperado = fondo + efectivo cobrado en el turno (incluye lo luego revertido) + depósitos
 //            − retiros − reversos por reapertura registrados en el turno.
 // Un turno cerrado es inmutable: el reporte queda congelado en report_snapshot.
-// El corte sin conexión (CERRADO_PROVISIONAL) llega con la sincronización de H4.
+// Corte sin conexión (PA-042, Docs/09 §4.3, H4): llega con `provisional` (el esperado que calculó
+// el dispositivo y la hora). El servidor recalcula con todo lo que llegó, cierra el turno y, si no
+// coincide, crea el conflicto CORTE_DIFERENTE. Un cobro en efectivo que llega después (pre-cuenta
+// por QR) se anota en ese turno y el esperado se recalcula (recalcOfflineShift).
 import type { ShiftReport } from '@mise/shared/contracts/cash';
 import { AppError } from '../../core/errors.js';
 import { toApiId, toDbId } from '../../core/ids.js';
 import { Prisma, type PrismaClient } from '../../generated/prisma/client.js';
 import { recordAudit } from '../audit/index.js';
+import { createConflict } from '../sync/index.js';
 import type { Actor } from './cash.service.js';
 
 type Tx = Prisma.TransactionClient;
@@ -100,6 +104,10 @@ async function buildReport(tx: Tx, shift: ShiftRow): Promise<ShiftReport> {
     countedCash: shift.countedCash ? money(shift.countedCash) : null,
     difference: shift.difference ? money(shift.difference) : null,
     comment: shift.comment,
+    closedOffline: shift.closedOffline,
+    provisionalExpectedCash: shift.provisionalExpectedCash
+      ? money(shift.provisionalExpectedCash)
+      : null,
     counts: shift.counts
       .sort((a, b) => b.denomination.comparedTo(a.denomination))
       .map((c) => ({ denomination: money(c.denomination), quantity: c.quantity })),
@@ -150,6 +158,7 @@ export async function closeShift(
     countedCash: string;
     counts?: { denomination: string; quantity: number }[] | undefined;
     comment?: string | undefined;
+    provisional?: { expectedCash: string; closedAt: string } | undefined;
   },
   actor: Actor,
 ): Promise<ShiftReport> {
@@ -172,14 +181,20 @@ export async function closeShift(
           `El conteo suma ${money(fromCounts)}, no ${money(counted)}`,
         );
     }
-    const report = await buildReport(tx, shift);
+    const provisional = input.provisional;
+    const now = new Date();
+    // Sin conexión, el turno se cierra a la hora del dispositivo (nunca en el futuro)
+    const closedAt = provisional
+      ? new Date(Math.min(Date.parse(provisional.closedAt), now.getTime()))
+      : now;
+    const report = await buildReport(tx, { ...shift, closedAt });
     const difference = counted.minus(report.expectedCash!);
     const settings = await tx.clientSettings.findFirst();
-    if (difference.abs().gt(settings?.cashDiffThreshold ?? 0) && !input.comment)
+    // Sin conexión el comentario se pidió con el esperado del dispositivo; aquí no se rechaza
+    if (!provisional && difference.abs().gt(settings?.cashDiffThreshold ?? 0) && !input.comment)
       throw new AppError('VALIDATION_ERROR', 'Hay diferencia: escribe un comentario', {
         difference: money(difference),
       });
-    const now = new Date();
     if (input.counts?.length)
       await tx.shiftCount.createMany({
         data: input.counts
@@ -195,7 +210,9 @@ export async function closeShift(
       data: {
         status: 'CERRADO',
         closedBy: toDbId(actor.userId),
-        closedAt: now,
+        closedAt,
+        closedOffline: !!provisional,
+        provisionalExpectedCash: provisional ? new D(provisional.expectedCash) : null,
         expectedCash: new D(report.expectedCash!),
         countedCash: counted,
         difference,
@@ -208,6 +225,7 @@ export async function closeShift(
       where: { id: shift.id },
       data: { reportSnapshot: final },
     });
+    if (provisional) await checkProvisional(tx, branchId, closed, final, actor.deviceId);
     await recordAudit(tx, {
       action: 'cash.shift_close',
       entity: 'shift',
@@ -220,9 +238,102 @@ export async function closeShift(
         expected: final.expectedCash,
         counted: final.countedCash,
         difference: final.difference,
+        ...(provisional ? { provisionalExpected: provisional.expectedCash } : {}),
       },
     });
     return final;
+  });
+}
+
+/** CORTE_DIFERENTE si el esperado del servidor no es el que calculó el dispositivo. */
+async function checkProvisional(
+  tx: Tx,
+  branchId: string,
+  shift: ShiftRow,
+  report: ShiftReport,
+  deviceId: string | null,
+) {
+  const provisional = shift.provisionalExpectedCash;
+  if (!provisional) return;
+  const dedupeKey = `corte:${toApiId(shift.id)}`;
+  const open = await tx.syncConflict.findUnique({ where: { dedupeKey } });
+  const same = provisional.eq(report.expectedCash!);
+  const detail = {
+    register: shift.cashRegister.name,
+    provisional: money(provisional),
+    server: report.expectedCash,
+    counted: report.countedCash,
+    difference: report.difference,
+  };
+  if (same) {
+    // Llegó lo que faltaba (ej. cobros por QR): el corte ya cuadra con el del dispositivo
+    if (open?.status === 'ABIERTO')
+      await tx.syncConflict.update({
+        where: { id: open.id },
+        data: {
+          status: 'RESUELTO',
+          resolution: 'ACEPTADO',
+          note: 'Se resolvió solo: llegaron las operaciones que faltaban y el esperado coincide.',
+          resolvedAt: new Date(),
+          detail,
+        },
+      });
+    return;
+  }
+  if (open) {
+    await tx.syncConflict.update({ where: { id: open.id }, data: { detail } });
+    return;
+  }
+  await createConflict(tx, {
+    branchId,
+    type: 'CORTE_DIFERENTE',
+    entities: { shiftId: toApiId(shift.id) },
+    detail,
+    deviceId,
+    dedupeKey,
+  });
+}
+
+/**
+ * Turno cerrado sin conexión que recibe un cobro en efectivo tarde (pre-cuenta por QR): vuelve a
+ * calcular esperado, diferencia y reporte, y revisa el conflicto CORTE_DIFERENTE.
+ */
+export async function recalcOfflineShift(tx: Tx, shiftId: string): Promise<void> {
+  const shift = await tx.shift.findUnique({
+    where: { id: shiftId },
+    include: { cashRegister: true, movements: true, counts: true },
+  });
+  if (!shift || shift.status !== 'CERRADO' || !shift.closedOffline) return;
+  const before = await buildReport(tx, shift);
+  const expected = new D(before.expectedCash!);
+  const difference = shift.countedCash ? shift.countedCash.minus(expected) : null;
+  await tx.shift.update({ where: { id: shift.id }, data: { expectedCash: expected, difference } });
+  const fresh = await tx.shift.findUniqueOrThrow({
+    where: { id: shift.id },
+    include: { cashRegister: true, movements: true, counts: true },
+  });
+  const report = await buildReport(tx, fresh);
+  await tx.shift.update({ where: { id: shift.id }, data: { reportSnapshot: report } });
+  await checkProvisional(tx, fresh.cashRegister.branchId, fresh, report, null);
+}
+
+/**
+ * Turno al que va el efectivo de un cobro por QR cuando la caja ya no tiene turno abierto: el
+ * último que se cerró sin conexión en las últimas 24 h (el cobro se hizo antes de ese corte).
+ */
+export async function offlineClosedShiftFor(
+  tx: Tx,
+  cashRegisterId: string,
+): Promise<{ id: string } | null> {
+  return tx.shift.findFirst({
+    where: {
+      cashRegisterId,
+      status: 'CERRADO',
+      closedOffline: true,
+      closedAt: { gte: new Date(Date.now() - 24 * 3_600_000) },
+    },
+    orderBy: { closedAt: 'desc' },
+    select: { id: true },
   });
 }
 

@@ -153,7 +153,11 @@ export async function todayBills(prisma: PrismaClient, branchId: string) {
       id: toApiId(b.id),
       occupancyId: toApiId(b.occupancyId),
       name: b.name,
-      where: b.occupancy.table ? `Mesa ${b.occupancy.table.name}` : 'Para llevar',
+      where: b.occupancy.table
+        ? `Mesa ${b.occupancy.table.name}`
+        : b.occupancy.paperNumber !== null && b.occupancy.customerName
+          ? b.occupancy.customerName
+          : 'Para llevar',
       status: b.status as PaidBillSummary['status'],
       folio: b.folio,
       total: b.total.toFixed(2),

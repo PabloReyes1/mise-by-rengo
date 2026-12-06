@@ -2,7 +2,7 @@
 import { join } from 'node:path';
 import { buildApp, type App, type BuildAppOptions } from './app.js';
 import { newDbId, toApiId } from './ids.js';
-import { hashSecret } from './secrets.js';
+import { hashSecret, hashToken, randomToken } from './secrets.js';
 import { seedClient } from './seed.js';
 import { resetDb, testPrisma } from './test-db.js';
 import { testEnv } from './test-helpers.js';
@@ -60,4 +60,30 @@ export async function createUser(
     },
   });
   return toApiId(id);
+}
+
+/**
+ * Equipo ya registrado, como si alguien hubiera entrado antes en él (SC-74). Al entrar, el tipo
+ * pasa a ser el del rol del usuario.
+ */
+export async function registerTestDevice(
+  type: 'WAITER' | 'CASH' | 'KDS' | 'ADMIN' = 'WAITER',
+  name = 'Equipo de prueba',
+): Promise<{ deviceId: string; deviceToken: string; branchId: string }> {
+  const branch = await prisma.branch.findFirstOrThrow();
+  const deviceToken = randomToken();
+  const id = newDbId();
+  const count = await prisma.device.count();
+  await prisma.device.create({
+    data: {
+      id,
+      branchId: branch.id,
+      name,
+      type,
+      deviceTokenHash: hashToken(deviceToken),
+      offlinePrefix: `T${count + 1}`,
+      platform: 'test',
+    },
+  });
+  return { deviceId: toApiId(id), deviceToken, branchId: toApiId(branch.id) };
 }

@@ -2,6 +2,9 @@
 // enviar la ronda (también sin conexión, desde el borrador) y se puede reimprimir por ronda.
 import type { FloorTable, Occupancy } from '@mise/shared/contracts/floor';
 import type { Order, OrderItem } from '@mise/shared/contracts/orders';
+import type { QrComanda } from '@mise/shared/contracts/sync';
+import { makeQrTexts } from '../../../core/offline/index.js';
+import { sessionStore } from '../../../core/session/index.js';
 import { formatDateTime, type Regional } from '../../../core/format/index.js';
 import {
   cancellationDocument,
@@ -9,7 +12,7 @@ import {
   type PrintDocument,
   type ComandaItem,
 } from '../../../core/print/index.js';
-import type { OrderDraft } from '../hooks/order-draft.js';
+import { isLocalOrder } from '../hooks/order-draft.js';
 
 /** "5 + 6 · Salón" para la comanda; null en para llevar. */
 export function comandaTable(occ: Occupancy, zones: { name: string; tables: FloorTable[] }[]) {
@@ -49,39 +52,99 @@ function common(ctx: Context) {
   };
 }
 
-/** Imprime la comanda de una ronda que ya está en el servidor. */
-export function printOrderComanda(order: Order, ctx: Context): void {
-  void ctx.print(
-    comandaDocument({
-      ...common(ctx),
-      folio: order.folio ?? order.tempFolio ?? 'SIN FOLIO',
-      tempFolio: order.folio ? order.tempFolio : null,
+/**
+ * Copia de la ronda para pasarla por QR a la pantalla de cocina sin conexión (Docs/09 §6.5).
+ * null si el dispositivo no está emparejado.
+ */
+export function comandaQrPayload(
+  order: Order,
+  ctx: Pick<Context, 'occupancy' | 'table'>,
+): QrComanda | null {
+  const device = sessionStore.getDevice();
+  if (!device) return null;
+  const items = order.items.filter((i) => i.status !== 'CANCELADO');
+  if (items.length === 0) return null;
+  return {
+    kind: 'K',
+    branchId: device.branchId,
+    deviceId: device.deviceId,
+    createdAt: new Date().toISOString(),
+    order: {
+      id: order.id,
+      occupancyId: order.occupancyId,
       roundNumber: order.roundNumber,
-      sentAt: formatDateTime(order.sentAt, ctx.regional),
-      items: order.items.filter((i) => i.status !== 'CANCELADO').map(fromItem),
-    }),
-  );
-}
-
-/** Sin conexión la ronda aún no tiene folio: se imprime desde el borrador que se envió. */
-export function printDraftComanda(draft: OrderDraft, roundNumber: number, ctx: Context): void {
-  void ctx.print(
-    comandaDocument({
-      ...common(ctx),
-      folio: 'SIN CONEXIÓN',
-      roundNumber,
-      sentAt: formatDateTime(new Date().toISOString(), ctx.regional),
-      items: draft.lines.map((l) => ({
-        quantity: l.quantity,
-        name: l.name,
-        modifiers: l.modifiers.map((m) => m.name),
-        components: (l.components ?? []).map((c) => ({
+      tempFolio: order.tempFolio,
+      table: ctx.table,
+      customerName: ctx.occupancy.customerName,
+      waiterName: ctx.occupancy.waiterName,
+      guests: ctx.occupancy.tableId ? ctx.occupancy.guests : null,
+      sentAt: order.sentAt,
+      items: items.map((i) => ({
+        id: i.id,
+        quantity: i.quantity,
+        name: i.productName,
+        modifiers: i.modifiers.map((m) => m.name),
+        components: i.components.map((c) => ({
           name: c.name,
           modifiers: c.modifiers.map((m) => m.name),
         })),
-        note: l.note || null,
+        note: i.note,
       })),
-    }),
+    },
+  };
+}
+
+/** Textos del QR de la ronda; null si no se pudo armar (sin llave todavía). */
+export async function comandaQrTexts(
+  order: Order,
+  ctx: Pick<Context, 'occupancy' | 'table'>,
+): Promise<string[] | null> {
+  const payload = comandaQrPayload(order, ctx);
+  if (!payload) return null;
+  try {
+    return await makeQrTexts(payload);
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Imprime la comanda de una ronda. Si solo existe en el celular (enviada sin conexión), lleva el
+ * folio temporal y, al pie, el QR para la pantalla de cocina (Docs/09 §6.5).
+ */
+export function printOrderComanda(order: Order, ctx: Context): void {
+  const local = isLocalOrder(order);
+  const doc = comandaDocument({
+    ...common(ctx),
+    folio: order.folio ?? order.tempFolio ?? 'SIN CONEXIÓN',
+    tempFolio: order.folio ? order.tempFolio : null,
+    roundNumber: order.roundNumber,
+    sentAt: formatDateTime(order.sentAt, ctx.regional),
+    items: order.items.filter((i) => i.status !== 'CANCELADO').map(fromItem),
+  });
+  if (!local) {
+    void ctx.print(doc);
+    return;
+  }
+  void comandaQrTexts(order, ctx).then((qrCodes) =>
+    ctx.print(
+      qrCodes
+        ? {
+            ...doc,
+            lines: [
+              ...doc.lines,
+              { kind: 'rule' },
+              {
+                kind: 'text',
+                text: 'SIN CONEXIÓN: escanea en la pantalla de cocina',
+                align: 'center',
+                bold: true,
+              },
+            ],
+            qrCodes,
+          }
+        : doc,
+    ),
   );
 }
 

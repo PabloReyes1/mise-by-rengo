@@ -35,6 +35,11 @@ export interface PrintDocument {
   openDrawer?: boolean;
   /** Logo arriba del ticket (plantilla con showLogo); solo en la impresión con el diálogo */
   logoUrl?: string;
+  /**
+   * Códigos QR al pie (traspaso sin conexión, Docs/09 §6.5), uno por parte. Solo en la impresión
+   * con el diálogo; el texto que los explica va en `lines`.
+   */
+  qrCodes?: string[];
 }
 
 /** Fila lista para imprimir: el texto ya cabe en el ancho de su tamaño de letra. */

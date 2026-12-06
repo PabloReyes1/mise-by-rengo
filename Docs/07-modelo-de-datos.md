@@ -180,9 +180,9 @@ erDiagram
 **`roles`**: id, name, description, max_discount_pct, max_discount_amount (los fija el gerente, S-05), is_system (no se puede borrar el de administrador).
 **`role_permissions`**: role_id, permission_code (catálogo en [03](03-actores-roles-permisos.md#3-catálogo-de-permisos); los códigos son del producto, no del cliente).
 **`user_roles`**: user_id, role_id. **`user_branches`**: user_id, branch_id.
-**`devices`**: id, branch_id, name, type (`WAITER`, `CASH`, `KDS`, `ADMIN`), device_token_hash, offline_prefix (ej. `M3`), platform (user agent resumido), last_seen_at, app_version, revoked_at.
+**`devices`**: se crea sola en el primer ingreso desde un navegador (SC-74). id, branch_id, name (`Equipo M3`, editable), type (`WAITER`, `CASH`, `KDS`, `ADMIN`; lo pone el rol de quien entró por última vez), device_token_hash, offline_prefix (ej. `M3`), platform (user agent resumido), last_seen_at, app_version, revoked_at.
 **`device_sessions`**: id, device_id, user_id, refresh_token_hash, expires_at, revoked_at, ip.
-**`pairing_codes`** (SC-02): id, branch_id, code_hash (sha256 del código de 6 dígitos, único), expires_at (10 min), used_at, created_by, created_at.
+**`pairing_codes`** (SC-02) — **sin uso desde 2026-12-06 (SC-74)**: ya no se empareja; la tabla se queda (las migraciones solo agregan, doc 06 "Eliminar algo") y se borra en una versión posterior. id, branch_id, code_hash (sha256 del código de 6 dígitos, único), expires_at (10 min), used_at, created_by, created_at.
 **`printers`**: id, branch_id, name, transport (`WEBUSB`, `WEBSERIAL`, `WEBBLUETOOTH`, `EPOS_LAN`, `QZ`), address (IP, nombre QZ o identificador USB vendor/product), paper_width, codepage, cut, drawer_kick boolean, active.
 **`device_printer_routes`**: device_id, doc_type, printer_id, mode (`DIRECT` / `DELEGATE`), copies.
 
@@ -221,6 +221,7 @@ Implementado en H1: `backend/prisma/schema/floor.prisma` y `billing.prisma` (mig
 | status | text | `ABIERTA`, `CERRADA`, `FUSIONADA`, `CANCELADA` |
 | merged_into_id | uuid FK occupancies null | Unir mesas |
 | owner_device_id | uuid FK devices | Dispositivo "a cargo" (offline) |
+| paper_number, paper_at | int null, timestamptz null | Captura de contingencia (Doc 09 §10.2): Nº del talonario (único por sucursal) y hora real del papel; van juntos. `opened_at`, el pedido y el cobro toman `paper_at` |
 | opened_at, closed_at | timestamptz | |
 | business_date | date | Día de negocio (zona horaria + corte) |
 | created_device_id, version | | |
@@ -237,6 +238,7 @@ Implementado en H1: `backend/prisma/schema/floor.prisma` y `billing.prisma` (mig
 | folio | text null | Definitivo, asignado por servidor (`C-000123`) |
 | temp_folio | text null | Temporal offline (`M3-0005`) |
 | status | text | `ENVIADO`, `EN_PREPARACION`, `LISTO`, `ENTREGADO`, `CANCELADO` |
+| source | text | `DEVICE` o `PAPER` (captura de contingencia: entra `ENTREGADO`, no va a cocina) |
 | sent_by | uuid FK users | |
 | sent_at, accepted_at, ready_at, delivered_at | timestamptz | Marcas de tiempo de los 3 tiempos |
 | accepted_by, ready_by, delivered_by | uuid FK users | |
@@ -328,9 +330,11 @@ Fórmulas: `costo = Σ cantidad_convertida × (1 + merma%) × costo_unitario`; `
 | reason_id, note | | |
 
 **`sync_operations`**: idempotency_key (PK, texto), device_id, op_type, entity_id, received_at, client_created_at, client_seq, status (`APLICADA`, `DUPLICADA`, `CONFLICTO`, `RECHAZADA`), result jsonb. *Implementada en H1 (migración `h1_sync_operations`, índice `(device_id, received_at)`): `result` guarda `{ statusCode, body }` de la respuesta para repetirla tal cual. `client_created_at` y `client_seq` se llenan desde H4 con `sync/push` (SC-35).*
-**`sync_conflicts`**: id, branch_id, type (`PAGO_DUPLICADO`, `CANCELACION_SOBRE_PAGADA`, `MESA_DOBLE`, `CORTE_DIFERENTE` (el esperado recalculado por el servidor no coincide con el del corte provisional), `ITEM_EN_CUENTA_PAGADA`, `PRECIO_CAMBIADO`, ...), entities jsonb, detail jsonb, status (`ABIERTO`, `RESUELTO`), resolution, resolved_by, resolved_at.
+**`sync_conflicts`**: id, branch_id, type (`PAGO_DUPLICADO`, `CANCELACION_SOBRE_PAGADA`, `MESA_DOBLE`, `CORTE_DIFERENTE` (el esperado recalculado por el servidor no coincide con el del corte provisional), `ITEM_EN_CUENTA_PAGADA`, `DIFERENCIA_DE_PAGO`, `PAGO_DUPLICADO`, `MESA_DOBLE`, `PRECIO_CAMBIADO`, `QR_SIN_ORIGEN` y `PASE_DOBLE` (doc 09 §6.5), ...), entities jsonb, detail jsonb, status (`ABIERTO`, `RESUELTO`), resolution (`ACEPTADO`, `DESCARTADO`), resolved_by, resolved_at. *Implementada en H4 (migración `sync_conflicts`) con además `device_id`, `dedupe_key` (único: la misma operación no crea dos conflictos), `note` y `created_at`.*
 **`folio_sequences`**: branch_id, doc_type (`ORDER`, `BILL`), last_value. Folio definitivo con `UPDATE ... RETURNING` en la transacción.
-**`connectivity_logs`**: id, device_id, offline_from, offline_to, duration_s, pending_ops_max, network_type, notes.
+**`connectivity_logs`**: id, device_id, offline_from, offline_to, duration_s, pending_ops_max, network_type, notes. *Implementada en H4 (migración `connectivity_logs`) con además `branch_id` y `received_at`; el `id` lo genera el dispositivo.*
+
+**`branches.offline_key_version`** (H4, migración `branch_offline_key`): versión de la llave que firma los QR entre dispositivos (doc 09 §6.5). Sube al dar de baja un dispositivo; la llave no se guarda, se deriva de `JWT_SECRET`.
 **`realtime_events`**: seq bigserial, branch_id, event, payload jsonb, at (retención 24 h).
 **`ai_queries`** (PA-032: **no** se guardan conversaciones ni respuestas): id, user_id, branch_scope, asked_at, question text (truncada a 300 caracteres), semantic_query jsonb (la consulta interpretada, para repetirla), rows_returned, tokens_in, tokens_out, cost_usd, latency_ms, flagged (fuera de alcance o bloqueada). Retención: 12 meses.
 **`ai_usage_monthly`**: month, questions, tokens_in, tokens_out, cost_usd (para el límite de 100 preguntas al mes, S-13).
@@ -358,6 +362,10 @@ Usadas por reportes y por el chatbot (rol de solo lectura). Detalle en [10-chatb
 | `semantic.ingredient_usage` | Insumo × día | business_date, branch, ingredient, unit, theoretical_qty, theoretical_cost |
 
 Las vistas **no** exponen nombres ni teléfonos de clientes, NIT ni datos de usuarios distintos al nombre del mesero.
+
+> **Implementado en H4 #24 (2026-11-30).** Cada vista es un archivo de `backend/sql/semantic/` (numerados en el orden en que se crean, todos `CREATE OR REPLACE`). **No son migraciones de Prisma:** las aplican `nuevo-cliente.sh` y `desplegar.sh` con `psql` (doc 13 §4 paso 5), y en desarrollo `pnpm --filter @mise/backend semantic` (también la preparación de las pruebas). `semantic.business_date(ts, branch)` y `semantic.local_time(ts, branch)` aplican la zona horaria de la sucursal (o la del restaurante) y `business_day_cutoff`. Además de las columnas de la tabla, las vistas traen los ids que los reportes usan para agrupar (`occupancy_id`, `product_id`, `waiter_id`…). `semantic.ingredient_usage` no es vista: el consumo teórico (RPT-050) se calcula en `reports/consumption.ts` porque las conversiones de unidades se encadenan (oz→g→kg), igual que en el costeo.
+>
+> `bills.total` de una cuenta pagada **incluye la propina** (ventas netas = `total − tip_amount`).
 
 ## 6. Índices principales
 

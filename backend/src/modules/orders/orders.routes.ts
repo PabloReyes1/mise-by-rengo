@@ -44,7 +44,10 @@ export const ordersRoutes: FastifyPluginCallbackZod = (app, _options, done) => {
       const b = await branch(req);
       const { order, created } = await sendOrder(prisma, b, req.body, actor(req));
       // Tiempo real (reasignado a Deniscito): la cocina y la sala se enteran del pedido nuevo
-      if (created) announce(app, b, EV.orderSent, ['kds', 'branch'], order);
+      // Una captura de papel ya se sirvió: no va a la cocina
+      const to =
+        order.status === 'ENTREGADO' ? ['branch' as const] : ['kds' as const, 'branch' as const];
+      if (created) announce(app, b, EV.orderSent, to, order);
       return reply.status(created ? 201 : 200).send(order);
     },
   );

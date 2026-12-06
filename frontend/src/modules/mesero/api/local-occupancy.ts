@@ -12,6 +12,8 @@ export interface LocalContext {
   branchId: string;
   waiterId: string;
   waiterName: string;
+  /** Este dispositivo: queda a cargo (Docs/09 §6.1) */
+  deviceId: string;
   now: Date;
 }
 
@@ -25,6 +27,7 @@ export function buildLocalOccupancy(req: OpenOccupancyRequest, ctx: LocalContext
     orderTypeCode: req.orderTypeCode,
     waiterId: req.waiterId ?? ctx.waiterId,
     waiterName: ctx.waiterName,
+    ownerDeviceId: ctx.deviceId,
     guests: req.guests,
     customerName: req.customerName ?? null,
     customerPhone: req.customerPhone ?? null,
