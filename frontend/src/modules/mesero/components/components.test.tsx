@@ -32,6 +32,7 @@ const occupancy = {
   guests: 3,
   openedAt: '2026-11-18T19:00:00Z',
   version: 0,
+  pendingTotal: '0.00',
 };
 
 describe('TableCard (RF-109): el estado nunca solo con color', () => {
