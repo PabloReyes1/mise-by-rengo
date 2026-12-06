@@ -131,6 +131,54 @@ Las impresoras térmicas son monocromas: la paleta no aplica a los impresos (doc
 2. **Contadores** (comensales, cantidad): `NumberStepper`, con − y + de 56 px **en el mismo lugar** donde se muestra el número (sin un botón "Cambiar" que abra otra ventana) y el número también se puede escribir.
 3. **Imágenes** (fotos de productos, logo, cualquier imagen nueva): siempre con `ImagePicker` de `core/ui`. **Toda imagen se comprime antes de subirla** (`compressImage`: lado mayor ≤ 1200 px, WebP) y el servidor la vuelve a procesar (WebP, 800 px, ≤ 150 KB, ADR-009). **No obliga a buscar un archivo:** se puede pegar del portapapeles (Ctrl+V o el botón "Pegar imagen"), arrastrar y soltar, o elegir un archivo (RENGO, 2026-11-23). **También al crear:** en un producto nuevo la foto se elige antes de guardarlo y se sube en cuanto el producto existe; si la subida falla, el editor queda sobre el producto ya creado para reintentar sin duplicarlo.
 
+## 6c. Guía de UX del POS (2026-12-06)
+
+Reglas para mesero, caja, cocina y administración. Salen de una revisión de las pantallas con datos de 30 días (seed `seed:demo`) y de cómo resuelven lo mismo Toast, Square for Restaurants, Lightspeed, Loyverse y Fudo (fuentes en doc 14 §0 y en el informe de investigación del 2026-12-06). Todo número aquí es un **valor por defecto** asumido (SC-76); los que dependen del restaurante son configuración.
+
+**Principios**
+1. **La tarea principal de cada pantalla va primero y arriba**: en caja, cobrar; en mesero, ver y abrir mesas; en cocina, el siguiente pedido. Lo secundario (movimientos, historial) va después o plegado.
+2. **Nunca solo color**: cada estado lleva ícono + texto (ya era regla, §4.1). El rojo `error` es solo para vencido o problema.
+3. **Tamaño táctil**: ≥ 48 px en todo control y 8 px entre controles; acciones principales ≥ 56 px; teclas de PIN ≥ 64 px; productos ≥ 72 px de alto en tablet y ≥ 56 px en celular.
+4. **Pocos toques**: agregar un producto sin modificadores = 1 toque; con un obligatorio = 2–3; enviar a cocina = 1 (sin confirmación: la cuenta visible es la revisión); cobrar en efectivo el monto exacto ≤ 3 toques desde la cuenta.
+5. **Celular primero para el mesero** (360–412 px, una mano: lo que se toca va en la mitad de abajo); **tablet/escritorio para caja, cocina y administración** (aprovechar el ancho con 2 columnas, no una tira centrada).
+6. **El tiempo se ve**: las mesas y los pedidos muestran cuánto llevan ("45 min"), no solo la hora en que empezaron.
+
+**Barra superior (todas las áreas)**
+- Nombre de quien usa el equipo visible también en celular (iniciales en un círculo si no cabe).
+- En equipos compartidos (caja, cocina, administración) el botón dice **"Cambiar usuario"**; en el celular del mesero, "Salir". Si quedan acciones sin enviar, avisa que se enviarán a su nombre (SC-75).
+- Al quedar **sin conexión**, una franja explica en una línea qué se puede hacer y qué no (como Toast): "Sin internet: puedes tomar pedidos y cobrar en efectivo; abrir turno y reportes esperan a que vuelva".
+
+**Mesero: mapa de mesas**
+- Filtro **"Mis mesas / Todas"** (por defecto "Todas" si es el único mesero en turno, "Mis mesas" si no), y zonas en pestañas arriba con su conteo.
+- Tarjeta ocupada: número grande, estado con ícono, **tiempo desde que se abrió** y **lo que falta cobrar** (`pendingTotal`). Aviso a los **60 min** y alerta a los **90 min** (ícono de reloj + texto, valores de Square como referencia, SC-76).
+- Libres con menos peso visual que las ocupadas (borde fino, sin relleno), para que lo que requiere atención resalte. "Lista para entregar" es el estado más visible (verde con campana).
+
+**Mesero: toma de pedido**
+- Categorías en chips con desplazamiento horizontal arriba (celular) o columna a la izquierda (tablet); **buscador siempre visible**.
+- La ronda en curso va en una **barra fija abajo** con cantidad y total, que se abre como hoja; en tablet, panel lateral fijo. "Enviar a cocina" es el único botón `primary` y solo se activa con ítems.
+- Modificadores obligatorios primero, con contador "Elige 1" y avance automático al completar; no se puede agregar un producto con obligatorios pendientes.
+- Agotado: tachado **y** etiqueta "Agotado". Notas con chips de las frecuentes.
+
+**Cobro (mesero y caja)**
+- Propina **sugerida 10 % preseleccionada**, con opciones 0 %, 10 %, 15 % y "Otro" (práctica de Guatemala: voluntaria, se puede quitar; DIACO). Solo si el restaurante tiene propina activa.
+- Efectivo rápido: **"Exacto"** y los siguientes billetes de quetzal sobre el total (Q50, Q100, Q200), y el **vuelto en grande**. Tarjeta: referencia de 4 dígitos opcional (el datáfono del banco no está integrado).
+- Dividir cuenta: además de mover ítems, **"Partes iguales"** (elige N) donde aplique.
+
+**Caja**
+- Dos columnas en ≥ 1024 px: **izquierda "Por cobrar"** (mesa, mesero, tiempo, **monto pendiente**, insignia "Pidió cuenta" primero), **derecha el turno** (resumen, retiro, depósito, corte) y movimientos.
+- "Pagadas hoy" plegada con buscador por folio o mesa. La sección de QR solo se destaca sin conexión; en línea es un botón.
+- Corte: conteo por denominación con total automático y diferencia con signo, ícono y texto ("Faltan Q25.00").
+
+**Cocina (KDS)**
+- Umbrales **5 y 10 min** (a tiempo / atención / atrasado), con texto ("Atrasado 12 min"); configurables más adelante.
+- Mesa o tipo en ≥ 28 px; ítems ≥ 20 px; modificadores con sangría; nota con ícono.
+- Barra **"Todo el día"**: cuántas unidades de cada producto hay pendientes entre todos los pedidos.
+- Marcar listo por pedido (un toque grande) o por ítem (tocar el ítem); "Recuperar" el último listo.
+
+**Administración y reportes**
+- Inicio del gerente: ventas de hoy contra el mismo día de la semana pasada, ticket promedio, cubiertos, mesas abiertas, cancelaciones y descuentos del día, efectivo esperado.
+- Tablas con encabezado fijo, cifras alineadas a la derecha y tabulares; estados vacíos con la acción siguiente ("Agrega tu primera categoría").
+
 ## 7. Preguntas de este documento
 | ID | Estado | Respuesta |
 |---|---|---|
