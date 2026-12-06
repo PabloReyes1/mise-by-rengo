@@ -88,6 +88,8 @@ export const pinCacheResponseSchema = z.object({
     z.object({
       id: idSchema,
       fullName: z.string(),
+      /** Para entrar con usuario + PIN sin conexión (cambio de usuario en la caja, Docs/09 §7) */
+      username: z.string(),
       pinHash: z.string(),
       permissions: z.array(z.string()),
     }),

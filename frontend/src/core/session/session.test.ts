@@ -64,7 +64,7 @@ describe('sessionStore', () => {
   it('al entrar guarda el equipo nuevo, y después conserva su token (SC-74)', () => {
     sessionStore.setLogin({ ...session, device });
     expect(sessionStore.getDevice()).toMatchObject(device);
-    expect(sessionStore.getSession()).toEqual(session);
+    expect(sessionStore.getSession()).toEqual({ ...session, obtainedAt: expect.any(Number) });
     // Siguiente ingreso en el mismo equipo: llega sin token y con el tipo del nuevo rol
     const { deviceToken: _omit, ...sinToken } = device;
     sessionStore.setLogin({ ...session, device: { ...sinToken, type: 'WAITER' } });

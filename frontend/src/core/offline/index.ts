@@ -30,6 +30,7 @@ import {
   type SendResult,
 } from './outbox.js';
 
+export { canEnterOffline, verifyOfflineLogin } from './pin-cache.js';
 export {
   backoffMs,
   createOutbox,
@@ -67,10 +68,11 @@ export function classify(error: unknown): SendResult {
 
 async function sendOverRest(op: OutboxOp): Promise<SendResult> {
   try {
+    const auth = await sessionStore.authorizationFor(op.userId);
     const data = await apiFetch(op.path, {
       method: op.method,
       body: op.body,
-      headers: { 'Idempotency-Key': op.idempotencyKey },
+      headers: { 'Idempotency-Key': op.idempotencyKey, ...(auth ? { Authorization: auth } : {}) },
     });
     return { ok: true, data };
   } catch (error) {
@@ -81,8 +83,11 @@ async function sendOverRest(op: OutboxOp): Promise<SendResult> {
 /** Varias acciones en un lote por POST /api/sync/push (Docs/09 §4.2 regla 4). */
 async function sendOverPush(ops: OutboxOp[]): Promise<(SendResult | null)[]> {
   try {
+    // Un lote es siempre de una sola persona (outbox.readyRun)
+    const auth = await sessionStore.authorizationFor(ops[0]?.userId ?? null);
     const { results } = await apiFetch<SyncPushResponse>('/sync/push', {
       method: 'POST',
+      ...(auth ? { headers: { Authorization: auth } } : {}),
       body: {
         operations: ops.map((op) => ({
           idempotencyKey: op.idempotencyKey,
@@ -150,6 +155,11 @@ function isOffline(): boolean {
   );
 }
 
+// Al salir, la sesión de quien todavía tiene acciones sin enviar se guarda para enviarlas a su nombre
+sessionStore.configurePendingCheck((userId) =>
+  outbox.getSnapshot().pending.some((o) => o.userId === userId),
+);
+
 configureOfflineAuthorization({
   offline: isOffline,
   users: offlineAuthorizers,
@@ -189,7 +199,10 @@ export function startOutbox(): void {
       void refreshOfflineKeys();
       void refreshPinCache();
       // Docs/09 §4.2 regla 7: primero se envía lo pendiente y después se trae lo que cambió
-      void outbox.retryNow().then(() => realtime.pull());
+      void sessionStore
+        .completeProvisional()
+        .then(() => outbox.retryNow())
+        .then(() => realtime.pull());
     }
   });
   window.addEventListener('online', () => void outbox.retryNow());

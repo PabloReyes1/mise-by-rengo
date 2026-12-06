@@ -1,10 +1,17 @@
 // Entrar (Docs/03 §6, SC-74): usuario + contraseña o usuario + PIN, en cualquier equipo y sin
 // código. El equipo se registra solo y la pantalla de inicio sale del rol de quien entra.
+// Sin conexión (Docs/09 §7, SC-75): en una caja o equipo de administración que ya tiene los PIN
+// guardados, se entra con usuario + PIN validado en el equipo; la sesión se completa al volver.
 import type { LoginResponse } from '@mise/shared/contracts/auth';
 import { useMutation } from '@tanstack/react-query';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router';
 import { ApiError, apiFetch } from '../../../core/api/index.js';
+import {
+  canEnterOffline,
+  useConnectivity,
+  verifyOfflineLogin,
+} from '../../../core/offline/index.js';
 import { homePathFor, sessionStore, useDevice } from '../../../core/session/index.js';
 import { Button, cx, NumericKeypad, TextInput } from '../../../core/ui/index.js';
 import { AuthLayout, FormError } from './AuthLayout.js';
@@ -15,8 +22,12 @@ const MODE_KEY = 'mise.login-mode';
 
 function errorText(error: unknown): string | null {
   if (!error) return null;
-  return error instanceof ApiError ? error.message : 'No se pudo iniciar sesión';
+  if (error instanceof ApiError) return error.message;
+  return error instanceof Error && error.message ? error.message : 'No se pudo iniciar sesión';
 }
+
+/** Lo que devuelve entrar: en línea, la respuesta del servidor; sin conexión, solo el área */
+type Entered = { online: LoginResponse } | { offline: true };
 
 function initialMode(): Mode {
   try {
@@ -34,30 +45,52 @@ export function LoginPage() {
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
   const [pin, setPin] = useState('');
+  const connectivity = useConnectivity();
+  const offline = connectivity === 'offline';
+  const [offlineReady, setOfflineReady] = useState(false);
+  useEffect(() => {
+    void canEnterOffline().then(setOfflineReady);
+  }, [device?.deviceId]);
+  // Sin conexión solo se puede entrar con PIN (la contraseña la valida el servidor)
+  const effectiveMode: Mode = offline && offlineReady ? 'pin' : mode;
 
   const login = useMutation({
-    mutationFn: () =>
-      apiFetch<LoginResponse>(mode === 'pin' ? '/auth/pin' : '/auth/login', {
-        method: 'POST',
-        body:
-          mode === 'pin'
-            ? { username: username.trim(), pin }
-            : { username: username.trim(), password },
-        skipRefresh: true,
-      }),
-    onSuccess: (response) => {
-      sessionStore.setLogin(response);
+    // Sin conexión también se intenta (se valida en el equipo, SC-75)
+    networkMode: 'always',
+    mutationFn: async (): Promise<Entered> => {
+      if (offline && offlineReady && device) {
+        const user = await verifyOfflineLogin(username, pin);
+        sessionStore.enterOffline(user, pin);
+        return { offline: true };
+      }
+      const response = await apiFetch<LoginResponse>(
+        effectiveMode === 'pin' ? '/auth/pin' : '/auth/login',
+        {
+          method: 'POST',
+          body:
+            effectiveMode === 'pin'
+              ? { username: username.trim(), pin }
+              : { username: username.trim(), password },
+          skipRefresh: true,
+        },
+      );
+      return { online: response };
+    },
+    onSuccess: (entered) => {
+      if ('online' in entered) sessionStore.setLogin(entered.online);
       try {
-        localStorage.setItem(MODE_KEY, mode);
+        localStorage.setItem(MODE_KEY, effectiveMode);
       } catch {
         // Sin almacenamiento solo se pierde la preferencia
       }
-      void navigate(homePathFor(response.device.type), { replace: true });
+      const type = 'online' in entered ? entered.online.device.type : device!.type;
+      void navigate(homePathFor(type), { replace: true });
     },
     onError: () => setPin(''),
   });
 
-  const ready = username.trim().length > 0 && (mode === 'pin' ? pin.length >= 4 : password !== '');
+  const ready =
+    username.trim().length > 0 && (effectiveMode === 'pin' ? pin.length >= 4 : password !== '');
 
   function choose(next: Mode) {
     setMode(next);
@@ -99,11 +132,14 @@ export function LoginPage() {
               key={value}
               type="button"
               role="radio"
-              aria-checked={mode === value}
+              aria-checked={effectiveMode === value}
               onClick={() => choose(value)}
+              disabled={offline && offlineReady && value === 'password'}
               className={cx(
                 'min-h-12 rounded-md text-base font-semibold transition-colors duration-150',
-                mode === value ? 'bg-primary text-white' : 'text-primary hover:bg-background',
+                effectiveMode === value
+                  ? 'bg-primary text-white'
+                  : 'text-primary hover:bg-background',
               )}
             >
               {label}
@@ -111,7 +147,7 @@ export function LoginPage() {
           ))}
         </div>
 
-        {mode === 'password' ? (
+        {effectiveMode === 'password' ? (
           <TextInput
             label="Contraseña"
             type="password"
@@ -123,6 +159,14 @@ export function LoginPage() {
           <NumericKeypad mode="pin" maxLength={6} value={pin} onChange={setPin} label="PIN" />
         )}
 
+        {offline && (
+          <p role="status" className="rounded-md bg-surface px-4 py-3 text-sm text-primary">
+            <strong className="font-semibold">Sin conexión.</strong>{' '}
+            {offlineReady
+              ? 'Entra con tu usuario y PIN; este equipo lo valida y se confirma al volver el internet.'
+              : 'Este equipo no tiene los PIN guardados: espera a que vuelva el internet o entra en la caja.'}
+          </p>
+        )}
         <FormError message={errorText(login.error)} />
         <Button type="submit" size="lg" fullWidth disabled={!ready} loading={login.isPending}>
           Entrar

@@ -142,7 +142,13 @@ export function createOutbox(options: OutboxOptions) {
     if (!sendBatch) return run;
     for (let j = from + 1; j < all.length && run.length < batchSize; j++) {
       const o = all[j]!;
-      if (o.status !== 'PENDING' || rejectedEntities.has(o.entityId) || o.nextAttemptAt > now()) {
+      // Un lote va con la sesión de una sola persona (cambio de usuario, Docs/09 §7)
+      if (
+        o.status !== 'PENDING' ||
+        o.userId !== run[0]!.userId ||
+        rejectedEntities.has(o.entityId) ||
+        o.nextAttemptAt > now()
+      ) {
         break;
       }
       run.push(o);
