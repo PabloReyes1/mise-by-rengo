@@ -313,5 +313,7 @@ Contraste: blanco sobre `primary` 6.83 ✅ · `primary` sobre `background` 6.83 
 | 4 · Uva y porcelana | 2 | Sí |
 | 5 · Cielo de medianoche | 1 | Sí |
 
+> **PA-057 resuelta (2026-12-06, SC-77):** con tonos derivados ◆ más claros los 3 temas que fallaban pasan todas las combinaciones de §4.1 y ya se pueden elegir. Piedra y rosa: `accent` #FBC6E0 y `warning` #ECD1A6. Carbón y oro: `accent` #B4A8A7. Cielo de medianoche: `accent` #C1D9DD y `warning` #ECD1A6. Los 6 temas están en `shared/domain/theme/themes.ts`.
+
 **Cuándo:** el sistema de temas se hace en la Semana 0 con Botanical Graphite; los 5 temas se agregan en H1 como datos, medio día cada uno. Antes de publicarlos se revisan las pantallas de mesero, caja y KDS con cada tema.
 
