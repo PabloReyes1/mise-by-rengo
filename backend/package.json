@@ -9,6 +9,7 @@
     "build": "prisma generate && tsc -p tsconfig.build.json",
     "start": "node dist/server.js",
     "seed": "tsx --conditions=@mise/source src/seed-cli.ts",
+    "seed:demo": "tsx --conditions=@mise/source src/demo-seed-cli.ts",
     "migrate": "prisma migrate deploy",
     "semantic": "tsx --conditions=@mise/source src/semantic-cli.ts"
   },
