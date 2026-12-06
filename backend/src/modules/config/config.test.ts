@@ -139,12 +139,12 @@ describe('PUT /api/config/settings (config.restaurant)', () => {
     expect(res.json().error.message).toMatch(/contraste/);
   });
 
-  it('rechaza un tema que no se puede elegir', async () => {
+  it('rechaza un tema que no existe', async () => {
     const res = await app.inject({
       method: 'PUT',
       url: '/api/config/settings',
       headers,
-      payload: { themeId: 'cielo-de-medianoche', settingsVersion: 1 },
+      payload: { themeId: 'tema-que-no-existe', settingsVersion: 1 },
     });
     expect(res.statusCode).toBe(400);
   });
