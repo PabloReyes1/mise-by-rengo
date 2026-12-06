@@ -24,7 +24,7 @@ import {
   type PublishInput,
 } from './realtime.service.js';
 
-export { REALTIME_EVENTS };
+export { REALTIME_EVENTS, missedEvents };
 export type { PublishInput };
 
 /**
