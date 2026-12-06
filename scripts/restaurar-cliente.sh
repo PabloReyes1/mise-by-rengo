@@ -91,8 +91,23 @@ fi
 
 URL="$(plain_url "$(client_env "$NOMBRE" DATABASE_URL)")"
 APP_ROLE="$(sed -E 's#^postgres(ql)?://([^:]+):.*#\2#' <<< "$URL")"
+RO_URL="$(client_env "$NOMBRE" DATABASE_URL_RO 2>/dev/null || true)"
+RO_ROLE="$(sed -nE 's#^postgres(ql)?://([^:]+):.*#\2#p' <<< "$RO_URL")"
 PM2="$(pm2_name "$NOMBRE")"
 load_monitor_env
+
+# Igual que nuevo-cliente.sh: pg_restore (sin --create) no trae los permisos de la base, así que
+# se vuelve a quitar CONNECT a PUBLIC (aislamiento entre clientes) y a dárselo al rol de solo lectura
+recrear_base() {
+  psql_admin -c "DROP DATABASE IF EXISTS \"$BASE\" WITH (FORCE)"
+  psql_admin -v db="$BASE" -v role_app="$APP_ROLE" <<'SQL'
+CREATE DATABASE :"db" OWNER :"role_app" ENCODING 'UTF8' TEMPLATE template0;
+REVOKE ALL ON DATABASE :"db" FROM PUBLIC;
+SQL
+  if [[ -n "$RO_ROLE" ]]; then
+    psql_admin -c "GRANT CONNECT ON DATABASE \"$BASE\" TO \"$RO_ROLE\""
+  fi
+}
 
 log "1/6 Deteniendo $PM2."
 as_service pm2 stop "$PM2" >/dev/null || warn "El proceso no estaba corriendo."
@@ -102,14 +117,12 @@ SEGURIDAD="$("$SCRIPTS/respaldo-cliente.sh" "$NOMBRE" --tipo manual --etiqueta a
   || { as_service pm2 start "$PM2" >/dev/null; die "No se pudo respaldar el estado actual; no se tocó la base."; }
 
 log "3/6 Recreando la base $BASE."
-psql_admin -c "DROP DATABASE \"$BASE\" WITH (FORCE)"
-psql_admin -c "CREATE DATABASE \"$BASE\" OWNER \"$APP_ROLE\""
+recrear_base
 
 log "4/6 Restaurando $DUMP."
 if ! sudo -u postgres pg_restore -d "$BASE" --exit-on-error < "$DUMP"; then
   warn "pg_restore falló: se vuelve al estado anterior ($SEGURIDAD)."
-  psql_admin -c "DROP DATABASE \"$BASE\" WITH (FORCE)"
-  psql_admin -c "CREATE DATABASE \"$BASE\" OWNER \"$APP_ROLE\""
+  recrear_base
   sudo -u postgres pg_restore -d "$BASE" --exit-on-error < "$SEGURIDAD"
   as_service pm2 start "$PM2" >/dev/null
   telegram "🔴 [RESTAURAR] $NOMBRE: falló la restauración de $(basename "$DUMP"); se volvió al estado anterior."
