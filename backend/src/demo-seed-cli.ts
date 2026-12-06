@@ -226,7 +226,7 @@ async function service(
   let t = start;
   const at = (plus: number) => {
     t += plus;
-    if (daysAgo > 0 || opts.stopAt) setClock(daysAgo, t);
+    setClock(daysAgo, t);
   };
   at(0);
   const guests = opts.table ? between(1, opts.table.capacity) : 1;
