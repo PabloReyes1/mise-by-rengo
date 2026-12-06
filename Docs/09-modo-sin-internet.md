@@ -113,6 +113,13 @@ El estado no se basa solo en `navigator.onLine` (poco fiable):
 - 🔑: `401 PIN_INVALID` no se reintenta, y una acción rechazada mientras la pantalla esperaba sale de la cola para que el reintento con la autorización no quede como dependiente (SC-45).
 - La barra superior muestra cuántas acciones están pendientes; el mapa de mesas lista las rechazadas con su motivo y "Entendido". Antes de cerrar la página con pendientes, el navegador pide confirmación (§9).
 
+### 4.2.2 Lotes (H4, implementado 2026-12-06)
+- Una acción sola sigue yendo a su ruta REST (respuesta inmediata). Cuando hay **varias listas** (por ejemplo al volver la conexión), la outbox las manda juntas, en orden, en lotes de hasta 50 por `POST /api/sync/push` (regla 4).
+- El servidor aplica cada acción **por dentro** con la misma ruta, sesión, permisos, 🔑 e `Idempotency-Key` que tendría sola: no hay reglas duplicadas. Responde por acción `APLICADA`, `DUPLICADA` (ya estaba hecha), `RECHAZADA` (negocio) o `REINTENTAR` (sesión, licencia, servidor); en la primera `REINTENTAR` se detiene y lo que sigue vuelve `NO_PROCESADA` para enviarse después en el mismo orden.
+- Cada acción lleva su `entityId`: si una del lote se rechaza, las siguientes sobre lo mismo vuelven `RECHAZADA` con `DEPENDENCY_REJECTED` sin aplicarse (regla 2).
+- Abrir turno (`POST /shifts`) no entra por lote (PA-042).
+- Regla 7: al volver la conexión, primero se vacía la outbox y después `GET /api/sync/pull?sinceSeq=` trae los eventos perdidos (los mismos que reenvía el socket, solo de las salas del dispositivo). Sirve cuando la API responde pero el socket todavía no conecta; los repetidos se descartan por `seq`, y si faltan eventos responde `resync` y la pantalla recarga todo.
+
 ### 4.3 Tipos de operaciones offline permitidas
 
 | Operación | Offline | Notas |

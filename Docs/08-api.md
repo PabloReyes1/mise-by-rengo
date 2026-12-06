@@ -222,8 +222,8 @@ La bitácora se consulta como el reporte RPT-043 (con filtros de usuario y acci�
 ### 2.11 Sincronización (modo sin internet)
 | Método | Ruta | Descripción | Permiso |
 |---|---|---|---|
-| POST | `/api/sync/push` | Lote ordenado de operaciones de la outbox (ver doc 09 §4) → resultado por operación. | Dispositivo |
-| GET | `/api/sync/pull?sinceSeq=` | Cambios desde el último `seq` (ocupaciones, pedidos, cuentas, estado de menú) | Dispositivo |
+| POST | `/api/sync/push` | `{ operations: [{ idempotencyKey, method, path, body?, entityId?, clientCreatedAt? }] }` (1 a 50, en orden; `path` sin `/api`) → `{ results: [{ idempotencyKey, result: APLICADA \| DUPLICADA \| RECHAZADA \| REINTENTAR \| NO_PROCESADA, statusCode, body }] }`. Cada acción se aplica con su ruta REST y las mismas reglas; no acepta `POST /shifts`, `/auth/*` ni `/sync/*` (doc 09 §4.2.2). **Implementado (H4)** | Dispositivo |
+| GET | `/api/sync/pull?sinceSeq=` | Eventos de tiempo real desde `sinceSeq`, de las salas del dispositivo → `{ resync, lastSeq, events }`. **Implementado (H4)** | Dispositivo |
 | POST | `/api/sync/connectivity-logs` | Registro de cortes de conexión | Dispositivo |
 | GET | `/api/sync/conflicts?status=ABIERTO` | Conflictos | `sync.resolve_conflicts` |
 | POST | `/api/sync/conflicts/:id/resolve` | `{ resolution: ACEPTADO \| DESCARTADO, note }` → 204 | `sync.resolve_conflicts` |
