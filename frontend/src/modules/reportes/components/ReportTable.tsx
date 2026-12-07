@@ -1,5 +1,6 @@
 // Tabla de un reporte: encabezado fijo, cifras a la derecha con números tabulares y la fila de
-// totales al pie. Las tablas anchas se desplazan de lado dentro de su caja (no toda la página).
+// totales al pie. La tabla se desplaza dentro de su caja (de lado y, si es larga, hacia abajo con el
+// encabezado y los totales fijos), para no perder de vista qué es cada columna (Docs/18 §6c).
 import type { ReportResult } from '@mise/shared/contracts/reports';
 import { useRegional } from '../../../core/config/index.js';
 import { cx } from '../../../core/ui/index.js';
@@ -9,14 +10,17 @@ export function ReportTable({ report }: { report: ReportResult }) {
   const regional = useRegional();
   if (report.rows.length === 0)
     return (
-      <p className="rounded-md bg-surface px-4 py-6 text-base text-secondary">
-        No hay datos en este periodo. Prueba con otro periodo o quita algún filtro.
-      </p>
+      <div className="flex flex-col items-center gap-1 rounded-md border border-dashed border-accent px-4 py-10 text-center">
+        <p className="text-lg font-bold">No hay datos en este periodo</p>
+        <p className="text-base text-secondary">
+          Prueba con un periodo más amplio o quita algún filtro.
+        </p>
+      </div>
     );
 
   const cell = (type: (typeof report.columns)[number]['type']) =>
     cx(
-      'px-3 py-2 align-top',
+      'px-3 py-2.5 align-top',
       isNumeric(type)
         ? 'text-right tabular-nums whitespace-nowrap'
         : type === 'date' || type === 'datetime'
@@ -25,13 +29,22 @@ export function ReportTable({ report }: { report: ReportResult }) {
     );
 
   return (
-    <div className="overflow-x-auto rounded-md border border-surface">
+    <div
+      tabIndex={0}
+      role="region"
+      aria-label={`Tabla: ${report.title}`}
+      className="max-h-[70dvh] overflow-auto rounded-md border border-accent focus-visible:outline-2 focus-visible:outline-secondary"
+    >
       <table className="w-full border-collapse text-sm">
         <caption className="sr-only">{report.title}</caption>
-        <thead className="sticky top-0 bg-surface">
+        <thead className="sticky top-0 z-10 bg-surface shadow-[0_1px_0_var(--color-accent)]">
           <tr>
             {report.columns.map((c) => (
-              <th key={c.key} scope="col" className={cx(cell(c.type), 'font-semibold')}>
+              <th
+                key={c.key}
+                scope="col"
+                className={cx(cell(c.type), 'font-semibold whitespace-nowrap')}
+              >
                 {c.label}
               </th>
             ))}
@@ -39,7 +52,7 @@ export function ReportTable({ report }: { report: ReportResult }) {
         </thead>
         <tbody className="divide-y divide-surface">
           {report.rows.map((row, i) => (
-            <tr key={i} className="hover:bg-surface/50">
+            <tr key={i} className="even:bg-surface/40 hover:bg-surface">
               {report.columns.map((c) => (
                 <td key={c.key} className={cell(c.type)}>
                   {formatCell(c.type, row[c.key] ?? null, regional)}
@@ -49,7 +62,7 @@ export function ReportTable({ report }: { report: ReportResult }) {
           ))}
         </tbody>
         {report.totals && (
-          <tfoot className="border-t-2 border-primary font-bold">
+          <tfoot className="sticky bottom-0 bg-background font-bold shadow-[0_-2px_0_var(--color-primary)]">
             <tr>
               {report.columns.map((c, i) => {
                 const v = report.totals![c.key] ?? null;
