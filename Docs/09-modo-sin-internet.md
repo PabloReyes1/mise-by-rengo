@@ -135,7 +135,7 @@ El estado no se basa solo en `navigator.onLine` (poco fiable):
 | Corte de caja | ✅ **provisional** (PA-042) | El turno queda `CERRADO_PROVISIONAL` con el esperado calculado con lo que conoce el dispositivo. Al sincronizar, el servidor recalcula el esperado con las operaciones de todos los dispositivos y cierra el turno (`CERRADO`). Si el esperado cambia, se crea el conflicto `CORTE_DIFERENTE` y el gerente lo revisa. El recibo de corte offline dice "PROVISIONAL — sin sincronizar". *Implementado (H4): el esperado del dispositivo = fondo + cobros en efectivo que ya veía + efectivo de pre-cuentas cobradas por QR sin subir + depósitos − retiros − reversos (también los guardados sin conexión). Sin conexión el comentario se pide si hay cualquier diferencia. Un cobro en efectivo por QR que sube después del corte se anota en ese turno, se recalcula y, si ya cuadra, el conflicto se resuelve solo* |
 | Marcar entregado | ✅ | |
 | KDS: aceptar/listo | ✅ sobre pedidos que ya tenía o que escaneó por QR | No recibe nuevos por sí solo (§6.5) |
-| Mostrar o escanear un QR (comanda, pre-cuenta, pase de mesa) | ✅ | §6.5 |
+| Mostrar o escanear un QR (comanda, pre-cuenta) | ✅ | §6.5 |
 | Marcar agotado | ✅ local | Solo afecta ese dispositivo hasta sincronizar |
 
 ### 4.4 Operaciones bloqueadas sin conexión
@@ -201,7 +201,7 @@ Caso común: la mesa la abrió el celular del mesero, pero se cobra en caja.
 | Pre-cuenta cobrada por QR con ítems agregados después (§6.2) | Ítems de la cuenta que no venían en el QR | Pasan a una cuenta nueva "Pendiente — conflicto" y se cobra lo de la pre-cuenta | Sí (`ITEM_EN_CUENTA_PAGADA`): cobrar o cancelar esa cuenta |
 | Pre-cuenta cobrada por QR por otro monto | Lo cobrado ≠ total de la cuenta | Se registra el cobro como se hizo | Sí (`DIFERENCIA_DE_PAGO`) |
 | Pre-cuenta cobrada por QR en una cuenta que ya estaba pagada | Cuenta `PAGADA` | Nada (el cobro queda en el conflicto) | Sí (`PAGO_DUPLICADO`): devolver o anotar como sobrante |
-| El dispositivo que pasó una mesa por QR la siguió modificando (§6.5, uso 3) | `seq` posterior al `occupancy.handoff` | Se aplican los cambios del que la recibió; los del otro quedan en espera | Sí (`PASE_DOBLE`) |
+| *(Fase 2, solo si se hace el uso 3 de §6.5)* El dispositivo que pasó una mesa por QR la siguió modificando | `seq` posterior al `occupancy.handoff` | Se aplican los cambios del que la recibió; los del otro quedan en espera | Sí (`PASE_DOBLE`) |
 
 ### 6.4 Pantalla de revisión de conflictos (gerente)
 > **Implementado (H4, 2026-11-30):** Administración › **Conflictos** (`/admin/conflictos`, permiso `sync.resolve_conflicts`), con insignia del número abierto en el menú. Pestañas "Por revisar" y "Resueltos"; cada conflicto trae una frase de qué pasó y una sugerencia. Resolver pide escribir qué se hizo y elegir "Marcar revisado" (`ACEPTADO`) o "Descartar"; no cambia datos solo: el gerente cobra, devuelve o captura desde las pantallas de siempre. Queda en la bitácora (`sync.conflict_resolved`).
@@ -214,7 +214,7 @@ Caso común: la mesa la abrió el celular del mesero, pero se cobra en caja.
 
 ### 6.5 Traspaso por QR entre dispositivos (sin red entre ellos)
 
-> **Aprobado (2026-11-30) e implementado en H4** (diseño conjunto de "KDS sin conexión" y #23; PA-059). Usos 1 y 2; el uso 3 (pasar la mesa) queda pendiente.
+> **Aprobado (2026-11-30) e implementado en H4** (diseño conjunto de "KDS sin conexión" y #23; PA-059). Usos 1 y 2; el uso 3 (pasar la mesa) **queda fuera del MVP** (SC-78, 2026-12-06).
 
 **Por qué QR y no Bluetooth ni red local.** Mise es una PWA: el navegador solo se conecta *a* un aparato Bluetooth (impresora, lector), no deja que dos celulares se conecten entre sí, y Safari en iPhone y iPad no tiene Web Bluetooth. Una red local entre dispositivos necesitaría un servidor en el restaurante (descartado, ADR-005). La cámara funciona en todos los dispositivos y no toca la impresión (ADR-003: diálogo del sistema).
 
@@ -224,7 +224,7 @@ Caso común: la mesa la abrió el celular del mesero, pero se cobra en caja.
 |---|---|---|---|---|
 | **1. Comanda → cocina** | Mesero o caja, al enviar sin conexión: el diálogo "Ronda N para cocina" se abre solo, y la ronda "Sin enviar" tiene el botón **Mostrar a cocina**. La comanda impresa lleva el mismo QR al pie | KDS: **Escanear comanda** (en el aviso rojo de sin conexión y en la barra) | El pedido entra con la etiqueta **"POR QR: aún no llega del servidor"**, el folio temporal y el sonido de pedido nuevo. Cocina lo acepta, marca ítems o el pedido listo, y eso se guarda en la copia | Cuando el original aparece en la cola del servidor, el KDS envía lo que hizo (aceptar, ítems listos, listo) por su outbox y borra la copia. Si en el servidor ya va más adelante, no envía nada de eso |
 | **2. Pre-cuenta → caja** (§6.2) | Mesero, al imprimir la pre-cuenta sin conexión: el diálogo "Pre-cuenta de … para caja" y el QR al pie del papel | Caja: **Cobrar pre-cuenta** (sección "Pre-cuentas por QR", con turno abierto) | Muestra los ítems y el total, se elige el método (efectivo con cambio, o referencia), se imprime un recibo "SIN CONEXIÓN" y el cobro queda "Por subir" | Cuando la cuenta **y todos los ítems de la pre-cuenta** están en el servidor, envía `POST /api/bills/:id/pay` con `fromQr`. Si los ítems no han llegado, espera (el servidor también lo rechaza con `QR_ITEMS_PENDING`); si no, cerraría la cuenta sin ellos |
-| **3. Pasar la mesa a otro dispositivo** | — | — | **Pendiente** (PA-059): agrega el conflicto `PASE_DOBLE` | — |
+| **3. Pasar la mesa a otro dispositivo** | — | — | **Fuera del MVP** (SC-78): se reevalúa en Fase 2 | — |
 
 **Contenido del QR** (`frontend/src/core/offline/qr`, contrato en `shared/contracts/sync`).
 - Texto `MISE1:<tipo>:<grupo>:<parte>/<total>:<datos>`. `tipo`: `K` comanda, `P` pre-cuenta. `grupo`: 4 caracteres al azar para no mezclar partes de dos QR.
