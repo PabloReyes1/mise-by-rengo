@@ -161,7 +161,7 @@ Reglas para mesero, caja, cocina y administración. Salen de una revisión de la
 
 **Cobro (mesero y caja)**
 - Propina **sugerida 10 % preseleccionada**, con opciones 0 %, 10 %, 15 % y "Otro" (práctica de Guatemala: voluntaria, se puede quitar; DIACO). Solo si el restaurante tiene propina activa.
-- Efectivo rápido: **"Exacto"** y los siguientes billetes de quetzal sobre el total (Q50, Q100, Q200), y el **vuelto en grande**. Tarjeta: referencia de 4 dígitos opcional (el datáfono del banco no está integrado).
+- Efectivo: se **escribe lo recibido** (sin botones de billetes: decisión de RENGO del 2026-11-23, Docs/05, que manda sobre la práctica de Toast) con un botón **"Exacto"** al lado, y el **vuelto en grande**. Tarjeta: referencia de 4 dígitos opcional (el datáfono del banco no está integrado).
 - Dividir cuenta: además de mover ítems, **"Partes iguales"** (elige N) donde aplique.
 
 **Caja**
@@ -175,8 +175,10 @@ Reglas para mesero, caja, cocina y administración. Salen de una revisión de la
 - Barra **"Todo el día"**: cuántas unidades de cada producto hay pendientes entre todos los pedidos.
 - Marcar listo por pedido (un toque grande) o por ítem (tocar el ítem); "Recuperar" el último listo.
 
+**Cómo quedó (2026-12-06):** mesero con filtro "Mis mesas / Todas" (empieza en "Mis mesas" si hay otro mesero con mesas), tarjetas con tiempo (reloj; ⏳ a los 60 min; ⚠ "DEMORA" a los 90 min) y monto pendiente, libres con borde punteado; pedido con buscador fijo que ignora acentos, chips de categoría (columna en ≥ 1024 px), barra fija de la ronda que se abre como hoja y "Enviar a cocina" sin ventana de revisión; opciones con obligatorios primero y avance al siguiente grupo (no se cierra sola para no perder cantidad y nota); notas rápidas "Sin cebolla", "Sin chile", "Sin hielo", "Aparte", "Para llevar" (SC-79). Caja en dos columnas con "Pidió cuenta" primero y "Pagadas hoy" plegada con buscador; corte con billetes y monedas por grupo y diferencia fija abajo. Entrar en una tarjeta compacta con el logo o las iniciales del restaurante. Cocina en una cuadrícula a todo el ancho (más viejo primero), columna "Todo el día" y "Listos para entregar", tocar un ítem lo marca listo y "Recuperar último". Inicio del gerente con ventas, ticket promedio, cubiertos y órdenes contra el mismo día de la semana pasada (el efectivo esperado se ve en Caja). Administración con encabezado y estado vacío comunes (`admin/components/AdminPage.tsx`).
+
 **Administración y reportes**
-- Inicio del gerente: ventas de hoy contra el mismo día de la semana pasada, ticket promedio, cubiertos, mesas abiertas, cancelaciones y descuentos del día, efectivo esperado.
+- Inicio del gerente: ventas de hoy contra el mismo día de la semana pasada, ticket promedio, cubiertos, mesas abiertas, cancelaciones y descuentos del día (el efectivo esperado se ve en Caja, donde se usa).
 - Tablas con encabezado fijo, cifras alineadas a la derecha y tabulares; estados vacíos con la acción siguiente ("Agrega tu primera categoría").
 
 ## 7. Preguntas de este documento
