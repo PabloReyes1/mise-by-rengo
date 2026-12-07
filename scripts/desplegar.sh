@@ -44,7 +44,8 @@ load_monitor_env
 
 DEPLOYS_LOG="$MISE_ROOT/deploys.log"
 BUILD_ROOT="$MISE_ROOT/build"
-DISTS=(backend/dist frontend/dist)
+# shared/dist también: el backend importa @mise/shared desde app/shared/dist (enlace del workspace)
+DISTS=(shared/dist backend/dist frontend/dist)
 OPERADOR="${SUDO_USER:-root}"
 
 # Un despliegue a la vez
@@ -116,7 +117,8 @@ fi
 # --- 3. Dependencias en un worktree aparte ----------------------------------------
 BUILD="$BUILD_ROOT/$VERSION"
 log "3/11 Preparando $BUILD."
-as_service mkdir -p "$BUILD_ROOT"
+# /opt/mise es de root (Docs/13 §1): la carpeta la crea root y se la da a mise
+install -d -o "$SERVICE_USER" -g "$SERVICE_USER" -m 755 "$BUILD_ROOT"
 git_app worktree remove --force "$BUILD" >/dev/null 2>&1 || true
 git_app worktree add --detach --force "$BUILD" "$NEW" >/dev/null
 limpiar_build() { git_app worktree remove --force "$BUILD" >/dev/null 2>&1 || true; }

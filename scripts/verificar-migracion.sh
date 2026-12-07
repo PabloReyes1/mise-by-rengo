@@ -20,6 +20,10 @@ usage() { sed -n '2,13p' "$0" | sed 's/^# \{0,1\}//'; exit "${1:-0}"; }
 [[ $# -ge 1 ]] || usage 1
 
 REPO="${REPO:-$APP_DIR}"
+HASTA=""
+# app/ es de mise y desplegar.sh corre esto como root: sin safe.directory, git se niega
+# ("dubious ownership") y el diff saldría vacío
+git_repo() { git -c safe.directory="$REPO" -C "$REPO" "$@"; }
 if [[ "$1" == "--archivos" ]]; then
   shift
   FILES=("$@")
@@ -27,9 +31,14 @@ else
   [[ "$1" == -h || "$1" == --help ]] && usage 0
   DESDE="$1"
   HASTA="${2:-HEAD}"
-  mapfile -t FILES < <(git -C "$REPO" diff --name-only --diff-filter=AM "$DESDE" "$HASTA" -- 'backend/prisma/migrations/*/migration.sql' | sed "s#^#$REPO/#")
+  # Una referencia mala no puede pasar como "sin migraciones nuevas"
+  for ref in "$DESDE" "$HASTA"; do
+    git_repo rev-parse -q --verify "$ref^{commit}" >/dev/null || die "No existe el commit '$ref' en $REPO."
+  done
+  # Rutas del repositorio: el contenido se lee de <commit-nuevo>, no de la copia de trabajo
+  mapfile -t FILES < <(git_repo diff --name-only --diff-filter=AM "$DESDE" "$HASTA" -- 'backend/prisma/migrations/*/migration.sql')
   # Una migración ya aplicada no se edita: Prisma la rechaza en las bases de los clientes
-  mapfile -t EDITADAS < <(git -C "$REPO" diff --name-only --diff-filter=MD "$DESDE" "$HASTA" -- 'backend/prisma/migrations/*/migration.sql')
+  mapfile -t EDITADAS < <(git_repo diff --name-only --diff-filter=MD "$DESDE" "$HASTA" -- 'backend/prisma/migrations/*/migration.sql')
   if [[ ${#EDITADAS[@]} -gt 0 ]]; then
     warn "Migraciones ya publicadas que cambiaron o se borraron: ${EDITADAS[*]}"
     exit 1
@@ -44,8 +53,11 @@ fi
 # Patrones prohibidos (sin distinguir mayúsculas), sobre las líneas sin comentarios
 PROHIBIDO='(^|[^a-z_])(drop[[:space:]]+(table|column|schema|type|view|index|constraint|default)|rename[[:space:]]+(to|column|constraint)|alter[[:space:]]+column[[:space:]]+[^[:space:]]+[[:space:]]+(set[[:space:]]+data[[:space:]]+)?type)|^[[:space:]]*truncate[[:space:]]'
 MAL=0
+contenido() {
+  if [[ -n "$HASTA" ]]; then git_repo show "$HASTA:$1"; else cat -- "$1"; fi
+}
 for f in "${FILES[@]}"; do
-  [[ -f "$f" ]] || continue
+  [[ -n "$HASTA" || -f "$f" ]] || die "No existe el archivo $f."
   n=0
   while IFS= read -r linea; do
     n=$((n + 1))
@@ -62,7 +74,7 @@ for f in "${FILES[@]}"; do
       warn "$f:$n columna nueva NOT NULL sin DEFAULT (falla con filas existentes): ${linea}"
       MAL=1
     fi
-  done < "$f"
+  done < <(contenido "$f")
 done
 
 if [[ $MAL -ne 0 ]]; then

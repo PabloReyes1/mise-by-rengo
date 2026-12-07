@@ -4,8 +4,9 @@
 // espera exponencial (regla 3); un error de negocio marca la acción RECHAZADA y deja seguir a las
 // demás, salvo las que dependen de ella (mismo entityId).
 //
-// H1: cada acción va a su propia ruta REST con `Idempotency-Key`. En H4 se envían en lotes por
-// POST /api/sync/push (regla 4) sin cambiar a quien encola.
+// Una acción sola va a su propia ruta REST con `Idempotency-Key`. Si hay varias listas (por ejemplo
+// al volver la conexión), se envían en lotes de hasta 50 por POST /api/sync/push (regla 4), sin
+// cambiar a quien encola.
 
 export type OutboxStatus = 'PENDING' | 'REJECTED';
 
@@ -63,6 +64,13 @@ export type SendResult =
 export interface OutboxOptions {
   store: OutboxStore;
   send: (op: OutboxOp) => Promise<SendResult>;
+  /**
+   * Envía varias en un lote, en orden. Un resultado por acción; `null` = no se procesó (el lote
+   * se detuvo antes en una falla pasajera). Sin esta opción, todas van una por una.
+   */
+  sendBatch?: (ops: OutboxOp[]) => Promise<(SendResult | null)[]>;
+  /** Máximo por lote (50, Docs/09 §4.2 regla 4) */
+  batchSize?: number;
   now?: () => number;
   random?: () => number;
   /** Programa el siguiente intento (setTimeout en la app; controlado en las pruebas) */
@@ -94,7 +102,8 @@ export class OutboxRejectedError extends Error {
 }
 
 export function createOutbox(options: OutboxOptions) {
-  const { store, send } = options;
+  const { store, send, sendBatch } = options;
+  const batchSize = options.batchSize ?? 50;
   const now = options.now ?? Date.now;
   const random = options.random ?? Math.random;
   const schedule =
@@ -127,12 +136,36 @@ export function createOutbox(options: OutboxOptions) {
     waiters.delete(op.seq);
   }
 
+  /** Las listas para enviar desde `all[from]`, juntas y en orden (hasta batchSize). */
+  function readyRun(all: OutboxOp[], from: number, rejectedEntities: Set<string>): OutboxOp[] {
+    const run = [all[from]!];
+    if (!sendBatch) return run;
+    for (let j = from + 1; j < all.length && run.length < batchSize; j++) {
+      const o = all[j]!;
+      // Un lote va con la sesión de una sola persona (cambio de usuario, Docs/09 §7)
+      if (
+        o.status !== 'PENDING' ||
+        o.userId !== run[0]!.userId ||
+        rejectedEntities.has(o.entityId) ||
+        o.nextAttemptAt > now()
+      ) {
+        break;
+      }
+      run.push(o);
+    }
+    return run;
+  }
+
   /** Una pasada por la cola, en orden. Devuelve si quedó esperando la red. */
   async function pass(): Promise<boolean> {
     const rejectedEntities = new Set<string>();
-    for (const op of await store.list()) {
+    const all = await store.list();
+    let i = 0;
+    while (i < all.length) {
+      const op = all[i]!;
       if (op.status === 'REJECTED') {
         rejectedEntities.add(op.entityId);
+        i++;
         continue;
       }
       if (rejectedEntities.has(op.entityId)) {
@@ -140,31 +173,43 @@ export function createOutbox(options: OutboxOptions) {
           code: 'DEPENDENCY_REJECTED',
           message: 'No se envió porque una acción anterior sobre lo mismo fue rechazada',
         });
+        i++;
         continue;
       }
       if (op.nextAttemptAt > now()) {
         armTimer(op.nextAttemptAt - now());
         return true;
       }
-      const result = await send(op);
-      if (result.ok) {
-        await store.remove(op.seq);
-        waiters.get(op.seq)?.resolve(result.data);
-        waiters.delete(op.seq);
-      } else if (result.retry) {
-        const attempts = op.attempts + 1;
-        const wait = backoffMs(attempts, random);
-        await store.update(op.seq, {
-          attempts,
-          lastError: result.error,
-          nextAttemptAt: now() + wait,
-        });
-        armTimer(wait);
-        return true; // bloquea las siguientes (regla 2)
-      } else {
-        rejectedEntities.add(op.entityId);
-        await reject(op, result.error);
+      const run = readyRun(all, i, rejectedEntities);
+      const results = run.length > 1 && sendBatch ? await sendBatch(run) : [await send(op)];
+      for (let k = 0; k < run.length; k++) {
+        const o = run[k]!;
+        const result = results[k] ?? null;
+        if (result === null) {
+          // No se procesó (el lote se detuvo antes): se reintenta desde aquí después
+          armTimer(backoffMs(1, random));
+          return true;
+        }
+        if (result.ok) {
+          await store.remove(o.seq);
+          waiters.get(o.seq)?.resolve(result.data);
+          waiters.delete(o.seq);
+        } else if (result.retry) {
+          const attempts = o.attempts + 1;
+          const wait = backoffMs(attempts, random);
+          await store.update(o.seq, {
+            attempts,
+            lastError: result.error,
+            nextAttemptAt: now() + wait,
+          });
+          armTimer(wait);
+          return true; // bloquea las siguientes (regla 2)
+        } else {
+          rejectedEntities.add(o.entityId);
+          await reject(o, result.error);
+        }
       }
+      i += run.length;
     }
     return false;
   }

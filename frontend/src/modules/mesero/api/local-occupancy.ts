@@ -38,7 +38,9 @@ export function buildLocalOccupancy(req: OpenOccupancyRequest, ctx: LocalContext
     // Aproximado (el servidor usa zona horaria y hora de corte, ADR-011); se corrige al sincronizar
     businessDate: openedAt.slice(0, 10),
     version: 0,
-    bills: req.billId ? [{ id: req.billId, name: 'Cuenta 1', status: 'ABIERTA', version: 0 }] : [],
+    bills: req.billId
+      ? [{ id: req.billId, name: 'Cuenta 1', status: 'ABIERTA', version: 0, total: '0.00' }]
+      : [],
     mergedTables: [],
   };
 }
@@ -97,6 +99,7 @@ export function cacheLocalOccupancy(
                       guests: occ.guests,
                       openedAt: occ.openedAt,
                       version: occ.version,
+                      pendingTotal: '0.00',
                     },
                   }
                 : t,

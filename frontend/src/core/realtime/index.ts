@@ -10,6 +10,8 @@ import {
 } from '@mise/shared/contracts/realtime';
 import { useEffect, useRef, useSyncExternalStore } from 'react';
 import { io, type Socket } from 'socket.io-client';
+import type { SyncPullResponse } from '@mise/shared/contracts/sync';
+import { apiFetch } from '../api/index.js';
 import { sessionStore } from '../session/index.js';
 
 export { REALTIME_EVENTS };
@@ -87,6 +89,37 @@ function createRealtime() {
           });
         }
       });
+    },
+    /**
+     * Trae por REST los eventos perdidos desde el último seq (GET /api/sync/pull). Sirve cuando
+     * vuelve la API antes que el socket; lo repetido se descarta por seq.
+     */
+    async pull(): Promise<void> {
+      const deviceId = sessionStore.getDevice()?.deviceId;
+      if (!deviceId || !sessionStore.getSession()) return;
+      const since = readSeq(deviceId);
+      if (since === undefined) return;
+      try {
+        const res = await apiFetch<SyncPullResponse>(`/sync/pull?sinceSeq=${since}`);
+        if (res.resync) {
+          localStorage.setItem(seqKey(deviceId), String(res.lastSeq));
+          listeners.forEach((l) =>
+            l({
+              seq: since,
+              event: REALTIME_EVENTS.resyncRequired,
+              at: new Date().toISOString(),
+              branchId: '',
+              data: null,
+            }),
+          );
+          return;
+        }
+        for (const e of res.events) {
+          if (e.seq > (readSeq(deviceId) ?? 0)) deliver(e);
+        }
+      } catch {
+        // Sin conexión todavía: el socket o el siguiente regreso de la red lo traerá
+      }
     },
     isConnected: () => connected,
     subscribe(listener: Listener) {

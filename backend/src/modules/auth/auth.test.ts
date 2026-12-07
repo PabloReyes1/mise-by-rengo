@@ -357,6 +357,7 @@ describe('🔑 sin conexión: pin_cache (Docs/09 §7)', () => {
     });
     expect(res.statusCode).toBe(200);
     const ana = res.json().users.find((u: { fullName: string }) => u.fullName === 'ana');
+    expect(ana.username).toBe('ana');
     expect(ana.pinHash).toMatch(/^\$argon2id\$/);
     expect(await verifySecret(ana.pinHash, '1234')).toBe(true);
     expect(ana.permissions).toContain('order.create');

@@ -12,7 +12,7 @@
 mise-by-rengo/
 ├── .github/workflows/    CI de GitHub Actions (ci.yml)
 ├── .impeccable/          Configuración de la revisión de diseño de la skill impeccable
-├── Docs/                 Documentación (manda sobre el código)
+├── Docs/                 Documentación (manda sobre el código); Docs/img/manual/ = capturas del manual (doc 20)
 ├── backend/              API Fastify + Prisma (un proceso por cliente)
 ├── frontend/             PWA React (una sola compilación para todos los clientes)
 ├── shared/               Código usado por backend y frontend: contratos y dominio
@@ -213,7 +213,8 @@ shared/
 
 | Carpeta | Contenido |
 |---|---|
-| `scripts/` | `comun.sh` (funciones que cargan los demás), `nuevo-cliente.sh`, `desplegar.sh`, `respaldo.sh`, `respaldo-cliente.sh`, `restaurar-cliente.sh`, `prueba-restauracion.sh`, `monitor.sh`, `probar-respaldos-docker.sh` (prueba local), `suspender-cliente.sh`, `reactivar-cliente.sh`, `baja-cliente.sh`, `licencia.sh`, `listar-clientes.sh`, `verificar-migracion.sh` (doc 13) |
+| `scripts/` | `comun.sh` (funciones que cargan los demás), `nuevo-cliente.sh`, `desplegar.sh`, `respaldo.sh`, `respaldo-cliente.sh`, `restaurar-cliente.sh`, `prueba-restauracion.sh`, `monitor.sh`, `probar-respaldos-docker.sh` y `probar-staging-docker.sh` (pruebas locales en Docker), `suspender-cliente.sh`, `reactivar-cliente.sh`, `baja-cliente.sh`, `licencia.sh`, `listar-clientes.sh`, `verificar-migracion.sh` (doc 13) |
+| `scripts/staging/` | `Dockerfile` del VPS de staging simulado (Ubuntu 24.04 con systemd) y `escenario.sh`, la prueba completa que corre dentro; los usa `scripts/probar-staging-docker.sh` (doc 13 §4, 2026-12-06) |
 | `templates/seed/` | Datos base del producto, iguales para todo cliente: permisos, unidades, tipos de orden |
 | `templates/restaurante-basico/` | Plantilla de onboarding: roles, métodos de pago, motivos, plantillas de ticket, estación, menú de ejemplo y zonas y mesas de ejemplo (`tables.json`, solo con `--with-tables`, S-45). También es el **menú de desarrollo** para trabajar sin la pantalla de admin. `dev-user.json` es **solo de desarrollo**: el seed lo crea únicamente con la opción de desarrollo y `nuevo-cliente.sh` nunca lo carga |
 | (formato de `templates/`) | Archivos JSON con un campo `$comment`. `backend/src/core/templates.ts` los lee y valida (formato con Zod y referencias cruzadas: permisos de cada rol, categorías y grupos de cada producto, SKU únicos, combos). Las referencias usan claves de texto (ej. `"category": "bebidas"`); el seed asigna los ULID al cargar. Hecho en la Semana 0, bloque 5 (2026-11-12) |

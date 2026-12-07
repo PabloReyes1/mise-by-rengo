@@ -75,17 +75,15 @@ describe('temas del producto (Docs/18 §8.4)', () => {
     }
   });
 
-  it('los temas pendientes de PA-057 no pasan y por eso no se pueden elegir', async () => {
+  it('PA-057: los 6 temas se pueden elegir', async () => {
     const { THEMES, THEMES_PENDING_REVIEW } = await import('./index.js');
-    for (const theme of Object.values(THEMES_PENDING_REVIEW)) {
-      expect(validateTheme(theme).length, theme.id).toBeGreaterThan(0);
-      expect(THEMES[theme.id]).toBeUndefined();
-    }
+    expect(Object.keys(THEMES)).toHaveLength(6);
+    expect(Object.keys(THEMES_PENDING_REVIEW)).toHaveLength(0);
   });
 
-  it('themeById cae al tema por defecto con un id desconocido o pendiente', async () => {
+  it('themeById cae al tema por defecto con un id desconocido', async () => {
     const { themeById } = await import('./index.js');
     expect(themeById('no-existe').id).toBe('botanical-graphite');
-    expect(themeById('cielo-de-medianoche').id).toBe('botanical-graphite');
+    expect(themeById('cielo-de-medianoche').id).toBe('cielo-de-medianoche');
   });
 });

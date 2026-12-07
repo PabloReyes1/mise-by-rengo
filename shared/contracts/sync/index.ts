@@ -159,3 +159,65 @@ export type ConnectivityLogEntry = z.infer<typeof connectivityLogSchema>;
 export const connectivityLogsRequestSchema = z.object({
   logs: z.array(connectivityLogSchema).min(1).max(100),
 });
+
+// POST /api/sync/push (dispositivo, Docs/09 §4.2 regla 4): la outbox manda en un lote, en orden, las
+// acciones que guardó. Cada una es la misma petición REST que haría sola (ruta, método, cuerpo y su
+// Idempotency-Key): el servidor la aplica con las mismas reglas y permisos y responde por acción.
+export const SYNC_PUSH_MAX = 50;
+export const SYNC_OP_METHODS = ['POST', 'PUT', 'PATCH', 'DELETE'] as const;
+export const syncPushOperationSchema = z.object({
+  idempotencyKey: z.string().regex(/^[0-9A-Za-z_-]{16,64}$/),
+  method: z.enum(SYNC_OP_METHODS),
+  /** Ruta sin /api, ej. '/orders' */
+  path: z.string().regex(/^\/[A-Za-z0-9/_-]{1,200}$/),
+  body: z.unknown().optional(),
+  /** Entidad afectada: si una acción anterior del lote sobre la misma fue rechazada, esta no se aplica */
+  entityId: z.string().max(64).optional(),
+  clientCreatedAt: isoDateTimeSchema.optional(),
+});
+export type SyncPushOperation = z.infer<typeof syncPushOperationSchema>;
+export const syncPushRequestSchema = z.object({
+  operations: z.array(syncPushOperationSchema).min(1).max(SYNC_PUSH_MAX),
+});
+export type SyncPushRequest = z.infer<typeof syncPushRequestSchema>;
+/**
+ * APLICADA: hecha ahora. DUPLICADA: ya se había hecho (misma respuesta que la primera vez).
+ * RECHAZADA: error de negocio, no se reintenta. REINTENTAR: falla pasajera (sesión, servidor,
+ * límite); el lote se detiene ahí y lo que sigue vuelve como NO_PROCESADA, en el mismo orden.
+ */
+export const SYNC_OP_RESULTS = [
+  'APLICADA',
+  'DUPLICADA',
+  'RECHAZADA',
+  'REINTENTAR',
+  'NO_PROCESADA',
+] as const;
+export type SyncOpResult = (typeof SYNC_OP_RESULTS)[number];
+export const syncPushResultSchema = z.object({
+  idempotencyKey: z.string(),
+  result: z.enum(SYNC_OP_RESULTS),
+  statusCode: z.int(),
+  body: z.unknown(),
+});
+export type SyncPushResult = z.infer<typeof syncPushResultSchema>;
+export const syncPushResponseSchema = z.object({ results: z.array(syncPushResultSchema) });
+export type SyncPushResponse = z.infer<typeof syncPushResponseSchema>;
+
+// GET /api/sync/pull?sinceSeq= (dispositivo, Docs/08 §3.3): los eventos de tiempo real que se
+// perdió, por REST (sirve también cuando el socket no conecta pero la API sí). `resync`: hay que
+// recargar todo (se borraron eventos o son demasiados).
+export const syncPullQuerySchema = z.object({ sinceSeq: z.coerce.number().int().min(0) });
+export const syncPullResponseSchema = z.object({
+  resync: z.boolean(),
+  lastSeq: z.int().min(0),
+  events: z.array(
+    z.object({
+      seq: z.int(),
+      event: z.string(),
+      at: isoDateTimeSchema,
+      branchId: idSchema,
+      data: z.unknown(),
+    }),
+  ),
+});
+export type SyncPullResponse = z.infer<typeof syncPullResponseSchema>;

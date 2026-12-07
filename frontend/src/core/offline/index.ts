@@ -15,6 +15,7 @@ import {
   verifyOfflinePin,
 } from './pin-cache.js';
 import { realtime } from '../realtime/index.js';
+import type { SyncPushResponse } from '@mise/shared/contracts/sync';
 
 export { draftStore, qrCopyStore, type QrCopyRecord } from './db.js';
 export { nextTempFolio } from './folio.js';
@@ -29,6 +30,7 @@ import {
   type SendResult,
 } from './outbox.js';
 
+export { canEnterOffline, verifyOfflineLogin } from './pin-cache.js';
 export {
   backoffMs,
   createOutbox,
@@ -66,10 +68,11 @@ export function classify(error: unknown): SendResult {
 
 async function sendOverRest(op: OutboxOp): Promise<SendResult> {
   try {
+    const auth = await sessionStore.authorizationFor(op.userId);
     const data = await apiFetch(op.path, {
       method: op.method,
       body: op.body,
-      headers: { 'Idempotency-Key': op.idempotencyKey },
+      headers: { 'Idempotency-Key': op.idempotencyKey, ...(auth ? { Authorization: auth } : {}) },
     });
     return { ok: true, data };
   } catch (error) {
@@ -77,7 +80,51 @@ async function sendOverRest(op: OutboxOp): Promise<SendResult> {
   }
 }
 
-export const outbox = createOutbox({ store: dexieStore(), send: sendOverRest });
+/** Varias acciones en un lote por POST /api/sync/push (Docs/09 §4.2 regla 4). */
+async function sendOverPush(ops: OutboxOp[]): Promise<(SendResult | null)[]> {
+  try {
+    // Un lote es siempre de una sola persona (outbox.readyRun)
+    const auth = await sessionStore.authorizationFor(ops[0]?.userId ?? null);
+    const { results } = await apiFetch<SyncPushResponse>('/sync/push', {
+      method: 'POST',
+      ...(auth ? { headers: { Authorization: auth } } : {}),
+      body: {
+        operations: ops.map((op) => ({
+          idempotencyKey: op.idempotencyKey,
+          method: op.method,
+          path: op.path,
+          ...(op.body === undefined ? {} : { body: op.body }),
+          entityId: op.entityId,
+          clientCreatedAt: op.clientCreatedAt,
+        })),
+      },
+    });
+    return ops.map((op): SendResult | null => {
+      const r = results.find((x) => x.idempotencyKey === op.idempotencyKey);
+      if (!r || r.result === 'NO_PROCESADA') return null;
+      if (r.result === 'APLICADA' || r.result === 'DUPLICADA') return { ok: true, data: r.body };
+      const e = (r.body as { error?: { code?: string; message?: string; details?: unknown } })
+        ?.error;
+      const error = {
+        code: e?.code ?? 'UNKNOWN',
+        message: e?.message ?? 'Error',
+        ...(e?.details === undefined ? {} : { details: e.details }),
+      };
+      return r.result === 'REINTENTAR'
+        ? { ok: false, retry: true, error }
+        : { ok: false, retry: false, error };
+    });
+  } catch (error) {
+    // El lote no llegó: la primera espera la red y el resto va después, en orden
+    return [classify(error), ...ops.slice(1).map(() => null)];
+  }
+}
+
+export const outbox = createOutbox({
+  store: dexieStore(),
+  send: sendOverRest,
+  sendBatch: sendOverPush,
+});
 
 /** Conexión del dispositivo (Docs/09 §3.4): En línea, Inestable o Sin conexión. */
 export const connectivity = createConnectivity({
@@ -107,6 +154,11 @@ function isOffline(): boolean {
     connectivity.get() === 'offline' || (typeof navigator !== 'undefined' && !navigator.onLine)
   );
 }
+
+// Al salir, la sesión de quien todavía tiene acciones sin enviar se guarda para enviarlas a su nombre
+sessionStore.configurePendingCheck((userId) =>
+  outbox.getSnapshot().pending.some((o) => o.userId === userId),
+);
 
 configureOfflineAuthorization({
   offline: isOffline,
@@ -146,7 +198,11 @@ export function startOutbox(): void {
     if (now === 'online' && before !== 'online') {
       void refreshOfflineKeys();
       void refreshPinCache();
-      void outbox.retryNow();
+      // Docs/09 §4.2 regla 7: primero se envía lo pendiente y después se trae lo que cambió
+      void sessionStore
+        .completeProvisional()
+        .then(() => outbox.retryNow())
+        .then(() => realtime.pull());
     }
   });
   window.addEventListener('online', () => void outbox.retryNow());

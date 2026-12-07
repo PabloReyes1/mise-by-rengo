@@ -60,7 +60,7 @@ Si la acción requiere un permiso que el usuario no tiene, el servidor responde 
 | POST | `/api/auth/login` | `{ username, password }` → `{ accessToken, refreshToken, user, permissions, branches, device: { deviceId, deviceToken?, offlinePrefix, branchId, type } }`. Si el equipo no manda `X-Device-Id` + `X-Device-Token` válidos (o es de una sucursal del usuario que no tiene), se registra uno nuevo y `deviceToken` viene solo esa vez. `type` sale del rol (SC-74). El usuario no distingue mayúsculas | Público (límite por IP) |
 | POST | `/api/auth/pin` | `{ username, pin }` → igual que login. Error `PIN_INVALID` "Usuario o PIN incorrectos" sin decir cuál falló | Público (límite por IP) |
 | GET | `/api/auth/device-users` | Usuarios activos con PIN de la sucursal del dispositivo `[{ id, fullName }]`, para elegir antes del PIN (SC-07). Con `?permission=<código>` solo quienes tienen ese permiso: la ventana 🔑 lista así a quienes pueden autorizar (SC-40) | Dispositivo |
-| GET | `/api/auth/pin-cache` | `{ users: [{ id, fullName, pinHash, permissions }] }`: hash argon2id del PIN y permisos de los usuarios con PIN de la sucursal, para validar la 🔑 sin conexión (doc 09 §7, SC-73). Solo equipos `CASH` y `ADMIN` (el tipo sale del rol de quien entró, SC-74); otro tipo → 403 | Sesión + dispositivo |
+| GET | `/api/auth/pin-cache` | `{ users: [{ id, fullName, username, pinHash, permissions }] }`: hash argon2id del PIN y permisos de los usuarios con PIN de la sucursal, para validar la 🔑 sin conexión (doc 09 §7, SC-73). Solo equipos `CASH` y `ADMIN` (el tipo sale del rol de quien entró, SC-74); otro tipo → 403 | Sesión + dispositivo |
 | POST | `/api/auth/refresh` | Rota el refresh token | — |
 | POST | `/api/auth/logout` | Revoca la sesión | Autenticado |
 | GET | `/api/auth/pin-cache` | Hashes de PIN de usuarios de la sucursal con permisos de autorización (para validar 🔑 offline; ver doc 09) | Dispositivo de caja/gerente |
@@ -222,8 +222,8 @@ La bitácora se consulta como el reporte RPT-043 (con filtros de usuario y acci�
 ### 2.11 Sincronización (modo sin internet)
 | Método | Ruta | Descripción | Permiso |
 |---|---|---|---|
-| POST | `/api/sync/push` | Lote ordenado de operaciones de la outbox (ver doc 09 §4) → resultado por operación. | Dispositivo |
-| GET | `/api/sync/pull?sinceSeq=` | Cambios desde el último `seq` (ocupaciones, pedidos, cuentas, estado de menú) | Dispositivo |
+| POST | `/api/sync/push` | `{ operations: [{ idempotencyKey, method, path, body?, entityId?, clientCreatedAt? }] }` (1 a 50, en orden; `path` sin `/api`) → `{ results: [{ idempotencyKey, result: APLICADA \| DUPLICADA \| RECHAZADA \| REINTENTAR \| NO_PROCESADA, statusCode, body }] }`. Cada acción se aplica con su ruta REST y las mismas reglas; no acepta `POST /shifts`, `/auth/*` ni `/sync/*` (doc 09 §4.2.2). **Implementado (H4)** | Dispositivo |
+| GET | `/api/sync/pull?sinceSeq=` | Eventos de tiempo real desde `sinceSeq`, de las salas del dispositivo → `{ resync, lastSeq, events }`. **Implementado (H4)** | Dispositivo |
 | POST | `/api/sync/connectivity-logs` | Registro de cortes de conexión | Dispositivo |
 | GET | `/api/sync/conflicts?status=ABIERTO` | Conflictos | `sync.resolve_conflicts` |
 | POST | `/api/sync/conflicts/:id/resolve` | `{ resolution: ACEPTADO \| DESCARTADO, note }` → 204 | `sync.resolve_conflicts` |

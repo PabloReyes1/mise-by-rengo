@@ -231,3 +231,107 @@ describe('registro de cortes de conexión (Docs/09 §12)', () => {
     expect(row).toMatchObject({ durationS: 750, pendingOpsMax: 7, networkType: '4g' });
   });
 });
+
+describe('sync/push por lotes (Docs/09 §4.2 regla 4)', () => {
+  const push = (operations: object[], headers: Headers = admin) =>
+    app.inject({ method: 'POST', url: '/api/sync/push', headers, payload: { operations } });
+  const op = (path: string, body: object, method = 'POST', key = newId()) => ({
+    idempotencyKey: key,
+    method,
+    path,
+    body,
+  });
+
+  it('aplica en orden y responde por acción; repetir el lote no repite nada', async () => {
+    const zone = (await app.inject({ method: 'GET', url: '/api/zones', headers: admin })).json()[0];
+    const ops = [
+      op('/tables', { zoneId: zone.id, name: '20', capacity: 2 }),
+      op(`/tables/${tableId}`, { name: 'Ventana', version: 0 }, 'PUT'),
+    ];
+    const first = (await push(ops)).json();
+    expect(first.results.map((r: { result: string }) => r.result)).toEqual([
+      'APLICADA',
+      'APLICADA',
+    ]);
+    expect(first.results[1].body.name).toBe('Ventana');
+    const again = (await push(ops)).json();
+    expect(again.results.map((r: { result: string }) => r.result)).toEqual([
+      'DUPLICADA',
+      'DUPLICADA',
+    ]);
+    expect(await prisma.diningTable.count({ where: { name: '20' } })).toBe(1);
+    expect(await prisma.syncOperation.count()).toBe(2);
+  });
+
+  it('un error de negocio es RECHAZADA y el lote sigue', async () => {
+    const res = (
+      await push([
+        op(`/tables/${tableId}`, { name: 'A', version: 7 }, 'PUT'),
+        op(`/tables/${tableId}`, { name: 'B', version: 0 }, 'PUT'),
+      ])
+    ).json();
+    expect(res.results[0]).toMatchObject({ result: 'RECHAZADA', statusCode: 409 });
+    expect(res.results[0].body.error.code).toBe('STALE_VERSION');
+    expect(res.results[1].result).toBe('APLICADA');
+  });
+
+  it('si se rechaza una acción, las siguientes sobre lo mismo no se aplican', async () => {
+    const res = (
+      await push([
+        { ...op(`/tables/${tableId}`, { name: 'A', version: 7 }, 'PUT'), entityId: tableId },
+        { ...op(`/tables/${tableId}`, { name: 'B', version: 0 }, 'PUT'), entityId: tableId },
+      ])
+    ).json();
+    expect(res.results[1].result).toBe('RECHAZADA');
+    expect(res.results[1].body.error.code).toBe('DEPENDENCY_REJECTED');
+    expect(
+      (await prisma.diningTable.findFirstOrThrow({ where: { id: toDbId(tableId) } })).name,
+    ).toBe('1');
+  });
+
+  it('abrir turno no entra por lote (solo en línea)', async () => {
+    const res = (await push([op('/shifts', { id: newId() })])).json();
+    expect(res.results[0]).toMatchObject({ result: 'RECHAZADA', statusCode: 400 });
+  });
+
+  it('sin sesión no se acepta el lote', async () => {
+    const res = await app.inject({
+      method: 'POST',
+      url: '/api/sync/push',
+      payload: { operations: [op('/zones', { name: 'X' })] },
+    });
+    expect(res.statusCode).toBe(401);
+  });
+
+  it('más de 50 acciones no caben en un lote', async () => {
+    const ops = Array.from({ length: 51 }, () => op('/zones', { name: 'X' }));
+    expect((await push(ops)).statusCode).toBe(400);
+  });
+});
+
+describe('sync/pull (Docs/08 §3.3)', () => {
+  it('devuelve los eventos posteriores al seq que tenía el dispositivo', async () => {
+    const start = (
+      await app.inject({ method: 'GET', url: '/api/sync/pull?sinceSeq=0', headers: admin })
+    ).json();
+    expect(start.resync).toBe(false);
+    const before = start.lastSeq;
+    await app.inject({
+      method: 'POST',
+      url: '/api/occupancies',
+      headers: admin,
+      payload: { id: newId(), orderTypeCode: 'PARA_LLEVAR', guests: 1 },
+    });
+    const res = (
+      await app.inject({
+        method: 'GET',
+        url: `/api/sync/pull?sinceSeq=${before}`,
+        headers: admin,
+      })
+    ).json();
+    expect(res.resync).toBe(false);
+    expect(res.events.length).toBeGreaterThan(0);
+    expect(res.lastSeq).toBeGreaterThan(before);
+    expect(res.events.every((e: { seq: number }) => e.seq > before)).toBe(true);
+  });
+});

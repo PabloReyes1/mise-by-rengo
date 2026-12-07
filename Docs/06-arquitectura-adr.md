@@ -220,7 +220,7 @@ El archivo `/etc/caddy/Caddyfile` importa `/etc/caddy/clients/*.caddy` (un bloqu
 
 ### ADR-011 — Montos en `numeric` y tiempos en `timestamptz`
 - **Estado:** Aceptado.
-- **Decisión:** Montos `numeric(12,2)`; en TypeScript se manejan con una librería decimal (`decimal.js` o enteros en centavos en el frontend). Fechas en UTC (`timestamptz`); el "día de negocio" se calcula con la zona horaria de la sucursal y una hora de corte configurable (ej. 04:00) para restaurantes que cierran después de medianoche.
+- **Decisión:** Montos `numeric(12,2)`; en TypeScript se manejan con una librería decimal (`decimal.js` o enteros en centavos en el frontend). Fechas en UTC (`timestamptz`); el "día de negocio" se calcula con la zona horaria de la sucursal y una hora de corte configurable (ej. 04:00) para restaurantes que cierran después de medianoche. *Implementado (2026-12-06): la conexión de la app a PostgreSQL fija `TimeZone=UTC` (`core/db.ts`), porque el adaptador de node-postgres envía las fechas sin zona y un servidor con otra zona (p. ej. `TZ=America/Guatemala`) las guardaba corridas 6 h; era la causa de las pruebas de reportes que fallaban de noche.*
 
 ### ADR-012 — Versiones del runtime: Node.js 24 LTS
 - **Estado:** **Aceptado** por RENGO el 2026-11-11 (resuelve PA-020).

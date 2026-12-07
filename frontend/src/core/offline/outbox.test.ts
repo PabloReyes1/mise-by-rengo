@@ -179,3 +179,76 @@ describe('qué errores se reintentan', () => {
     expect(classify(new ApiError(401, 'TOKEN_EXPIRED', 'x'))).toMatchObject({ retry: true });
   });
 });
+
+describe('envío por lotes (Docs/09 §4.2 regla 4)', () => {
+  function batchSetup(batch: (ops: OutboxOp[]) => (SendResult | null)[]) {
+    const single: string[] = [];
+    const batches: string[][] = [];
+    let online = false;
+    const outbox = createOutbox({
+      store: memoryStore(),
+      send: (o) => {
+        single.push(o.entityId);
+        return Promise.resolve(
+          online ? ok() : { ok: false, retry: true, error: { code: 'NETWORK', message: 'x' } },
+        );
+      },
+      sendBatch: (ops) => {
+        batches.push(ops.map((o) => o.entityId));
+        return Promise.resolve(batch(ops));
+      },
+      batchSize: 3,
+      random: () => 0.5,
+      schedule: () => () => {},
+    });
+    return {
+      outbox,
+      single,
+      batches,
+      goOnline: () => {
+        online = true;
+      },
+    };
+  }
+
+  it('lo acumulado sin conexión se manda en lotes, en orden', async () => {
+    const t = batchSetup((ops) => ops.map(ok));
+    for (const e of ['a', 'b', 'c', 'd', 'e']) await t.outbox.enqueue(op(e));
+    await t.outbox.flush();
+    t.goOnline();
+    await t.outbox.retryNow();
+    expect(t.batches).toEqual([
+      ['a', 'b', 'c'],
+      ['d', 'e'],
+    ]);
+    expect(t.outbox.getSnapshot().pending).toHaveLength(0);
+  });
+
+  it('una acción sola va por su ruta', async () => {
+    const t = batchSetup((ops) => ops.map(ok));
+    t.goOnline();
+    await t.outbox.enqueue(op('a'));
+    await t.outbox.flush();
+    expect(t.batches).toEqual([]);
+    expect(t.single).toEqual(['a']);
+  });
+
+  it('rechazada en el lote: se marca y deja seguir; una falla pasajera detiene el resto', async () => {
+    const t = batchSetup((ops) =>
+      ops.map((o, k): SendResult | null => {
+        if (o.entityId === 'b')
+          return { ok: false, retry: false, error: { code: 'X', message: 'no' } };
+        if (k === 2) return { ok: false, retry: true, error: { code: 'NET', message: 'red' } };
+        return k > 2 ? null : ok();
+      }),
+    );
+    for (const e of ['a', 'b', 'c']) await t.outbox.enqueue(op(e));
+    await t.outbox.flush();
+    t.goOnline();
+    await t.outbox.retryNow();
+    const snap = t.outbox.getSnapshot();
+    expect(snap.rejected.map((o) => o.entityId)).toEqual(['b']);
+    expect(snap.pending.map((o) => o.entityId)).toEqual(['c']);
+    expect(snap.waitingForNetwork).toBe(true);
+  });
+});

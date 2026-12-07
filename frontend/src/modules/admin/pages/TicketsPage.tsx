@@ -16,6 +16,7 @@ import {
 import { useDevice } from '../../../core/session/index.js';
 import { Button, cx, Select, Switch, TextArea } from '../../../core/ui/index.js';
 import { useSaveTicketTemplate } from '../api/admin-api.js';
+import { PageError, PageHeader, PageLoading } from '../components/AdminPage.js';
 
 const DOCS: { type: DocType; label: string; hint: string }[] = [
   { type: 'COMANDA', label: 'Comanda', hint: 'Lo que sale para cocina y barra' },
@@ -53,21 +54,19 @@ export function TicketsPage() {
   const templates = useTicketTemplates();
   const [chosen, setChosen] = useState<DocType>('COMANDA');
 
-  if (templates.isPending) return <p className="text-base text-secondary">Cargando tickets…</p>;
+  if (templates.isPending) return <PageLoading label="Cargando tickets…" />;
   if (templates.error || !templates.data || !device)
-    return <p role="alert">No se pudieron cargar las plantillas de ticket.</p>;
+    return <PageError message="No se pudieron cargar las plantillas de ticket." />;
 
   const doc = DOCS.find((d) => d.type === chosen)!;
   const template = templates.data.find((t) => t.docType === chosen);
 
   return (
     <div className="flex flex-col gap-6">
-      <header className="flex flex-col gap-1">
-        <h1 className="text-xl font-bold">Tickets</h1>
-        <p className="text-base text-secondary">
-          Encabezado, pie, logo y papel de cada impreso de esta sucursal.
-        </p>
-      </header>
+      <PageHeader
+        title="Tickets"
+        description="Encabezado, pie, logo y papel de cada impreso de esta sucursal."
+      />
       <div className="grid grid-cols-1 gap-6 md:grid-cols-[14rem_1fr]">
         <nav aria-label="Impresos">
           <ul className="flex flex-col gap-1">

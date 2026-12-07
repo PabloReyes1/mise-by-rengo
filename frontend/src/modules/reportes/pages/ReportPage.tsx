@@ -121,8 +121,8 @@ export function ReportPage() {
         />
       )}
 
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <p className="text-sm text-secondary" aria-live="polite">
+      <div className="flex flex-wrap items-center justify-between gap-3 border-t border-accent pt-4">
+        <p className="text-base font-semibold" aria-live="polite">
           {report.isFetching
             ? 'Calculando…'
             : params && info.filters.includes('period')
@@ -154,7 +154,18 @@ export function ReportPage() {
       </div>
       {downloadError && <p role="alert">{downloadError}</p>}
 
-      {report.error && <p role="alert">{report.error.message}</p>}
+      {report.error && (
+        <p role="alert" className="rounded-md border-2 border-error bg-background px-4 py-3">
+          {report.error.message}
+        </p>
+      )}
+      {!report.data && !report.error && (
+        <div aria-hidden className="flex flex-col gap-2">
+          {[0, 1, 2, 3, 4].map((i) => (
+            <div key={i} className="h-10 rounded-md bg-surface motion-safe:animate-pulse" />
+          ))}
+        </div>
+      )}
       {report.data && (
         <>
           {report.data.notes.length > 0 && (

@@ -9,6 +9,7 @@ import { useSession } from '../../../core/session/index.js';
 import { Badge, Button } from '../../../core/ui/index.js';
 import { useRoles, useUsers } from '../api/users-api.js';
 import { UserDialog } from '../components/UserDialog.js';
+import { PageError, PageHeader, PageLoading } from '../components/AdminPage.js';
 
 export function UsersPage() {
   const session = useSession();
@@ -18,10 +19,9 @@ export function UsersPage() {
   // id del usuario que se edita; 'new' = usuario nuevo
   const [editing, setEditing] = useState<string | null>(null);
 
-  if (users.isPending || roles.isPending)
-    return <p className="text-base text-secondary">Cargando usuarios…</p>;
+  if (users.isPending || roles.isPending) return <PageLoading label="Cargando usuarios…" />;
   if (users.error || roles.error || !users.data || !roles.data)
-    return <p role="alert">No se pudieron cargar los usuarios.</p>;
+    return <PageError message="No se pudieron cargar los usuarios." />;
 
   const roleName = new Map(roles.data.map((r) => [r.id, r.name]));
   const editingUser: AdminUser | null =
@@ -29,19 +29,19 @@ export function UsersPage() {
 
   return (
     <div className="flex flex-col gap-6">
-      <header className="flex flex-wrap items-end justify-between gap-3">
-        <div className="flex flex-col gap-1">
-          <h1 className="text-xl font-bold">Usuarios</h1>
-          <p className="text-base text-secondary">
-            Quién entra al sistema y qué puede hacer según sus roles.
-          </p>
-        </div>
-        <Button icon={<Plus />} onClick={() => setEditing('new')}>
-          Nuevo usuario
-        </Button>
-      </header>
+      <PageHeader
+        title="Usuarios"
+        description="Quién entra al sistema y qué puede hacer según sus roles."
+        actions={
+          <>
+            <Button icon={<Plus />} onClick={() => setEditing('new')}>
+              Nuevo usuario
+            </Button>
+          </>
+        }
+      />
 
-      <ul className="flex flex-col divide-y divide-surface rounded-md border border-surface bg-background">
+      <ul className="flex flex-col divide-y divide-accent rounded-md border border-accent bg-background">
         {users.data.map((u) => (
           <li key={u.id} className="flex flex-wrap items-center justify-between gap-3 px-4 py-3">
             <div className="flex min-w-0 flex-col gap-1">

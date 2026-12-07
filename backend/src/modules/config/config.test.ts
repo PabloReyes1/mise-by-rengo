@@ -139,12 +139,12 @@ describe('PUT /api/config/settings (config.restaurant)', () => {
     expect(res.json().error.message).toMatch(/contraste/);
   });
 
-  it('rechaza un tema que no se puede elegir', async () => {
+  it('rechaza un tema que no existe', async () => {
     const res = await app.inject({
       method: 'PUT',
       url: '/api/config/settings',
       headers,
-      payload: { themeId: 'cielo-de-medianoche', settingsVersion: 1 },
+      payload: { themeId: 'tema-que-no-existe', settingsVersion: 1 },
     });
     expect(res.statusCode).toBe(400);
   });
@@ -255,11 +255,11 @@ describe('GET /api/reasons (motivos para el mesero)', () => {
 });
 
 describe('KDS: umbrales y recordatorio (SC-54, doc 17 §5 arreglo 4)', () => {
-  it('por defecto: 10 y 20 min, recordatorio cada 2 min; se guardan y salen en la config pública', async () => {
+  it('por defecto: 5 y 10 min, recordatorio cada 2 min; se guardan y salen en la config pública', async () => {
     const current = (
       await app.inject({ method: 'GET', url: '/api/config/settings', headers })
     ).json();
-    expect(current.kds).toEqual({ warnMin: 10, lateMin: 20, reminderSec: 120, volume: 0.8 });
+    expect(current.kds).toEqual({ warnMin: 5, lateMin: 10, reminderSec: 120, volume: 0.8 });
     const res = await app.inject({
       method: 'PUT',
       url: '/api/config/settings',

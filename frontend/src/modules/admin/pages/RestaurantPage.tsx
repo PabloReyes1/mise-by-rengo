@@ -16,6 +16,7 @@ import {
   TextInput,
 } from '../../../core/ui/index.js';
 import { useLicense, useSaveSettings, useSettings, useUploadLogo } from '../api/admin-api.js';
+import { PageError, PageHeader, PageLoading } from '../components/AdminPage.js';
 
 const THEME_NAMES: Record<string, string> = {
   'botanical-graphite': 'Botanical Graphite',
@@ -91,9 +92,8 @@ export function RestaurantPage() {
     }
   }, [settings.data]);
 
-  if (settings.isPending || !draft)
-    return <p className="text-base text-secondary">Cargando configuración…</p>;
-  if (settings.error) return <p role="alert">No se pudo cargar la configuración.</p>;
+  if (settings.isPending || !draft) return <PageLoading label="Cargando configuración…" />;
+  if (settings.error) return <PageError message="No se pudo cargar la configuración." />;
 
   const set = <K extends keyof Draft>(key: K, value: Draft[K]) => {
     setSaved(false);
@@ -118,20 +118,27 @@ export function RestaurantPage() {
         );
       }}
     >
-      <header className="flex flex-col gap-1">
-        <h1 className="text-xl font-bold">Restaurante</h1>
-        {license.data && (
-          <p className="text-sm text-secondary">
-            Licencia {license.data.plan} ·{' '}
-            {license.data.status === 'ACTIVA'
-              ? 'activa'
-              : license.data.status.toLowerCase().replace('_', ' ')}
-            {license.data.daysLeft !== null &&
-              license.data.daysLeft <= 15 &&
-              ` · vence en ${license.data.daysLeft} días`}
-          </p>
-        )}
-      </header>
+      <PageHeader
+        title="Restaurante"
+        description={
+          license.data ? (
+            <>
+              Datos del negocio, cocina, región, apariencia y logo.{' '}
+              <span className="font-semibold text-primary">
+                Licencia {license.data.plan} ·{' '}
+                {license.data.status === 'ACTIVA'
+                  ? 'activa'
+                  : license.data.status.toLowerCase().replace('_', ' ')}
+                {license.data.daysLeft !== null &&
+                  license.data.daysLeft <= 15 &&
+                  ` · vence en ${license.data.daysLeft} días`}
+              </span>
+            </>
+          ) : (
+            'Datos del negocio, cocina, región, apariencia y logo.'
+          )
+        }
+      />
 
       <Section title="Datos del restaurante" description="Aparecen en la app y en los tickets.">
         <TextInput
@@ -157,11 +164,11 @@ export function RestaurantPage() {
 
       <Section
         title="Cocina (KDS)"
-        description="Cuándo un pedido pasa a 'Por vencer' y a 'Atrasado', y cada cuánto suena el recordatorio. Un pedido nuevo siempre suena una vez."
+        description="Cuándo un pedido pasa a 'Atención' y a 'Atrasado' (sugerido: 5 y 10 min), y cada cuánto suena el recordatorio. Un pedido nuevo siempre suena una vez."
       >
         <div className="grid gap-4 sm:grid-cols-2">
           <NumberInput
-            label="Por vencer a los (minutos)"
+            label="Atención a los (minutos)"
             min={1}
             max={120}
             value={draft.kds.warnMin}
@@ -174,7 +181,7 @@ export function RestaurantPage() {
             value={draft.kds.lateMin}
             error={
               draft.kds.lateMin <= draft.kds.warnMin
-                ? 'Tiene que ser después de "Por vencer"'
+                ? 'Tiene que ser después de "Atención"'
                 : undefined
             }
             onChange={(n) => set('kds', { ...draft.kds, lateMin: n })}

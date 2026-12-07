@@ -12,7 +12,7 @@ printf '#!/bin/sh\necho "[]"\n' > /usr/local/bin/pm2 && chmod +x /usr/local/bin/
 
 export MISE_ROOT=/tmp/mise
 mkdir -p $MISE_ROOT/clients/Prueba $MISE_ROOT/backups $MISE_ROOT/app/backend/sql
-cp -r /scripts $MISE_ROOT/app/scripts
+cp -R /scripts $MISE_ROOT/app/scripts
 printf 'nombre,puerto,dominio,base,estado,plan,modulos,fecha_alta\nPrueba,3001,prueba.local,mise_prueba,ACTIVO,MVP,,2026-11-30\n' > $MISE_ROOT/clients/registry.csv
 until pg_isready -q; do sleep 1; done
 sudo -u postgres psql -qc "CREATE ROLE mise_prueba_app LOGIN PASSWORD 'x'"

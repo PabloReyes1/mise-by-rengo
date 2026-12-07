@@ -1,36 +1,24 @@
-// KDS (Docs/05 pasos 5 a 7, RF-050 a RF-058): columnas Nuevos / En preparación / Listos, en
-// orden de llegada. Se actualiza por tiempo real y suena con cada pedido nuevo. Dueño: Deniscito.
+// KDS (Docs/05 pasos 5 a 7, RF-050 a RF-058, Docs/18 §6c): los pedidos nuevos y en preparación en
+// una rejilla que usa todo el ancho, del más antiguo al más nuevo (como Toast o Square KDS); a la
+// derecha "Todo el día" y los listos con "Regresar". Cada tarjeta dice si es nuevo o en
+// preparación. Se actualiza por tiempo real y suena con cada pedido nuevo. Dueño: Deniscito.
 // Sin conexión (Docs/09 §9): aviso rojo grande, las acciones se guardan en el dispositivo y los
 // pedidos nuevos entran escaneando el QR del mesero ("POR QR", Docs/09 §6.5).
 import { qrComandaSchema } from '@mise/shared/contracts/sync';
 import { useQueryClient } from '@tanstack/react-query';
-import { QrCode, Volume2, WifiOff } from 'lucide-react';
+import { ChefHat, QrCode, Undo2, Volume2, WifiOff } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { ApiError } from '../../../core/api/index.js';
 import { OutboxRejectedError, QrScanDialog, useConnectivity } from '../../../core/offline/index.js';
 import { REALTIME_EVENTS, useRealtimeEvents } from '../../../core/realtime/index.js';
-import { Button } from '../../../core/ui/index.js';
+import { Button, useNow } from '../../../core/ui/index.js';
 import { KDS_KEY, useKdsAction, useKdsOrders, useQrCopies } from '../api/kds-api.js';
-import { KdsCard } from '../components/KdsCard.js';
+import { KdsCard, kdsFolio, kdsWhere } from '../components/KdsCard.js';
+import { AllDayPanel, ReadyPanel } from '../components/KdsSidebar.js';
+import { allDayCounts } from '../hooks/kds-all-day.js';
 import { mergeQueue, type KdsAction, type KdsView } from '../hooks/kds-offline.js';
 import { useKdsTiming } from '../hooks/kds-timing.js';
 import { useKdsSound } from '../hooks/useKdsSound.js';
-
-const COLUMNS: { status: KdsView['status']; title: string }[] = [
-  { status: 'ENVIADO', title: 'Nuevos' },
-  { status: 'EN_PREPARACION', title: 'En preparación' },
-  { status: 'LISTO', title: 'Listos' },
-];
-
-/** Reloj de la pantalla: los minutos de cada tarjeta se actualizan cada 15 s. */
-function useNow(stepMs = 15_000) {
-  const [now, setNow] = useState(() => Date.now());
-  useEffect(() => {
-    const id = setInterval(() => setNow(Date.now()), stepMs);
-    return () => clearInterval(id);
-  }, [stepMs]);
-  return now;
-}
 
 function errorText(error: unknown): string {
   if (error instanceof ApiError || error instanceof OutboxRejectedError) return error.message;
@@ -40,7 +28,7 @@ function errorText(error: unknown): string {
 export function KdsPage() {
   const qc = useQueryClient();
   const orders = useKdsOrders();
-  const now = useNow();
+  const now = useNow(15_000);
   const connection = useConnectivity();
   const action = useKdsAction();
   const copies = useQrCopies(orders.data);
@@ -70,6 +58,15 @@ export function KdsPage() {
     if (order.viaQr) void copies.act(a);
     else action.mutate(a);
   };
+  const active = list.filter((o) => o.status === 'ENVIADO' || o.status === 'EN_PREPARACION');
+  const fresh = active.filter((o) => o.status === 'ENVIADO').length;
+  // Listos: el más reciente primero; "Recuperar último" regresa ese
+  const ready = list
+    .filter((o) => o.status === 'LISTO')
+    .sort((a, b) => Date.parse(b.readyAt ?? b.sentAt) - Date.parse(a.readyAt ?? a.sentAt));
+  const lastReady = ready[0] ?? null;
+  const allDay = allDayCounts(list);
+  const recall = (o: KdsView) => run(o, { kind: 'recall', orderId: o.id });
   const busyId = action.isPending ? (action.variables?.orderId ?? null) : null;
   const scanButton = (variant: 'secondary' | 'outline') => (
     <Button
@@ -97,7 +94,14 @@ export function KdsPage() {
         </div>
       )}
       <header className="flex flex-wrap items-center justify-between gap-3">
-        <h2 className="text-xl font-bold">Cocina</h2>
+        <div className="flex flex-wrap items-baseline gap-x-4 gap-y-1">
+          <h2 className="text-xl font-bold">Cocina</h2>
+          <p className="text-base font-semibold" aria-live="polite">
+            <span className="tabular">{fresh}</span> nuevos ·{' '}
+            <span className="tabular">{active.length - fresh}</span> en preparación ·{' '}
+            <span className="tabular">{ready.length}</span> listos
+          </p>
+        </div>
         <div className="flex flex-wrap items-center gap-3">
           {connection === 'unstable' && (
             <span
@@ -112,6 +116,20 @@ export function KdsPage() {
               Activar sonido
             </Button>
           )}
+          <Button
+            variant="outline"
+            icon={<Undo2 />}
+            disabled={!lastReady}
+            loading={!!lastReady && busyId === lastReady.id}
+            aria-label={
+              lastReady
+                ? `Recuperar el último listo: ${kdsWhere(lastReady).title}, orden ${kdsFolio(lastReady)}`
+                : 'Recuperar el último listo (no hay listos)'
+            }
+            onClick={() => lastReady && recall(lastReady)}
+          >
+            Recuperar último
+          </Button>
           {connection !== 'offline' && scanButton('outline')}
         </div>
       </header>
@@ -133,20 +151,17 @@ export function KdsPage() {
         </p>
       )}
 
-      <div className="grid gap-4 lg:grid-cols-3">
-        {COLUMNS.map((col) => {
-          const cards = list.filter((o) => o.status === col.status);
-          return (
-            <section key={col.status} aria-label={col.title} className="flex flex-col gap-3">
-              <h3 className="text-lg font-bold">
-                {col.title} <span className="tabular text-secondary">({cards.length})</span>
-              </h3>
-              {cards.length === 0 && (
-                <p className="rounded-md bg-surface px-4 py-6 text-base text-secondary">
-                  Nada aquí.
-                </p>
-              )}
-              {cards.map((o) => (
+      <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_17rem] xl:grid-cols-[minmax(0,1fr)_19rem]">
+        <section aria-label="Pedidos por preparar" className="min-w-0">
+          {active.length === 0 && !orders.isPending ? (
+            <div className="flex flex-col items-center gap-2 rounded-md bg-surface px-4 py-12 text-center">
+              <ChefHat aria-hidden className="size-10" />
+              <p className="text-xl font-bold">Sin pedidos por preparar</p>
+              <p className="text-base">Los pedidos nuevos aparecen aquí y suenan al llegar.</p>
+            </div>
+          ) : (
+            <div className="grid grid-cols-[repeat(auto-fill,minmax(17rem,1fr))] items-start gap-3">
+              {active.map((o) => (
                 <KdsCard
                   key={o.id}
                   order={o}
@@ -156,12 +171,18 @@ export function KdsPage() {
                   onAccept={() => run(o, { kind: 'accept', orderId: o.id })}
                   onReady={() => run(o, { kind: 'ready', orderId: o.id })}
                   onItemReady={(itemId) => run(o, { kind: 'itemReady', orderId: o.id, itemId })}
-                  onRecall={() => run(o, { kind: 'recall', orderId: o.id })}
                 />
               ))}
-            </section>
-          );
-        })}
+            </div>
+          )}
+        </section>
+        <aside
+          aria-label="Resumen de cocina"
+          className="flex flex-col gap-4 lg:sticky lg:top-18 lg:max-h-[calc(100dvh-5.5rem)] lg:overflow-y-auto"
+        >
+          <AllDayPanel lines={allDay} />
+          <ReadyPanel orders={ready} now={now} busyId={busyId} onRecall={recall} />
+        </aside>
       </div>
 
       <QrScanDialog

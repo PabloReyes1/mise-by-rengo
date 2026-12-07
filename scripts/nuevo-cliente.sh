@@ -95,17 +95,19 @@ done
 [[ "$NOMBRE" =~ ^[A-Za-z][A-Za-z0-9]{1,30}$ ]] \
   || die "Nombre inválido '$NOMBRE': solo letras y números, empieza con letra, 2 a 31 caracteres."
 [[ ! -e "$CLIENT_DIR" ]] || die "Ya existe $CLIENT_DIR."
-if [[ -f "$REGISTRY" ]] && cut -d, -f1 "$REGISTRY" | tail -n +2 | grep -qix "$NOMBRE"; then
+# grep -q sin tubería: con pipefail, si grep sale antes, el SIGPIPE de la otra punta da un falso "no está"
+if [[ -f "$REGISTRY" ]] && grep -qix "$NOMBRE" < <(cut -d, -f1 "$REGISTRY" | tail -n +2); then
   die "El cliente '$NOMBRE' ya está en $REGISTRY."
 fi
 
 # 2. Puerto
-[[ "$PUERTO" =~ ^[0-9]+$ ]] && (( PUERTO >= 3001 && PUERTO <= 3999 )) \
-  || die "Puerto inválido '$PUERTO': debe estar entre 3001 y 3999."
-if [[ -f "$REGISTRY" ]] && cut -d, -f2 "$REGISTRY" | tail -n +2 | grep -qx "$PUERTO"; then
+if ! [[ "$PUERTO" =~ ^[0-9]+$ ]] || (( PUERTO < 3001 || PUERTO > 3999 )); then
+  die "Puerto inválido '$PUERTO': debe estar entre 3001 y 3999."
+fi
+if [[ -f "$REGISTRY" ]] && grep -qx "$PUERTO" < <(cut -d, -f2 "$REGISTRY" | tail -n +2); then
   die "El puerto $PUERTO ya está asignado en $REGISTRY."
 fi
-if ss -ltnH "( sport = :$PUERTO )" | grep -q .; then
+if [[ -n "$(ss -ltnH "( sport = :$PUERTO )")" ]]; then
   die "El puerto $PUERTO ya está en uso en el servidor."
 fi
 
@@ -135,6 +137,8 @@ undo_push() { UNDO+=("$1"); }
 
 rollback() {
   local code=$?
+  # Con set -E la trampa también corre dentro de $(…): ahí solo se sale; revierte el script principal
+  [[ $BASHPID == "$$" ]] || exit "$code"
   trap - ERR INT TERM
   warn "Falló un paso (código $code). Revirtiendo lo hecho…"
   for (( i=${#UNDO[@]}-1; i>=0; i-- )); do
@@ -252,14 +256,21 @@ undo_push "rm -f '$CADDY_FILE'; systemctl reload caddy"
 install -d -m 755 "$CADDY_CLIENTS"
 sed -e "s|__DOMINIO__|$DOMINIO|g" -e "s|__PUERTO__|$PUERTO|g" -e "s|__NOMBRE__|$NOMBRE_LC|g" \
   "$CADDY_TEMPLATE" > "$CADDY_FILE"
-caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile >/dev/null
+# Como el usuario caddy: validate abre los logs de los sitios y, como root, crearía
+# /var/log/caddy/<nombre>.log de root; el servicio (usuario caddy) no podría abrirlo y el reload fallaría
+if ! VALIDATE_OUT="$(sudo -u caddy -H caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile 2>&1)"; then
+  printf '%s\n' "$VALIDATE_OUT" | tail -n 5 >&2
+  false
+fi
 systemctl reload caddy
 
 # --- Paso 10: verificación -----------------------------------------------------
 log "10/13 Esperando https://$DOMINIO/api/health (hasta 60 s)."
 HEALTH_OK=0
 for _ in $(seq 1 12); do
-  if curl -fsS --max-time 5 "https://$DOMINIO/api/health" | grep -q '"status":"ok"'; then
+  # "|| true" dentro de la sustitución: con set -E, un curl fallido dispararía ahí la reversión
+  RESP="$(curl -fsS --max-time 5 "https://$DOMINIO/api/health" 2>/dev/null || true)"
+  if grep -q '"status":"ok"' <<< "$RESP"; then
     HEALTH_OK=1
     break
   fi
@@ -278,6 +289,8 @@ trap - ERR INT TERM
 log "12/13 Primer respaldo."
 install -d -o "$SERVICE_USER" -g "$SERVICE_USER" -m 750 "$BACKUPS_DIR/$NOMBRE"
 DUMP="$BACKUPS_DIR/$NOMBRE/alta_$(date +%Y%m%d_%H%M%S).dump"
+# root escribe el archivo; postgres solo lee la base
+# shellcheck disable=SC2024
 if sudo -u postgres pg_dump -Fc "$DB_NAME" > "$DUMP" && pg_restore --list "$DUMP" >/dev/null; then
   chown "$SERVICE_USER:$SERVICE_USER" "$DUMP"
   chmod 640 "$DUMP"

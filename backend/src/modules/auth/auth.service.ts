@@ -422,6 +422,7 @@ export async function pinCache(prisma: PrismaClient, device: DeviceRow) {
     select: {
       id: true,
       fullName: true,
+      username: true,
       pinHash: true,
       roles: {
         select: { role: { select: { permissions: { select: { permissionCode: true } } } } },
@@ -432,6 +433,7 @@ export async function pinCache(prisma: PrismaClient, device: DeviceRow) {
     users: users.map((u) => ({
       id: toApiId(u.id),
       fullName: u.fullName,
+      username: u.username,
       pinHash: u.pinHash!,
       permissions: [
         ...new Set(u.roles.flatMap((r) => r.role.permissions.map((p) => p.permissionCode))),

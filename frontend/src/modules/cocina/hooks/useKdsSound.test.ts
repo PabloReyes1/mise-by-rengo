@@ -20,8 +20,8 @@ describe('recordatorio del KDS: suena lo más crítico (doc 17 §5, arreglo 4)',
     expect(mostCritical([order('EN_PREPARACION', 2)], now, KDS_DEFAULTS)).toBeNull();
   });
 
-  it('si hay uno atrasado gana "atrasado", aunque haya nuevos y por vencer', () => {
-    const list = [order('ENVIADO', 1), order('EN_PREPARACION', 12), order('EN_PREPARACION', 25)];
+  it('si hay uno atrasado gana "atrasado", aunque haya nuevos y en atención', () => {
+    const list = [order('ENVIADO', 1), order('EN_PREPARACION', 7), order('EN_PREPARACION', 25)];
     expect(mostCritical(list, now, KDS_DEFAULTS)).toBe('late');
     expect(mostCritical(list.slice(0, 2), now, KDS_DEFAULTS)).toBe('warn');
   });

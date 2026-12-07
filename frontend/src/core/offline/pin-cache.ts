@@ -48,6 +48,32 @@ export async function offlineAuthorizers(
     .map(({ id, fullName }) => ({ id, fullName }));
 }
 
+/** Compara el PIN con el hash guardado, contando los intentos fallidos (5 → 15 min). */
+async function checkPin(user: CachedUser, pin: string, now: number): Promise<void> {
+  const fails = (await metaStore.get<Fails>(FAILS)) ?? {};
+  const mine = fails[user.id];
+  if (mine?.lockedUntil && mine.lockedUntil > now) {
+    throw new Error('La cuenta está bloqueada por intentos fallidos. Intenta en 15 minutos.');
+  }
+  const ok = await argon2Verify({ password: pin, hash: user.pinHash }).catch(() => false);
+  if (!ok) {
+    const count = (mine?.lockedUntil ? 0 : (mine?.count ?? 0)) + 1;
+    await metaStore.set(FAILS, {
+      ...fails,
+      [user.id]: {
+        count: count >= PIN_MAX_FAILS ? 0 : count,
+        lockedUntil: count >= PIN_MAX_FAILS ? now + PIN_LOCK_MS : null,
+      },
+    });
+    throw new Error('Usuario o PIN incorrecto');
+  }
+  if (mine) {
+    const rest = { ...fails };
+    delete rest[user.id];
+    await metaStore.set(FAILS, rest);
+  }
+}
+
 /**
  * Valida el PIN sin conexión. Lanza un Error con el mensaje para la ventana 🔑 si es incorrecto,
  * si esa persona no puede autorizar o si está bloqueada por intentos.
@@ -60,31 +86,46 @@ export async function verifyOfflinePin(
 ): Promise<void> {
   const user = (await cached()).find((u) => u.id === userId);
   if (!user) throw new Error('PIN incorrecto');
-  const fails = (await metaStore.get<Fails>(FAILS)) ?? {};
-  const mine = fails[userId];
-  if (mine?.lockedUntil && mine.lockedUntil > now) {
-    throw new Error('La cuenta está bloqueada por intentos fallidos. Intenta en 15 minutos.');
-  }
-  const ok = await argon2Verify({ password: pin, hash: user.pinHash }).catch(() => false);
-  if (!ok) {
-    const count = (mine?.lockedUntil ? 0 : (mine?.count ?? 0)) + 1;
-    await metaStore.set(FAILS, {
-      ...fails,
-      [userId]: {
-        count: count >= PIN_MAX_FAILS ? 0 : count,
-        lockedUntil: count >= PIN_MAX_FAILS ? now + PIN_LOCK_MS : null,
-      },
-    });
-    throw new Error('PIN incorrecto');
-  }
-  if (mine) {
-    const rest = { ...fails };
-    delete rest[userId];
-    await metaStore.set(FAILS, rest);
+  try {
+    await checkPin(user, pin, now);
+  } catch (error) {
+    throw error instanceof Error && error.message === 'Usuario o PIN incorrecto'
+      ? new Error('PIN incorrecto')
+      : error;
   }
   if (!user.permissions.includes(permission)) {
     throw new Error('Ese usuario no puede autorizar esta acción');
   }
+}
+
+/** ¿Este equipo puede recibir a otra persona sin conexión? (caja o administración con PIN guardados) */
+export async function canEnterOffline(): Promise<boolean> {
+  return (await cached()).length > 0;
+}
+
+/**
+ * Cambio de usuario sin conexión (Docs/09 §7, SC-75): usuario + PIN contra lo guardado en la caja.
+ * Devuelve sus datos y permisos; lanza un Error con el mensaje para la pantalla si no entra.
+ */
+export async function verifyOfflineLogin(
+  username: string,
+  pin: string,
+  now = Date.now(),
+): Promise<{ id: string; fullName: string; username: string; permissions: string[] }> {
+  const name = username.trim().toLowerCase();
+  const user = (await cached()).find((u) => u.username === name);
+  if (!user) {
+    throw new Error(
+      'Sin conexión solo pueden entrar quienes tienen PIN y ya estaban guardados en este equipo',
+    );
+  }
+  await checkPin(user, pin, now);
+  return {
+    id: user.id,
+    fullName: user.fullName,
+    username: user.username,
+    permissions: user.permissions,
+  };
 }
 
 /**

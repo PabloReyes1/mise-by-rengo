@@ -2,7 +2,7 @@
 // ver los cobros guardados hasta que el servidor los acepte. Dueño: Deniscito.
 import { qrPrecuentaSchema, type QrPrecuenta } from '@mise/shared/contracts/sync';
 import { fromCents, toCents } from '@mise/shared/domain/billing';
-import { QrCode } from 'lucide-react';
+import { CircleAlert, QrCode, WifiOff } from 'lucide-react';
 import { useState } from 'react';
 import { usePublicConfig, useRegional, useTicketPrinter } from '../../../core/config/index.js';
 import { formatDateTime, formatMoney, toMoney } from '../../../core/format/index.js';
@@ -26,56 +26,37 @@ const STATUS: Record<
   RECHAZADO: { label: 'Rechazado', tone: 'error' },
 };
 
-export function QrPrechecks({ cashRegisterId }: { cashRegisterId: string }) {
-  const regional = useRegional();
+/**
+ * Botón "Cobrar pre-cuenta QR" con el escáner y el cobro. En línea va en el encabezado de la caja;
+ * sin conexión, dentro del bloque que lo explica (Docs/18 §6c, Caja).
+ */
+export function QrPrecheckButton({
+  cashRegisterId,
+  prominent = false,
+}: {
+  cashRegisterId: string;
+  prominent?: boolean;
+}) {
   const prechecks = useQrPrechecks();
   const [scanning, setScanning] = useState(false);
   const [scanned, setScanned] = useState<QrPrecuenta | null>(null);
-
   return (
-    <section className="flex flex-col gap-2">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <h3 className="text-lg font-bold">Pre-cuentas por QR</h3>
-        <Button variant="outline" icon={<QrCode />} onClick={() => setScanning(true)}>
-          Cobrar pre-cuenta
-        </Button>
-      </div>
-      <p className="text-sm text-secondary">
-        Sin conexión, la caja no ve las cuentas de los meseros: escanea el QR de su pre-cuenta para
-        cobrarla. El cobro se sube solo cuando vuelva la conexión.
-      </p>
-      {prechecks.list.length > 0 && (
-        <ul className="flex flex-col divide-y divide-accent border-y border-accent">
-          {prechecks.list.map((p) => {
-            const st = STATUS[p.status];
-            return (
-              <li key={p.payload.bill.id} className="flex flex-col gap-1 py-2">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <span className="font-semibold">
-                    {p.payload.bill.where} · {p.payload.bill.name}
-                  </span>
-                  <Badge tone={st.tone}>{st.label}</Badge>
-                </div>
-                <span className="text-sm text-secondary">
-                  {p.payment.methodName} {formatMoney(p.payment.amount, regional)} ·{' '}
-                  {formatDateTime(p.paidAt, regional)}
-                </span>
-                {p.error && <span className="text-sm text-error">{p.error}</span>}
-                {p.status !== 'ESPERANDO' && (
-                  <Button
-                    variant="outline"
-                    className="self-start"
-                    onClick={() => void prechecks.dismiss(p.payload.bill.id)}
-                  >
-                    Quitar de la lista
-                  </Button>
-                )}
-              </li>
-            );
-          })}
-        </ul>
-      )}
-
+    <>
+      <Button
+        variant={prominent ? 'primary' : 'outline'}
+        size={prominent ? 'lg' : 'md'}
+        icon={<QrCode />}
+        onClick={() => setScanning(true)}
+      >
+        {prominent ? (
+          'Cobrar pre-cuenta QR'
+        ) : (
+          <>
+            <span className="sm:hidden">Cobrar QR</span>
+            <span className="hidden sm:inline">Cobrar pre-cuenta QR</span>
+          </>
+        )}
+      </Button>
       <QrScanDialog
         open={scanning}
         onClose={() => setScanning(false)}
@@ -97,6 +78,77 @@ export function QrPrechecks({ cashRegisterId }: { cashRegisterId: string }) {
           setScanned(null);
         }}
       />
+    </>
+  );
+}
+
+/** Sin conexión: la caja no ve las cuentas de los meseros; el QR es la forma de cobrar. */
+export function QrOfflinePanel({ cashRegisterId }: { cashRegisterId: string }) {
+  return (
+    <section
+      aria-labelledby="qr-offline-title"
+      className="flex flex-col gap-3 rounded-md border-2 border-primary bg-background p-4"
+    >
+      <h3 id="qr-offline-title" className="flex items-center gap-2 text-lg font-bold">
+        <WifiOff aria-hidden className="size-5 shrink-0" />
+        Sin conexión: cobra con el QR de la pre-cuenta
+      </h3>
+      <p className="text-base">
+        La caja no ve las cuentas de los meseros mientras no hay internet. Pide al mesero la
+        pre-cuenta impresa y escanea su QR para cobrarla. El cobro se sube solo cuando vuelva la
+        conexión.
+      </p>
+      <div>
+        <QrPrecheckButton cashRegisterId={cashRegisterId} prominent />
+      </div>
+      <QrPrecheckList />
+    </section>
+  );
+}
+
+/** Cobros por QR guardados en esta caja hasta que el servidor los acepte. */
+export function QrPrecheckList({ title }: { title?: string }) {
+  const regional = useRegional();
+  const prechecks = useQrPrechecks();
+  if (prechecks.list.length === 0) return null;
+  return (
+    <section className="flex flex-col gap-2">
+      {title && <h3 className="text-lg font-bold">{title}</h3>}
+      <ul className="flex flex-col divide-y divide-accent border-y border-accent">
+        {prechecks.list.map((p) => {
+          const st = STATUS[p.status];
+          return (
+            <li key={p.payload.bill.id} className="flex flex-col gap-1 py-2">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span className="font-semibold">
+                  {p.payload.bill.where} · {p.payload.bill.name}
+                </span>
+                <Badge tone={st.tone}>{st.label}</Badge>
+              </div>
+              <span className="text-sm text-secondary">
+                {p.payment.methodName}{' '}
+                <span className="tabular">{formatMoney(p.payment.amount, regional)}</span> ·{' '}
+                {formatDateTime(p.paidAt, regional)}
+              </span>
+              {p.error && (
+                <span className="flex items-start gap-1.5 text-sm">
+                  <CircleAlert aria-hidden className="mt-0.5 size-4 shrink-0 text-error" />
+                  {p.error}
+                </span>
+              )}
+              {p.status !== 'ESPERANDO' && (
+                <Button
+                  variant="outline"
+                  className="self-start"
+                  onClick={() => void prechecks.dismiss(p.payload.bill.id)}
+                >
+                  Quitar de la lista
+                </Button>
+              )}
+            </li>
+          );
+        })}
+      </ul>
     </section>
   );
 }
@@ -264,7 +316,8 @@ function PayQrDialog({
             />
           )}
           {problem && (
-            <p role="alert" className="text-base text-error">
+            <p role="alert" className="flex items-start gap-2 text-base">
+              <CircleAlert aria-hidden className="mt-0.5 size-5 shrink-0 text-error" />
               {problem}
             </p>
           )}

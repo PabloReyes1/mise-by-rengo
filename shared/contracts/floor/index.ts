@@ -2,7 +2,7 @@
 // Dueño: Pablito.
 import { z } from 'zod';
 import { authorizationSchema } from '../auth/index.js';
-import { idSchema, isoDateTimeSchema, versionSchema } from '../common/index.js';
+import { idSchema, isoDateTimeSchema, moneySchema, versionSchema } from '../common/index.js';
 
 // ---------------------------------------------------------------------------
 // Estados (Docs/05 §5.1 y §5.2)
@@ -103,6 +103,8 @@ export const billSummarySchema = z.object({
   name: z.string(),
   status: billStatusSchema,
   version: versionSchema,
+  /** Total de la cuenta (con descuentos y propina); la caja y el mapa muestran lo que falta cobrar */
+  total: moneySchema.default('0.00'),
 });
 export type BillSummary = z.infer<typeof billSummarySchema>;
 
@@ -212,14 +214,19 @@ export type TransferOccupancyRequest = z.infer<typeof transferOccupancyRequestSc
 // ---------------------------------------------------------------------------
 
 /** Resumen de la ocupación de una mesa, sin ítems (Docs/08 §2.5). */
-export const occupancySummarySchema = occupancySchema.pick({
-  id: true,
-  waiterId: true,
-  waiterName: true,
-  guests: true,
-  openedAt: true,
-  version: true,
-});
+export const occupancySummarySchema = occupancySchema
+  .pick({
+    id: true,
+    waiterId: true,
+    waiterName: true,
+    guests: true,
+    openedAt: true,
+    version: true,
+  })
+  .extend({
+    /** Lo que falta cobrar: suma de las cuentas no pagadas (guía de UX del POS, Docs/18 §9) */
+    pendingTotal: moneySchema.default('0.00'),
+  });
 export type OccupancySummary = z.infer<typeof occupancySummarySchema>;
 
 export const floorTableSchema = diningTableSchema.extend({

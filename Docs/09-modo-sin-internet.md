@@ -113,6 +113,13 @@ El estado no se basa solo en `navigator.onLine` (poco fiable):
 - 🔑: `401 PIN_INVALID` no se reintenta, y una acción rechazada mientras la pantalla esperaba sale de la cola para que el reintento con la autorización no quede como dependiente (SC-45).
 - La barra superior muestra cuántas acciones están pendientes; el mapa de mesas lista las rechazadas con su motivo y "Entendido". Antes de cerrar la página con pendientes, el navegador pide confirmación (§9).
 
+### 4.2.2 Lotes (H4, implementado 2026-12-06)
+- Una acción sola sigue yendo a su ruta REST (respuesta inmediata). Cuando hay **varias listas** (por ejemplo al volver la conexión), la outbox las manda juntas, en orden, en lotes de hasta 50 por `POST /api/sync/push` (regla 4).
+- El servidor aplica cada acción **por dentro** con la misma ruta, sesión, permisos, 🔑 e `Idempotency-Key` que tendría sola: no hay reglas duplicadas. Responde por acción `APLICADA`, `DUPLICADA` (ya estaba hecha), `RECHAZADA` (negocio) o `REINTENTAR` (sesión, licencia, servidor); en la primera `REINTENTAR` se detiene y lo que sigue vuelve `NO_PROCESADA` para enviarse después en el mismo orden.
+- Cada acción lleva su `entityId`: si una del lote se rechaza, las siguientes sobre lo mismo vuelven `RECHAZADA` con `DEPENDENCY_REJECTED` sin aplicarse (regla 2).
+- Abrir turno (`POST /shifts`) no entra por lote (PA-042).
+- Regla 7: al volver la conexión, primero se vacía la outbox y después `GET /api/sync/pull?sinceSeq=` trae los eventos perdidos (los mismos que reenvía el socket, solo de las salas del dispositivo). Sirve cuando la API responde pero el socket todavía no conecta; los repetidos se descartan por `seq`, y si faltan eventos responde `resync` y la pantalla recarga todo.
+
 ### 4.3 Tipos de operaciones offline permitidas
 
 | Operación | Offline | Notas |
@@ -128,7 +135,7 @@ El estado no se basa solo en `navigator.onLine` (poco fiable):
 | Corte de caja | ✅ **provisional** (PA-042) | El turno queda `CERRADO_PROVISIONAL` con el esperado calculado con lo que conoce el dispositivo. Al sincronizar, el servidor recalcula el esperado con las operaciones de todos los dispositivos y cierra el turno (`CERRADO`). Si el esperado cambia, se crea el conflicto `CORTE_DIFERENTE` y el gerente lo revisa. El recibo de corte offline dice "PROVISIONAL — sin sincronizar". *Implementado (H4): el esperado del dispositivo = fondo + cobros en efectivo que ya veía + efectivo de pre-cuentas cobradas por QR sin subir + depósitos − retiros − reversos (también los guardados sin conexión). Sin conexión el comentario se pide si hay cualquier diferencia. Un cobro en efectivo por QR que sube después del corte se anota en ese turno, se recalcula y, si ya cuadra, el conflicto se resuelve solo* |
 | Marcar entregado | ✅ | |
 | KDS: aceptar/listo | ✅ sobre pedidos que ya tenía o que escaneó por QR | No recibe nuevos por sí solo (§6.5) |
-| Mostrar o escanear un QR (comanda, pre-cuenta, pase de mesa) | ✅ | §6.5 |
+| Mostrar o escanear un QR (comanda, pre-cuenta) | ✅ | §6.5 |
 | Marcar agotado | ✅ local | Solo afecta ese dispositivo hasta sincronizar |
 
 ### 4.4 Operaciones bloqueadas sin conexión
@@ -194,7 +201,7 @@ Caso común: la mesa la abrió el celular del mesero, pero se cobra en caja.
 | Pre-cuenta cobrada por QR con ítems agregados después (§6.2) | Ítems de la cuenta que no venían en el QR | Pasan a una cuenta nueva "Pendiente — conflicto" y se cobra lo de la pre-cuenta | Sí (`ITEM_EN_CUENTA_PAGADA`): cobrar o cancelar esa cuenta |
 | Pre-cuenta cobrada por QR por otro monto | Lo cobrado ≠ total de la cuenta | Se registra el cobro como se hizo | Sí (`DIFERENCIA_DE_PAGO`) |
 | Pre-cuenta cobrada por QR en una cuenta que ya estaba pagada | Cuenta `PAGADA` | Nada (el cobro queda en el conflicto) | Sí (`PAGO_DUPLICADO`): devolver o anotar como sobrante |
-| El dispositivo que pasó una mesa por QR la siguió modificando (§6.5, uso 3) | `seq` posterior al `occupancy.handoff` | Se aplican los cambios del que la recibió; los del otro quedan en espera | Sí (`PASE_DOBLE`) |
+| *(Fase 2, solo si se hace el uso 3 de §6.5)* El dispositivo que pasó una mesa por QR la siguió modificando | `seq` posterior al `occupancy.handoff` | Se aplican los cambios del que la recibió; los del otro quedan en espera | Sí (`PASE_DOBLE`) |
 
 ### 6.4 Pantalla de revisión de conflictos (gerente)
 > **Implementado (H4, 2026-11-30):** Administración › **Conflictos** (`/admin/conflictos`, permiso `sync.resolve_conflicts`), con insignia del número abierto en el menú. Pestañas "Por revisar" y "Resueltos"; cada conflicto trae una frase de qué pasó y una sugerencia. Resolver pide escribir qué se hizo y elegir "Marcar revisado" (`ACEPTADO`) o "Descartar"; no cambia datos solo: el gerente cobra, devuelve o captura desde las pantallas de siempre. Queda en la bitácora (`sync.conflict_resolved`).
@@ -207,7 +214,7 @@ Caso común: la mesa la abrió el celular del mesero, pero se cobra en caja.
 
 ### 6.5 Traspaso por QR entre dispositivos (sin red entre ellos)
 
-> **Aprobado (2026-11-30) e implementado en H4** (diseño conjunto de "KDS sin conexión" y #23; PA-059). Usos 1 y 2; el uso 3 (pasar la mesa) queda pendiente.
+> **Aprobado (2026-11-30) e implementado en H4** (diseño conjunto de "KDS sin conexión" y #23; PA-059). Usos 1 y 2; el uso 3 (pasar la mesa) **queda fuera del MVP** (SC-78, 2026-12-06).
 
 **Por qué QR y no Bluetooth ni red local.** Mise es una PWA: el navegador solo se conecta *a* un aparato Bluetooth (impresora, lector), no deja que dos celulares se conecten entre sí, y Safari en iPhone y iPad no tiene Web Bluetooth. Una red local entre dispositivos necesitaría un servidor en el restaurante (descartado, ADR-005). La cámara funciona en todos los dispositivos y no toca la impresión (ADR-003: diálogo del sistema).
 
@@ -217,7 +224,7 @@ Caso común: la mesa la abrió el celular del mesero, pero se cobra en caja.
 |---|---|---|---|---|
 | **1. Comanda → cocina** | Mesero o caja, al enviar sin conexión: el diálogo "Ronda N para cocina" se abre solo, y la ronda "Sin enviar" tiene el botón **Mostrar a cocina**. La comanda impresa lleva el mismo QR al pie | KDS: **Escanear comanda** (en el aviso rojo de sin conexión y en la barra) | El pedido entra con la etiqueta **"POR QR: aún no llega del servidor"**, el folio temporal y el sonido de pedido nuevo. Cocina lo acepta, marca ítems o el pedido listo, y eso se guarda en la copia | Cuando el original aparece en la cola del servidor, el KDS envía lo que hizo (aceptar, ítems listos, listo) por su outbox y borra la copia. Si en el servidor ya va más adelante, no envía nada de eso |
 | **2. Pre-cuenta → caja** (§6.2) | Mesero, al imprimir la pre-cuenta sin conexión: el diálogo "Pre-cuenta de … para caja" y el QR al pie del papel | Caja: **Cobrar pre-cuenta** (sección "Pre-cuentas por QR", con turno abierto) | Muestra los ítems y el total, se elige el método (efectivo con cambio, o referencia), se imprime un recibo "SIN CONEXIÓN" y el cobro queda "Por subir" | Cuando la cuenta **y todos los ítems de la pre-cuenta** están en el servidor, envía `POST /api/bills/:id/pay` con `fromQr`. Si los ítems no han llegado, espera (el servidor también lo rechaza con `QR_ITEMS_PENDING`); si no, cerraría la cuenta sin ellos |
-| **3. Pasar la mesa a otro dispositivo** | — | — | **Pendiente** (PA-059): agrega el conflicto `PASE_DOBLE` | — |
+| **3. Pasar la mesa a otro dispositivo** | — | — | **Fuera del MVP** (SC-78): se reevalúa en Fase 2 | — |
 
 **Contenido del QR** (`frontend/src/core/offline/qr`, contrato en `shared/contracts/sync`).
 - Texto `MISE1:<tipo>:<grupo>:<parte>/<total>:<datos>`. `tipo`: `K` comanda, `P` pre-cuenta. `grupo`: 4 caracteres al azar para no mezclar partes de dos QR.
@@ -238,7 +245,8 @@ Caso común: la mesa la abrió el celular del mesero, pero se cobra en caja.
 - Cambio de usuario por PIN offline: se valida contra `pin_cache` (hash argon2id, mismos parámetros que el servidor). Solo existe en dispositivos de caja/gerente.
 - Autorización 🔑 offline: igual, contra `pin_cache`; el servidor revalida el permiso del autorizador al sincronizar.
 - Bloqueo por intentos fallidos también offline (contador local).
-- *Implementado (H4, 🔑): la caja y los equipos de administración descargan `GET /api/auth/pin-cache` al iniciar sesión, cada hora y al volver la conexión, y lo guardan en IndexedDB. Sin conexión, antes de guardar una acción en la outbox se mira el permiso de su ruta (el mismo `authorize(...)` del servidor); si quien usa el dispositivo no lo tiene, se abre la ventana 🔑 con quienes pueden autorizarlo según lo guardado, el PIN se valida en el dispositivo (argon2id; 5 fallos → 15 min) y la acción se guarda con `{ authorization }`. Al sincronizar, el servidor valida otra vez PIN y permiso; si ya no valen, la acción se rechaza y queda en la lista de pendientes. Un celular de mesero no guarda PIN: sin conexión le dice que lo autorice en la caja. Lo que pide 🔑 por otra regla (descuento sobre el tope del rol, mesa de otro mesero) no se detecta sin conexión y se resuelve al sincronizar. El cambio de usuario por PIN sin conexión todavía no está.*
+- *Implementado (H4, 🔑): la caja y los equipos de administración descargan `GET /api/auth/pin-cache` al iniciar sesión, cada hora y al volver la conexión, y lo guardan en IndexedDB. Sin conexión, antes de guardar una acción en la outbox se mira el permiso de su ruta (el mismo `authorize(...)` del servidor); si quien usa el dispositivo no lo tiene, se abre la ventana 🔑 con quienes pueden autorizarlo según lo guardado, el PIN se valida en el dispositivo (argon2id; 5 fallos → 15 min) y la acción se guarda con `{ authorization }`. Al sincronizar, el servidor valida otra vez PIN y permiso; si ya no valen, la acción se rechaza y queda en la lista de pendientes. Un celular de mesero no guarda PIN: sin conexión le dice que lo autorice en la caja. Lo que pide 🔑 por otra regla (descuento sobre el tope del rol, mesa de otro mesero) no se detecta sin conexión y se resuelve al sincronizar. El cambio de usuario por PIN sin conexión también está (abajo).*
+- *Implementado (H4, 2026-12-06, SC-75): **cambio de usuario por PIN sin conexión.** En la caja o administración, "Salir" y entrar con usuario + PIN: sin conexión se valida contra el `pin_cache` y la sesión queda provisional hasta volver la conexión, cuando se pide al servidor sola. El equipo guarda la sesión de cada quien que entró, y cada acción pendiente se envía a nombre de quien la hizo (los lotes no mezclan personas). En un celular de mesero no aplica (no guarda PIN). Probado en el navegador: Carlos en caja → sin internet → entra María con PIN 2222 → al volver, María queda con sesión real.*
 
 ## 8. Qué funciona y qué no, por dispositivo
 

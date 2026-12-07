@@ -8,6 +8,7 @@ import { ApiError } from '../../../core/api/index.js';
 import { Badge, Button, cx, Modal, TextInput, type BadgeTone } from '../../../core/ui/index.js';
 import { useFloorTables, useSaveZone, useUpdateTable, useZones } from '../api/tables-api.js';
 import { SHAPE_LABEL, TableDialog } from '../components/TableDialog.js';
+import { EmptyState, PageError, PageHeader, PageLoading } from '../components/AdminPage.js';
 
 const STATUS: Record<TableStatus, { label: string; tone: BadgeTone }> = {
   LIBRE: { label: 'Libre', tone: 'success' },
@@ -31,10 +32,9 @@ export function TablesPage() {
   const [newZone, setNewZone] = useState('');
   const [editing, setEditing] = useState<Editing>(null);
 
-  if (zones.isPending || floor.isPending)
-    return <p className="text-base text-secondary">Cargando mesas…</p>;
+  if (zones.isPending || floor.isPending) return <PageLoading label="Cargando mesas…" />;
   if (zones.error || floor.error || !zones.data || !floor.data)
-    return <p role="alert">No se pudieron cargar las zonas y mesas.</p>;
+    return <PageError message="No se pudieron cargar las zonas y mesas." />;
 
   const allZones = zones.data;
   const current = allZones.find((z) => z.id === zoneId) ?? allZones[0] ?? null;
@@ -51,15 +51,13 @@ export function TablesPage() {
 
   return (
     <div className="flex flex-col gap-6">
-      <header className="flex flex-col gap-1">
-        <h1 className="text-xl font-bold">Mesas</h1>
-        <p className="text-base text-secondary">
-          Las zonas agrupan las mesas en el mapa del mesero (Salón, Terraza, Barra).
-        </p>
-      </header>
+      <PageHeader
+        title="Mesas"
+        description="Las zonas agrupan las mesas en el mapa del mesero (Salón, Terraza, Barra)."
+      />
 
       <div className="grid gap-6 md:grid-cols-[15rem_1fr]">
-        <aside className="flex flex-col gap-3">
+        <aside className="flex min-w-0 flex-col gap-3">
           <h2 className="text-sm font-semibold text-secondary">Zonas</h2>
           {allZones.length > 0 && (
             <ul className="flex gap-1 overflow-x-auto md:flex-col">
@@ -121,10 +119,10 @@ export function TablesPage() {
 
         <section className="flex min-w-0 flex-col gap-4">
           {!current ? (
-            <p className="rounded-md bg-surface px-4 py-6 text-base text-secondary">
-              Todavía no hay zonas. Crea la primera (por ejemplo, “Salón”) para empezar a agregar
-              mesas.
-            </p>
+            <EmptyState
+              title="Agrega tu primera zona"
+              description="Escribe su nombre en “Nueva zona” (por ejemplo, “Salón”) para empezar a agregar mesas."
+            />
           ) : (
             <>
               <div className="flex flex-wrap items-center justify-between gap-3">
@@ -168,14 +166,15 @@ export function TablesPage() {
               )}
 
               {!current.active ? (
-                <p className="rounded-md bg-surface px-4 py-6 text-base">
-                  Esta zona está inactiva: sus mesas no aparecen en el mapa del mesero. Actívala
-                  para verlas y editarlas.
-                </p>
+                <EmptyState
+                  title="Esta zona está inactiva"
+                  description="Sus mesas no aparecen en el mapa del mesero. Actívala para verlas y editarlas."
+                />
               ) : tables.length === 0 ? (
-                <p className="rounded-md bg-surface px-4 py-6 text-base text-secondary">
-                  Esta zona no tiene mesas. Usa “Nueva mesa” para agregar la primera.
-                </p>
+                <EmptyState
+                  title="Esta zona no tiene mesas"
+                  description="Usa “Nueva mesa” para agregar la primera."
+                />
               ) : (
                 <ul className="flex flex-col divide-y divide-accent border-y border-accent">
                   {tables.map((t) => {
@@ -183,7 +182,7 @@ export function TablesPage() {
                     const blocked = t.status === 'BLOQUEADA';
                     return (
                       <li key={t.id} className="flex flex-wrap items-center gap-3 py-3">
-                        <div className="flex min-w-0 flex-1 flex-col">
+                        <div className="flex min-w-0 flex-1 flex-col max-sm:basis-full">
                           <span className="text-base font-semibold">Mesa {t.name}</span>
                           <span className="text-sm text-secondary">
                             <span className="tabular">{t.capacity}</span>{' '}

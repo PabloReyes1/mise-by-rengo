@@ -127,6 +127,7 @@ function toOccupancy(o: OccupancyRow, names: Map<string, string>): Occupancy {
       name: b.name,
       status: b.status as BillStatus,
       version: b.version,
+      total: b.total.toFixed(2),
     })),
     mergedTables: o.mergedSources
       .flatMap((s) => (s.table ? [{ id: toApiId(s.table.id), name: s.table.name }] : []))
@@ -182,7 +183,7 @@ export async function getFloor(prisma: PrismaClient, branchId: string): Promise<
   const occupancyIds = [
     ...new Set(zones.flatMap((z) => z.tables.flatMap((t) => (shown(t) ? [shown(t)!.id] : [])))),
   ];
-  const [activeOrders, prechecks] = await Promise.all([
+  const [activeOrders, prechecks, pending] = await Promise.all([
     prisma.order.findMany({
       where: {
         occupancyId: { in: occupancyIds },
@@ -194,7 +195,14 @@ export async function getFloor(prisma: PrismaClient, branchId: string): Promise<
       where: { occupancyId: { in: occupancyIds }, status: 'PRECUENTA' },
       select: { occupancyId: true },
     }),
+    prisma.bill.groupBy({
+      by: ['occupancyId'],
+      where: { occupancyId: { in: occupancyIds }, status: { not: 'PAGADA' } },
+      _sum: { total: true },
+    }),
   ]);
+  const pendingTotal = (occupancyId: string) =>
+    (pending.find((p) => p.occupancyId === occupancyId)?._sum.total ?? 0).toFixed(2);
   const service = (occupancyId: string): FloorTable['service'] => {
     const statuses = activeOrders.filter((o) => o.occupancyId === occupancyId).map((o) => o.status);
     if (statuses.includes('LISTO')) return 'LISTA';
@@ -221,6 +229,7 @@ export async function getFloor(prisma: PrismaClient, branchId: string): Promise<
                   guests: occ.guests,
                   openedAt: occ.openedAt.toISOString(),
                   version: occ.version,
+                  pendingTotal: pendingTotal(occ.id),
                 }
               : null,
             joinedTo:
