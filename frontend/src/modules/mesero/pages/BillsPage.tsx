@@ -3,7 +3,16 @@
 // pre-cuenta. Reasignado a Deniscito (doc 17 §3.1).
 import type { Bill } from '@mise/shared/contracts/billing';
 import type { OrderItem } from '@mise/shared/contracts/orders';
-import { ArrowLeft, ArrowRightLeft, Percent, Plus, Printer, Scissors, Wallet } from 'lucide-react';
+import {
+  ArrowLeft,
+  ArrowRightLeft,
+  Pencil,
+  Percent,
+  Plus,
+  Printer,
+  Scissors,
+  Wallet,
+} from 'lucide-react';
 import { useState } from 'react';
 import { Link, useLocation, useNavigate, useParams } from 'react-router';
 import { usePublicConfig, useRegional, useTicketPrinter } from '../../../core/config/index.js';
@@ -132,6 +141,9 @@ export function BillsPage() {
   const after = (outcome: { status: 'applied' | 'queued' }) => {
     setNotice(outcome.status === 'queued' ? QUEUED_MESSAGE : null);
   };
+  const payableCount = list.filter(
+    (b) => (b.status === 'ABIERTA' || b.status === 'PRECUENTA') && !locked && itemsOf(b).length > 0,
+  ).length;
   const toggle = (itemId: string) =>
     setSelected((s) => (s.includes(itemId) ? s.filter((x) => x !== itemId) : [...s, itemId]));
 
@@ -323,12 +335,17 @@ export function BillsPage() {
   };
 
   return (
-    <div className="mx-auto flex w-full max-w-xl flex-col gap-5 pb-32">
+    <div className="mx-auto flex w-full max-w-5xl flex-col gap-5 pb-32">
       {back}
       <header className="flex flex-wrap items-center justify-between gap-3">
-        <h2 className="text-xl font-bold">Cuentas · {title}</h2>
+        <div className="flex flex-col">
+          <h2 className="text-xl font-bold">Cuentas · {title}</h2>
+          <p className="text-sm text-secondary">
+            Para dividir, marca ítems y muévelos a otra cuenta.
+          </p>
+        </div>
         <Button
-          variant="secondary"
+          variant="outline"
           icon={<Plus />}
           disabled={locked}
           loading={create.isPending}
@@ -361,99 +378,149 @@ export function BillsPage() {
         </p>
       )}
 
-      {list.map((b) => {
-        const st = BILL_STATUS[b.status];
-        const mine = itemsOf(b);
-        const editable = (b.status === 'ABIERTA' || b.status === 'PRECUENTA') && !locked;
-        // Sin conexión, el total sale de los ítems del celular (también los enviados sin conexión)
-        const shownTotal = offline ? localBillTotals(b, mine).total : b.total;
-        return (
-          <Card key={b.id} className="flex flex-col gap-3">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <button
-                type="button"
-                disabled={!editable}
-                onClick={() => setRenaming(b)}
-                className="text-left text-lg font-bold underline-offset-4 hover:underline"
-                aria-label={`Renombrar ${b.name}`}
-              >
-                {b.name}
-              </button>
-              <Badge tone={st.tone}>{st.label}</Badge>
-            </div>
-            {mine.length === 0 ? (
-              <p className="text-base text-secondary">Sin ítems.</p>
-            ) : (
-              <ul className="flex flex-col divide-y divide-accent">
-                {mine.map((i) => (
-                  <li key={i.id} className="flex items-center gap-3 py-2">
-                    {editable && (
-                      <input
-                        type="checkbox"
-                        className="size-5 shrink-0 accent-primary"
-                        checked={selected.includes(i.id)}
-                        onChange={() => toggle(i.id)}
-                        aria-label={`Marcar ${i.quantity} × ${i.productName}`}
-                      />
-                    )}
-                    <div className="flex min-w-0 flex-1 flex-col">
-                      <span className="text-base">
-                        <span className="font-semibold tabular">{i.quantity} ×</span>{' '}
-                        {i.productName}
-                      </span>
-                      {itemDetail(i) && (
-                        <span className="text-sm text-secondary">{itemDetail(i)}</span>
-                      )}
-                    </div>
-                    <span className="shrink-0 text-base tabular">
-                      {formatMoney(i.lineTotal, regional)}
-                    </span>
-                    {editable && i.quantity > 1 && (
-                      <button
-                        type="button"
-                        onClick={() => setSplitting(i)}
-                        aria-label={`Separar unidades de ${i.productName}`}
-                        className="flex size-11 shrink-0 items-center justify-center rounded-md text-secondary hover:bg-surface"
-                      >
-                        <Scissors aria-hidden className="size-5" />
-                      </button>
-                    )}
-                  </li>
-                ))}
-              </ul>
-            )}
-            <div className="flex flex-wrap items-center justify-between gap-3 border-t border-accent pt-3">
-              <span className="text-lg font-bold tabular">
-                Total {formatMoney(shownTotal, regional)}
-              </span>
-              {editable && mine.length > 0 && (
-                <Button
-                  variant="outline"
-                  icon={<Printer />}
-                  loading={precheck.isPending && precheck.variables?.bill.id === b.id}
-                  onClick={() => printPrecheck(b)}
-                >
-                  {b.status === 'PRECUENTA' ? 'Reimprimir pre-cuenta' : 'Pre-cuenta'}
-                </Button>
-              )}
-              {editable && mine.length > 0 && (
-                <Button variant="outline" icon={<Percent />} onClick={() => setDiscounting(b)}>
-                  Descuento
-                </Button>
-              )}
-              {editable && mine.length > 0 && (
-                <Button icon={<Wallet />} onClick={() => setPaying(b)}>
-                  Cobrar
-                </Button>
-              )}
-            </div>
-          </Card>
-        );
-      })}
+      <ul className="grid grid-cols-1 gap-4 lg:grid-cols-2 lg:items-start">
+        {list.map((b) => {
+          const st = BILL_STATUS[b.status];
+          const mine = itemsOf(b);
+          const editable = (b.status === 'ABIERTA' || b.status === 'PRECUENTA') && !locked;
+          // Sin conexión, el total sale de los ítems del celular (también los enviados sin conexión)
+          const totals = offline
+            ? localBillTotals(b, mine)
+            : { subtotal: b.subtotal, discount: b.discountTotal, total: b.total };
+          const payable = editable && mine.length > 0;
+          return (
+            <li key={b.id}>
+              <Card variant="outlined" className="flex flex-col gap-3">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  {editable ? (
+                    <button
+                      type="button"
+                      onClick={() => setRenaming(b)}
+                      className="-ml-2 flex min-h-12 items-center gap-2 rounded-md px-2 text-left text-lg font-bold hover:bg-surface"
+                      aria-label={`Renombrar ${b.name}`}
+                    >
+                      {b.name}
+                      <Pencil aria-hidden className="size-4 text-secondary" />
+                    </button>
+                  ) : (
+                    <h3 className="text-lg font-bold">{b.name}</h3>
+                  )}
+                  <Badge tone={st.tone}>{st.label}</Badge>
+                </div>
+                {mine.length === 0 ? (
+                  <p className="text-base text-secondary">
+                    Sin ítems.
+                    {editable && list.length > 1
+                      ? ' Marca ítems de otra cuenta y muévelos aquí.'
+                      : ''}
+                  </p>
+                ) : (
+                  <ul className="flex flex-col divide-y divide-surface">
+                    {mine.map((i) => {
+                      const content = (
+                        <>
+                          <span className="flex min-w-0 flex-1 flex-col">
+                            <span className="text-base">
+                              <span className="font-semibold tabular">{i.quantity} ×</span>{' '}
+                              {i.productName}
+                            </span>
+                            {itemDetail(i) && (
+                              <span className="text-sm text-secondary">{itemDetail(i)}</span>
+                            )}
+                          </span>
+                          <span className="shrink-0 text-base tabular">
+                            {formatMoney(i.lineTotal, regional)}
+                          </span>
+                        </>
+                      );
+                      return (
+                        <li key={i.id} className="flex items-center gap-1">
+                          {editable ? (
+                            // Toda la fila marca el ítem: blanco grande para el dedo
+                            <label className="flex min-h-12 min-w-0 flex-1 cursor-pointer items-center gap-3 py-2">
+                              <input
+                                type="checkbox"
+                                className="size-5 shrink-0 accent-primary"
+                                checked={selected.includes(i.id)}
+                                onChange={() => toggle(i.id)}
+                                aria-label={`Marcar ${i.quantity} × ${i.productName}`}
+                              />
+                              {content}
+                            </label>
+                          ) : (
+                            <div className="flex min-h-12 min-w-0 flex-1 items-center gap-3 py-2">
+                              {content}
+                            </div>
+                          )}
+                          {editable && i.quantity > 1 && (
+                            <button
+                              type="button"
+                              onClick={() => setSplitting(i)}
+                              aria-label={`Separar unidades de ${i.productName}`}
+                              className="flex size-12 shrink-0 items-center justify-center rounded-md text-secondary hover:bg-surface"
+                            >
+                              <Scissors aria-hidden className="size-5" />
+                            </button>
+                          )}
+                        </li>
+                      );
+                    })}
+                  </ul>
+                )}
+                <dl className="flex flex-col gap-1 border-t border-accent pt-3 text-base">
+                  {totals.discount !== '0.00' && (
+                    <>
+                      <div className="flex justify-between gap-3">
+                        <dt>Subtotal</dt>
+                        <dd className="tabular">{formatMoney(totals.subtotal, regional)}</dd>
+                      </div>
+                      <div className="flex justify-between gap-3">
+                        <dt>Descuento</dt>
+                        <dd className="tabular">−{formatMoney(totals.discount, regional)}</dd>
+                      </div>
+                    </>
+                  )}
+                  <div className="flex items-baseline justify-between gap-3">
+                    <dt className="text-lg font-bold">Total</dt>
+                    <dd className="text-xl font-bold tabular">
+                      {formatMoney(totals.total, regional)}
+                    </dd>
+                  </div>
+                </dl>
+                {payable && (
+                  <div className="grid grid-cols-2 gap-2">
+                    <Button
+                      variant="outline"
+                      icon={<Printer />}
+                      loading={precheck.isPending && precheck.variables?.bill.id === b.id}
+                      onClick={() => printPrecheck(b)}
+                    >
+                      {b.status === 'PRECUENTA' ? 'Reimprimir' : 'Pre-cuenta'}
+                    </Button>
+                    <Button variant="outline" icon={<Percent />} onClick={() => setDiscounting(b)}>
+                      Descuento
+                    </Button>
+                    {/* Una sola acción primary por vista: con varias cuentas, cada Cobrar es secondary */}
+                    <Button
+                      size="lg"
+                      variant={payableCount === 1 ? 'primary' : 'secondary'}
+                      icon={<Wallet />}
+                      className="col-span-2"
+                      onClick={() => setPaying(b)}
+                    >
+                      Cobrar {b.name}
+                    </Button>
+                  </div>
+                )}
+              </Card>
+            </li>
+          );
+        })}
+      </ul>
 
       {selected.length > 0 && (
         <div className="fixed inset-x-0 bottom-0 z-10 border-t border-accent bg-background px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
-          <div className="mx-auto flex max-w-xl flex-wrap items-end gap-3">
+          <div className="mx-auto flex max-w-5xl flex-wrap items-end gap-3">
             <Select
               label={`Mover ${selected.length} ${selected.length === 1 ? 'ítem' : 'ítems'} a`}
               value={target}

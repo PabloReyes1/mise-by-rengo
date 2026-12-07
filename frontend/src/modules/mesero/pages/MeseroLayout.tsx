@@ -29,7 +29,7 @@ export function MeseroLayout() {
         <section
           role="alert"
           aria-label="Pedidos listos"
-          className="sticky top-0 z-20 mx-auto flex w-full max-w-3xl flex-col gap-2 rounded-md bg-success p-3 text-white shadow-overlay"
+          className="sticky top-0 z-20 mx-auto flex w-full max-w-5xl flex-col gap-2 rounded-md bg-success p-3 text-white shadow-overlay"
         >
           {alerts.map((a) => (
             <Link

@@ -1,20 +1,23 @@
 // Mesas del mesero (Docs/05 paso 2, RF-020, RF-109): zonas, mesas con su estado, abrir mesa y
 // para llevar. Mobile first a 360 px (RNF-060).
 import type { FloorTable } from '@mise/shared/contracts/floor';
-import { CircleAlert, Info, ShoppingBag } from 'lucide-react';
+import { formatMoney } from '../../../core/format/index.js';
+import { BellRing, CircleAlert, Info, ShoppingBag } from 'lucide-react';
 import { useState } from 'react';
 import { useNavigate } from 'react-router';
 import { useRegional } from '../../../core/config/index.js';
 import { formatTime } from '../../../core/format/index.js';
 import { outbox, useOutbox } from '../../../core/offline/index.js';
 import { useSession } from '../../../core/session/index.js';
-import { Button, Card, cx } from '../../../core/ui/index.js';
+import { Button, Card, cx, elapsedLabel, elapsedMinutes, useNow } from '../../../core/ui/index.js';
 import { useFloor, useOpenOccupancies } from '../api/floor-api.js';
 import { useCancelReasons, useMenu } from '../api/order-api.js';
 import { QUEUED_MESSAGE } from '../components/errors.js';
 import { OpenTableDialog } from '../components/OpenTableDialog.js';
 import { TableCard } from '../components/TableCard.js';
 import { TakeawayDialog } from '../components/TakeawayDialog.js';
+import { ChipButton, ScrollRow } from '../components/ScrollRow.js';
+import { defaultFloorScope, inScope, type FloorScope } from '../components/pos-helpers.js';
 
 export function FloorPage() {
   const floor = useFloor();
@@ -30,13 +33,28 @@ export function FloorPage() {
   const [takeaway, setTakeaway] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
   const queue = useOutbox();
+  const now = useNow();
+  const [scopeChoice, setScope] = useState<FloorScope | null>(null);
 
+  const myId = session?.user.id;
   const zones = floor.data?.zones ?? [];
+  const allTables = zones.flatMap((z) => z.tables);
+  // "Todas" si es el único mesero con mesas; "Mis mesas" si hay otros (Docs/18 §6c)
+  const scope = scopeChoice ?? defaultFloorScope(allTables, myId);
+  const mineCount = allTables.filter(
+    (t) => t.status === 'OCUPADA' && t.occupancy?.waiterId === myId,
+  ).length;
+  const busyCount = allTables.filter((t) => t.status === 'OCUPADA').length;
   const zone = zones.find((z) => z.id === zoneId) ?? zones[0];
+  const shown = (zone?.tables ?? []).filter((t) => inScope(t, scope, myId));
   const withoutTable = (open.data ?? []).filter((o) => o.tableId === null);
   const takeaways = withoutTable.filter((o) => o.orderTypeCode !== 'MESA');
   // Mesas abiertas dos veces sin conexión (MESA_DOBLE): quedaron sin mesa hasta unirlas o trasladarlas
   const unassigned = withoutTable.filter((o) => o.orderTypeCode === 'MESA');
+  const ago = (iso: string) => {
+    const m = elapsedMinutes(iso, now);
+    return m < 1 ? 'recién' : `hace ${elapsedLabel(m)}`;
+  };
   const goTo = (occupancyId: string) => navigate(`/mesero/ocupacion/${occupancyId}`);
   const queued = () => {
     setOpening(null);
@@ -51,12 +69,49 @@ export function FloorPage() {
   };
 
   return (
-    <div className="mx-auto flex w-full max-w-3xl flex-col gap-6">
-      <header className="flex flex-wrap items-center justify-between gap-3">
-        <h2 className="text-xl font-bold">Mesas</h2>
-        <Button variant="secondary" icon={<ShoppingBag />} onClick={() => setTakeaway(true)}>
-          Para llevar
-        </Button>
+    <div className="mx-auto flex w-full max-w-5xl flex-col gap-6">
+      <header className="flex flex-col gap-4">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex flex-col">
+            <h2 className="text-xl font-bold">Mesas</h2>
+            {floor.data && (
+              <p className="text-sm text-secondary tabular">
+                {busyCount} ocupadas de {allTables.length}
+              </p>
+            )}
+          </div>
+          <Button variant="outline" icon={<ShoppingBag />} onClick={() => setTakeaway(true)}>
+            Para llevar
+          </Button>
+        </div>
+        {allTables.length > 0 && (
+          <div
+            role="radiogroup"
+            aria-label="Qué mesas ver"
+            className="grid grid-cols-2 gap-1 rounded-md border border-secondary bg-background p-1"
+          >
+            {(
+              [
+                ['mine', `Mis mesas · ${mineCount}`],
+                ['all', `Todas · ${busyCount}`],
+              ] as const
+            ).map(([value, text]) => (
+              <button
+                key={value}
+                type="button"
+                role="radio"
+                aria-checked={scope === value}
+                onClick={() => setScope(value)}
+                className={cx(
+                  'min-h-12 rounded-sm px-3 text-base font-semibold tabular',
+                  scope === value ? 'bg-primary text-white' : 'text-secondary hover:bg-surface',
+                )}
+              >
+                {text}
+              </button>
+            ))}
+          </div>
+        )}
       </header>
 
       {notice && queue.pending.length > 0 && (
@@ -98,49 +153,58 @@ export function FloorPage() {
       )}
 
       {zones.length > 1 && (
-        <nav aria-label="Zonas" className="-mx-4 overflow-x-auto px-4">
+        <ScrollRow label="Zonas">
           <ul className="flex gap-2">
             {zones.map((z) => {
-              const active = z.id === zone?.id;
-              const busy = z.tables.filter((t) => t.status === 'OCUPADA').length;
+              const visible = z.tables.filter((t) => inScope(t, scope, myId));
+              const busy = visible.filter((t) => t.status === 'OCUPADA').length;
+              const ready = visible.some((t) => t.service === 'LISTA');
               return (
                 <li key={z.id}>
-                  <button
-                    type="button"
-                    aria-current={active || undefined}
-                    onClick={() => setZoneId(z.id)}
-                    className={cx(
-                      'flex min-h-12 items-center gap-2 whitespace-nowrap rounded-full border px-4 text-base font-semibold',
-                      active
-                        ? 'border-primary bg-primary text-white'
-                        : 'border-secondary bg-background text-secondary hover:bg-surface',
-                    )}
-                  >
+                  <ChipButton active={z.id === zone?.id} onClick={() => setZoneId(z.id)}>
                     {z.name}
                     <span className="text-sm font-normal tabular">
-                      {busy}/{z.tables.length}
+                      {busy}/{visible.length}
                     </span>
-                  </button>
+                    {ready && (
+                      <span className="flex items-center gap-1 rounded-full bg-success px-2 py-0.5 text-xs font-bold text-white">
+                        <BellRing aria-hidden className="size-3.5" />
+                        Lista
+                      </span>
+                    )}
+                  </ChipButton>
                 </li>
               );
             })}
           </ul>
-        </nav>
+        </ScrollRow>
       )}
 
       {zone && (
         <section aria-label={`Mesas de ${zone.name}`}>
-          <ul className="grid grid-cols-2 gap-3 min-[480px]:grid-cols-3 md:grid-cols-4">
-            {zone.tables.map((t) => (
-              <li key={t.id}>
-                <TableCard
-                  table={t}
-                  isMine={t.occupancy?.waiterId === session?.user.id}
-                  onSelect={select}
-                />
-              </li>
-            ))}
-          </ul>
+          {shown.length === 0 ? (
+            <p className="text-base text-secondary">
+              No tienes mesas en {zone.name}. Toca «Todas» para ver las de los demás.
+            </p>
+          ) : (
+            <ul className="grid grid-cols-2 gap-3 min-[480px]:grid-cols-3 md:grid-cols-4 lg:grid-cols-5">
+              {shown.map((t) => (
+                <li key={t.id}>
+                  <TableCard
+                    table={t}
+                    isMine={t.occupancy?.waiterId === myId}
+                    onSelect={select}
+                    now={now}
+                    pending={
+                      t.occupancy && t.occupancy.pendingTotal !== '0.00'
+                        ? formatMoney(t.occupancy.pendingTotal, regional)
+                        : null
+                    }
+                  />
+                </li>
+              ))}
+            </ul>
+          )}
         </section>
       )}
 
@@ -161,7 +225,7 @@ export function FloorPage() {
                   >
                     <span className="font-semibold">{o.customerName ?? 'Sin nombre'}</span>
                     <span className="text-sm text-secondary tabular">
-                      {formatTime(o.openedAt, regional)} · {o.waiterName}
+                      {formatTime(o.openedAt, regional)} · {ago(o.openedAt)} · {o.waiterName}
                     </span>
                   </button>
                 </li>

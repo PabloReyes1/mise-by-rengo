@@ -71,7 +71,12 @@ export function OrderList({
                   const cancelled = i.status === 'CANCELADO';
                   return (
                     <li key={i.id} className="flex items-start justify-between gap-3">
-                      <div className={cx('flex min-w-0 flex-col', cancelled && 'text-secondary')}>
+                      <div
+                        className={cx(
+                          'flex min-w-0 flex-1 flex-col',
+                          cancelled && 'text-secondary',
+                        )}
+                      >
                         <span className={cx('text-base', cancelled && 'line-through')}>
                           <span className="font-semibold tabular">{i.quantity} ×</span>{' '}
                           {i.productName}
@@ -104,7 +109,7 @@ export function OrderList({
                           type="button"
                           onClick={() => onCancelItem(i)}
                           aria-label={`Cancelar ${i.quantity} × ${i.productName}`}
-                          className="-my-2 flex size-11 shrink-0 items-center justify-center rounded-md text-secondary hover:bg-surface"
+                          className="-my-2 flex size-12 shrink-0 items-center justify-center rounded-md text-secondary hover:bg-surface"
                         >
                           <X aria-hidden className="size-5" />
                         </button>
@@ -114,7 +119,7 @@ export function OrderList({
                 })}
               </ul>
               {onShowQr && isLocalOrder(o) && (
-                <Button icon={<QrCode />} onClick={() => onShowQr(o)}>
+                <Button variant="secondary" icon={<QrCode />} onClick={() => onShowQr(o)}>
                   Mostrar a cocina
                 </Button>
               )}
@@ -124,7 +129,9 @@ export function OrderList({
                 </Button>
               )}
               {onDeliver && !isLocalOrder(o) && canDeliver(o.status, kitchenDisplay) && (
+                // secondary: en la mesa, la acción primary es "Tomar pedido" (una por vista)
                 <Button
+                  variant="secondary"
                   icon={<HandPlatter />}
                   loading={delivering === o.id}
                   onClick={() => onDeliver(o)}

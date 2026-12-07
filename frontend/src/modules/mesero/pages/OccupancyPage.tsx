@@ -6,6 +6,7 @@ import {
   ArrowLeft,
   ArrowRightLeft,
   CircleAlert,
+  Clock,
   Info,
   Link2,
   NotebookPen,
@@ -19,7 +20,18 @@ import { useRegional, useTicketPrinter } from '../../../core/config/index.js';
 import { formatMoney, formatTime } from '../../../core/format/index.js';
 import { QrShowDialog, useConnectivity, useOutbox } from '../../../core/offline/index.js';
 import { useDevice, useSession } from '../../../core/session/index.js';
-import { Badge, Button, Card, Modal, Select } from '../../../core/ui/index.js';
+import { sumMoney } from '@mise/shared/domain/billing';
+import {
+  Badge,
+  Button,
+  Card,
+  cx,
+  elapsedLabel,
+  elapsedMinutes,
+  Modal,
+  Select,
+  useNow,
+} from '../../../core/ui/index.js';
 import {
   useBranchUsers,
   useFloor,
@@ -79,6 +91,7 @@ export function OccupancyPage() {
   const session = useSession();
   const [cancelling, setCancelling] = useState<OrderItem | null>(null);
   const authorized = useAuthorizedAction();
+  const now = useNow();
 
   const move = useMoveOccupancy();
   const merge = useMergeOccupancy();
@@ -187,203 +200,221 @@ export function OccupancyPage() {
       t.status === 'OCUPADA' && t.occupancy !== null && t.occupancy.id !== occ.id,
   );
 
+  const billRows = bills.data ?? occ.bills;
+  const unpaid = billRows.filter((b) => b.status === 'ABIERTA' || b.status === 'PRECUENTA');
+  const pendingTotal = sumMoney(unpaid.map((b) => b.total));
+  const minutes = elapsedMinutes(occ.openedAt, now);
+
   return (
-    <div className="mx-auto flex w-full max-w-xl flex-col gap-6">
-      {back}
-      <header className="flex flex-col gap-2">
-        <div className="flex flex-wrap items-center gap-3">
-          <h2 className="text-xl font-bold">{title}</h2>
-          {occ.status !== 'ABIERTA' && (
-            <Badge>{occ.status === 'FUSIONADA' ? 'Unida a otra mesa' : 'Cerrada'}</Badge>
-          )}
-        </div>
-        <p className="text-base text-secondary tabular">
-          Abierta a las {formatTime(occ.openedAt, regional)} · Atiende {occ.waiterName}
-          {occ.customerPhone ? ` · Tel. ${occ.customerPhone}` : ''}
-        </p>
-      </header>
-
-      {othersOffline && occ.status === 'ABIERTA' && (
-        <p
-          role="status"
-          className="flex items-start gap-2 rounded-md bg-warning p-3 text-base text-primary"
-        >
-          <Info aria-hidden className="mt-0.5 size-5 shrink-0" />
-          <span>
-            Sin conexión: esta mesa está a cargo de otro dispositivo. Se ve como estaba la última
-            vez y no se puede cambiar desde aquí; pídele a {occ.waiterName} que la atienda.
-          </span>
-        </p>
+    <div
+      className={cx(
+        'mx-auto grid w-full max-w-5xl grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_24rem] lg:items-start',
+        isOpen && 'pb-28',
       )}
-      {notice && (notice !== QUEUED_MESSAGE || queue.pending.length > 0) && (
-        <p role="status" className="flex items-start gap-2 rounded-md bg-surface p-3 text-base">
-          <Info aria-hidden className="mt-0.5 size-5 shrink-0 text-secondary" />
-          <span>{notice}</span>
-        </p>
-      )}
-      {error && (
-        <p role="alert" className="flex items-start gap-2 text-base">
-          <CircleAlert aria-hidden className="mt-0.5 size-5 shrink-0 text-error" />
-          <span>{error}</span>
-        </p>
-      )}
-
-      <Card className="flex flex-wrap items-center justify-between gap-4">
-        {isOpen ? (
-          // − y + en el mismo lugar, y el número se puede escribir (Docs/18 §6b)
-          <InlineGuests
-            key={occ.version}
-            value={occ.guests}
-            onSave={(n) =>
-              authorized.run(
-                guests,
-                { id: occ.id, guests: n, version: occ.version },
-                `Cambiar a ${n} comensales`,
-                { onDone: done },
-              )
-            }
-          />
-        ) : (
-          <div className="flex flex-col">
-            <span className="text-sm font-semibold">Comensales</span>
-            <span className="text-2xl font-bold tabular">{occ.guests}</span>
+    >
+      <div className="flex flex-col gap-3 lg:col-span-2">
+        {back}
+        <header className="flex flex-col gap-1">
+          <div className="flex flex-wrap items-center gap-3">
+            <h2 className="text-2xl font-bold">{title}</h2>
+            {occ.status !== 'ABIERTA' && (
+              <Badge>{occ.status === 'FUSIONADA' ? 'Unida a otra mesa' : 'Cerrada'}</Badge>
+            )}
           </div>
+          <p className="text-base text-secondary tabular">
+            <Clock aria-hidden className="mr-1 inline size-4 align-[-2px]" />
+            Abierta a las {formatTime(occ.openedAt, regional)} (
+            {minutes < 1 ? 'recién' : `hace ${elapsedLabel(minutes)}`}) · Atiende {occ.waiterName}
+            {occ.customerPhone ? ` · Tel. ${occ.customerPhone}` : ''}
+          </p>
+        </header>
+        {othersOffline && occ.status === 'ABIERTA' && (
+          <p
+            role="status"
+            className="flex items-start gap-2 rounded-md bg-warning p-3 text-base text-primary"
+          >
+            <Info aria-hidden className="mt-0.5 size-5 shrink-0" />
+            <span>
+              Sin conexión: esta mesa está a cargo de otro dispositivo. Se ve como estaba la última
+              vez y no se puede cambiar desde aquí; pídele a {occ.waiterName} que la atienda.
+            </span>
+          </p>
         )}
-        {guests.isPending && <span className="text-sm text-secondary">Guardando…</span>}
+        {notice && (notice !== QUEUED_MESSAGE || queue.pending.length > 0) && (
+          <p role="status" className="flex items-start gap-2 rounded-md bg-surface p-3 text-base">
+            <Info aria-hidden className="mt-0.5 size-5 shrink-0 text-secondary" />
+            <span>{notice}</span>
+          </p>
+        )}
+        {error && (
+          <p role="alert" className="flex items-start gap-2 text-base">
+            <CircleAlert aria-hidden className="mt-0.5 size-5 shrink-0 text-error" />
+            <span>{error}</span>
+          </p>
+        )}
+      </div>
+
+      <Card className="flex flex-col gap-4 lg:col-start-2 lg:row-start-2">
+        <div className="flex items-baseline justify-between gap-3">
+          <span className="text-base font-semibold">Por cobrar</span>
+          <span className="text-2xl font-bold tabular">{formatMoney(pendingTotal, regional)}</span>
+        </div>
+        <div className="flex flex-wrap items-center justify-between gap-4 border-t border-accent pt-4">
+          {isOpen ? (
+            // − y + en el mismo lugar, y el número se puede escribir (Docs/18 §6b)
+            <InlineGuests
+              key={occ.version}
+              value={occ.guests}
+              onSave={(n) =>
+                authorized.run(
+                  guests,
+                  { id: occ.id, guests: n, version: occ.version },
+                  `Cambiar a ${n} comensales`,
+                  { onDone: done },
+                )
+              }
+            />
+          ) : (
+            <div className="flex flex-col">
+              <span className="text-sm font-semibold">Comensales</span>
+              <span className="text-2xl font-bold tabular">{occ.guests}</span>
+            </div>
+          )}
+          {guests.isPending && <span className="text-sm">Guardando…</span>}
+        </div>
       </Card>
 
-      <section className="flex flex-col gap-3">
-        <h3 className="text-lg font-bold">Pedidos</h3>
-        {orders.isPending && <p className="text-base text-secondary">Cargando pedidos…</p>}
-        {orders.data && (
-          <OrderList
-            orders={orders.data}
-            delivering={deliver.isPending ? (deliver.variables?.orderId ?? null) : null}
-            kitchenDisplay={floor.data?.kitchenDisplay ?? true}
-            onDeliver={(o) => {
-              reset();
-              authorized.run(
-                deliver,
-                { orderId: o.id, label: `Entregar ronda ${o.roundNumber} de ${title}` },
-                `Entregar la ronda ${o.roundNumber} de ${title}`,
-                {
-                  onDone: (outcome) => {
-                    // Entregado: se quita el aviso de "listo" (también sin conexión)
-                    readyAlerts.remove(o.id);
-                    done(outcome);
+      <div className="flex min-w-0 flex-col gap-6 lg:col-start-1 lg:row-span-2 lg:row-start-2">
+        <section className="flex flex-col gap-3">
+          <h3 className="text-lg font-bold">Pedidos</h3>
+          {orders.isPending && <p className="text-base text-secondary">Cargando pedidos…</p>}
+          {orders.data && (
+            <OrderList
+              orders={orders.data}
+              delivering={deliver.isPending ? (deliver.variables?.orderId ?? null) : null}
+              kitchenDisplay={floor.data?.kitchenDisplay ?? true}
+              onDeliver={(o) => {
+                reset();
+                authorized.run(
+                  deliver,
+                  { orderId: o.id, label: `Entregar ronda ${o.roundNumber} de ${title}` },
+                  `Entregar la ronda ${o.roundNumber} de ${title}`,
+                  {
+                    onDone: (outcome) => {
+                      // Entregado: se quita el aviso de "listo" (también sin conexión)
+                      readyAlerts.remove(o.id);
+                      done(outcome);
+                    },
                   },
-                },
-              );
-            }}
-            onShowQr={(o) => setQrOrder(o)}
-            onPrint={(o) =>
-              printOrderComanda(o, {
-                occupancy: occ,
-                table: comandaTable(occ, floor.data?.zones ?? []),
-                regional,
-                print: printComanda,
-              })
-            }
-            onCancelItem={
-              isOpen
-                ? (item) => {
-                    reset();
-                    setCancelling(item);
-                  }
-                : undefined
-            }
-          />
-        )}
-      </section>
-      <QrShowDialog
-        open={qrOrder !== null}
-        onClose={() => setQrOrder(null)}
-        title={qrOrder ? `Ronda ${qrOrder.roundNumber} para cocina` : 'Comanda para cocina'}
-        description="Sin conexión, cocina no recibe el pedido sola: muéstrale este código a la pantalla de cocina."
-        texts={qrTexts}
-        error={qrError}
-      />
-      <CancelItemDialog
-        item={cancelling}
-        loading={cancelItem.isPending}
-        onClose={() => setCancelling(null)}
-        onConfirm={({ reasonId, note }) => {
-          const item = cancelling!;
-          const label = `Cancelar ${item.quantity} × ${item.productName}`;
-          authorized.run(cancelItem, { itemId: item.id, label, reasonId, note }, label, {
-            onDone: (outcome) => {
-              setCancelling(null);
-              done(outcome);
-              // Comanda de cancelación (Docs/11 §4.1)
-              printCancellation(
-                {
-                  order: orders.data?.find((o) => o.items.some((i) => i.id === item.id)),
-                  item,
-                  reason: reasons.data?.find((r) => r.id === reasonId)?.name ?? '—',
-                  cancelledBy: session?.user.fullName ?? occ.waiterName,
-                },
-                {
+                );
+              }}
+              onShowQr={(o) => setQrOrder(o)}
+              onPrint={(o) =>
+                printOrderComanda(o, {
                   occupancy: occ,
                   table: comandaTable(occ, floor.data?.zones ?? []),
                   regional,
                   print: printComanda,
-                },
-              );
-            },
-            onError: () => setCancelling(null),
-          });
-        }}
-      />
+                })
+              }
+              onCancelItem={
+                isOpen
+                  ? (item) => {
+                      reset();
+                      setCancelling(item);
+                    }
+                  : undefined
+              }
+            />
+          )}
+        </section>
+        <QrShowDialog
+          open={qrOrder !== null}
+          onClose={() => setQrOrder(null)}
+          title={qrOrder ? `Ronda ${qrOrder.roundNumber} para cocina` : 'Comanda para cocina'}
+          description="Sin conexión, cocina no recibe el pedido sola: muéstrale este código a la pantalla de cocina."
+          texts={qrTexts}
+          error={qrError}
+        />
+        <CancelItemDialog
+          item={cancelling}
+          loading={cancelItem.isPending}
+          onClose={() => setCancelling(null)}
+          onConfirm={({ reasonId, note }) => {
+            const item = cancelling!;
+            const label = `Cancelar ${item.quantity} × ${item.productName}`;
+            authorized.run(cancelItem, { itemId: item.id, label, reasonId, note }, label, {
+              onDone: (outcome) => {
+                setCancelling(null);
+                done(outcome);
+                // Comanda de cancelación (Docs/11 §4.1)
+                printCancellation(
+                  {
+                    order: orders.data?.find((o) => o.items.some((i) => i.id === item.id)),
+                    item,
+                    reason: reasons.data?.find((r) => r.id === reasonId)?.name ?? '—',
+                    cancelledBy: session?.user.fullName ?? occ.waiterName,
+                  },
+                  {
+                    occupancy: occ,
+                    table: comandaTable(occ, floor.data?.zones ?? []),
+                    regional,
+                    print: printComanda,
+                  },
+                );
+              },
+              onError: () => setCancelling(null),
+            });
+          }}
+        />
+      </div>
 
-      <section className="flex flex-col gap-3">
-        <h3 className="text-lg font-bold">Cuentas</h3>
-        <ul className="flex flex-col gap-2">
-          {(bills.data ?? occ.bills).map((b) => (
-            <li
-              key={b.id}
-              className="flex min-h-12 items-center justify-between gap-3 rounded-md border border-accent px-4"
-            >
-              <span className="font-semibold">{b.name}</span>
-              <span className="flex items-center gap-3">
-                {'total' in b && typeof b.total === 'string' && (
-                  <span className="text-base font-semibold tabular">
-                    {formatMoney(b.total, regional)}
-                  </span>
-                )}
-                <Badge>
-                  {b.status === 'ABIERTA'
-                    ? 'Abierta'
-                    : b.status === 'PRECUENTA'
-                      ? 'Pre-cuenta'
-                      : b.status === 'PAGADA'
-                        ? 'Pagada'
-                        : b.status}
-                </Badge>
-              </span>
-            </li>
-          ))}
-        </ul>
-        <Button
-          variant="outline"
-          icon={<Receipt />}
-          onClick={() => void navigate(`/mesero/ocupacion/${occ.id}/cuentas`)}
-        >
-          Cuentas y pre-cuenta
-        </Button>
-      </section>
-
-      {isOpen && (
+      <div className="flex flex-col gap-6 lg:col-start-2 lg:row-start-3">
         <section className="flex flex-col gap-3">
-          <Button
-            size="lg"
-            fullWidth
-            icon={<NotebookPen />}
-            onClick={() => void navigate(`/mesero/ocupacion/${occ.id}/pedido`)}
-          >
-            Tomar pedido
-          </Button>
-          <div className="grid grid-cols-1 gap-3 min-[420px]:grid-cols-2">
-            {occ.tableId && (
+          <h3 className="text-lg font-bold">Cuentas</h3>
+          <ul className="flex flex-col divide-y divide-accent rounded-md border border-accent">
+            {billRows.map((b) => (
+              <li key={b.id} className="flex min-h-12 items-center justify-between gap-3 px-4 py-2">
+                <span className="flex min-w-0 flex-wrap items-center gap-2">
+                  <span className="font-semibold">{b.name}</span>
+                  <Badge
+                    tone={
+                      b.status === 'PAGADA'
+                        ? 'success'
+                        : b.status === 'PRECUENTA'
+                          ? 'warning'
+                          : 'neutral'
+                    }
+                  >
+                    {b.status === 'ABIERTA'
+                      ? 'Abierta'
+                      : b.status === 'PRECUENTA'
+                        ? 'Pre-cuenta'
+                        : b.status === 'PAGADA'
+                          ? 'Pagada'
+                          : b.status}
+                  </Badge>
+                </span>
+                <span className="shrink-0 text-base font-semibold tabular">
+                  {formatMoney(b.total, regional)}
+                </span>
+              </li>
+            ))}
+          </ul>
+        </section>
+
+        <section className="flex flex-col gap-3">
+          <h3 className="text-lg font-bold">Acciones de la mesa</h3>
+          <div className="grid grid-cols-2 gap-2">
+            <Button
+              variant="outline"
+              icon={<Receipt />}
+              className="col-span-2"
+              onClick={() => void navigate(`/mesero/ocupacion/${occ.id}/cuentas`)}
+            >
+              Cuentas, pre-cuenta y cobro
+            </Button>
+            {isOpen && occ.tableId && (
               <Button
                 variant="outline"
                 icon={<ArrowRightLeft />}
@@ -392,17 +423,40 @@ export function OccupancyPage() {
                 Trasladar
               </Button>
             )}
-            {occ.tableId && (
+            {isOpen && occ.tableId && (
               <Button variant="outline" icon={<Link2 />} onClick={() => openDialog('merge')}>
-                Unir otra mesa
+                Unir mesa
               </Button>
             )}
             {/* Sin table.transfer_waiter, el servidor pide la 🔑 de un gerente */}
-            <Button variant="outline" icon={<UserRound />} onClick={() => openDialog('transfer')}>
-              Transferir
-            </Button>
+            {isOpen && (
+              <Button
+                variant="outline"
+                icon={<UserRound />}
+                className="col-span-2"
+                onClick={() => openDialog('transfer')}
+              >
+                Transferir a otro mesero
+              </Button>
+            )}
           </div>
         </section>
+      </div>
+
+      {/* La acción principal, abajo y a mano (Docs/18 §6c) */}
+      {isOpen && (
+        <div className="fixed inset-x-0 bottom-0 z-10 border-t border-accent bg-background px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
+          <div className="mx-auto max-w-5xl">
+            <Button
+              size="lg"
+              fullWidth
+              icon={<NotebookPen />}
+              onClick={() => void navigate(`/mesero/ocupacion/${occ.id}/pedido`)}
+            >
+              Tomar pedido
+            </Button>
+          </div>
+        </div>
       )}
 
       <TablePickerDialog

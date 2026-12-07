@@ -131,3 +131,38 @@ describe('TableCard: estados derivados (Docs/18 §5.1)', () => {
     expect(screen.getByRole('button', { name: /Mesa 5, Lista para entregar/ })).toBeInTheDocument();
   });
 });
+
+describe('TableCard: tiempo y lo que falta cobrar (Docs/18 §6c)', () => {
+  const now = Date.parse('2026-11-18T19:00:00Z');
+  const at = (min: number) => new Date(now - min * 60_000).toISOString();
+
+  it('muestra el tiempo y el monto pendiente', () => {
+    render(
+      <TableCard
+        table={{ ...base, status: 'OCUPADA', occupancy: { ...occupancy, openedAt: at(45) } }}
+        isMine
+        now={now}
+        pending="Q 245.00"
+        onSelect={vi.fn()}
+      />,
+    );
+    const card = screen.getByRole('button', { name: /Abierta hace 45 min.*Por cobrar Q 245.00/ });
+    expect(card).toHaveTextContent('45 min');
+    expect(card).toHaveTextContent('Q 245.00');
+    expect(card).not.toHaveTextContent('Demora');
+  });
+
+  it('a los 90 min dice "Demora" en texto, no solo con color', () => {
+    render(
+      <TableCard
+        table={{ ...base, status: 'OCUPADA', occupancy: { ...occupancy, openedAt: at(95) } }}
+        isMine
+        now={now}
+        onSelect={vi.fn()}
+      />,
+    );
+    const card = screen.getByRole('button', { name: /demorada/ });
+    expect(card).toHaveTextContent('Demora');
+    expect(card).toHaveTextContent('1 h 35 min');
+  });
+});
