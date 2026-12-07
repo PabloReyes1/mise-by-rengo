@@ -2,9 +2,12 @@
 // código. El equipo se registra solo y la pantalla de inicio sale del rol de quien entra.
 // Sin conexión (Docs/09 §7, SC-75): en una caja o equipo de administración que ya tiene los PIN
 // guardados, se entra con usuario + PIN validado en el equipo; la sesión se completa al volver.
+// Rediseño 2026-12-06 (Docs/18 §6c): tarjeta compacta en tablet, logo del restaurante, teclado
+// de PIN con teclas de 64 px y errores con ícono y texto.
 import type { LoginResponse } from '@mise/shared/contracts/auth';
 import { useMutation } from '@tanstack/react-query';
 import { useEffect, useState } from 'react';
+import { WifiOff } from 'lucide-react';
 import { useNavigate } from 'react-router';
 import { ApiError, apiFetch } from '../../../core/api/index.js';
 import {
@@ -23,7 +26,9 @@ const MODE_KEY = 'mise.login-mode';
 function errorText(error: unknown): string | null {
   if (!error) return null;
   if (error instanceof ApiError) return error.message;
-  return error instanceof Error && error.message ? error.message : 'No se pudo iniciar sesión';
+  return error instanceof Error && error.message
+    ? error.message
+    : 'Revisa la conexión e intenta de nuevo.';
 }
 
 /** Lo que devuelve entrar: en línea, la respuesta del servidor; sin conexión, solo el área */
@@ -102,12 +107,26 @@ export function LoginPage() {
   return (
     <AuthLayout title="Iniciar sesión" description={device?.name ? `En ${device.name}` : undefined}>
       <form
-        className="flex flex-col gap-5"
+        className="flex flex-col gap-4"
         onSubmit={(e) => {
           e.preventDefault();
           if (ready) login.mutate();
         }}
       >
+        {offline && (
+          <p
+            role="status"
+            className="flex items-start gap-2 rounded-md border border-secondary bg-surface px-4 py-3 text-base text-primary"
+          >
+            <WifiOff aria-hidden className="mt-0.5 size-5 shrink-0" />
+            <span>
+              <strong className="font-bold">Sin conexión.</strong>{' '}
+              {offlineReady
+                ? 'Entra con tu usuario y PIN; este equipo lo valida y se confirma al volver el internet.'
+                : 'Este equipo no tiene los PIN guardados: espera a que vuelva el internet o entra en la caja.'}
+            </span>
+          </p>
+        )}
         <TextInput
           label="Usuario"
           autoComplete="username"
@@ -156,17 +175,11 @@ export function LoginPage() {
             onChange={(e) => setPassword(e.target.value)}
           />
         ) : (
-          <NumericKeypad mode="pin" maxLength={6} value={pin} onChange={setPin} label="PIN" />
+          <div className="mx-auto w-full max-w-xs">
+            <NumericKeypad mode="pin" maxLength={6} value={pin} onChange={setPin} label="PIN" />
+          </div>
         )}
 
-        {offline && (
-          <p role="status" className="rounded-md bg-surface px-4 py-3 text-sm text-primary">
-            <strong className="font-semibold">Sin conexión.</strong>{' '}
-            {offlineReady
-              ? 'Entra con tu usuario y PIN; este equipo lo valida y se confirma al volver el internet.'
-              : 'Este equipo no tiene los PIN guardados: espera a que vuelva el internet o entra en la caja.'}
-          </p>
-        )}
         <FormError message={errorText(login.error)} />
         <Button type="submit" size="lg" fullWidth disabled={!ready} loading={login.isPending}>
           Entrar
