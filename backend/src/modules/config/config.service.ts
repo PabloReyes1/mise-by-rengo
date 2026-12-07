@@ -38,8 +38,8 @@ export function toKdsSettings(s: Pick<ClientSettings, 'kdsThresholds' | 'kdsSoun
   const t = (s.kdsThresholds ?? {}) as { warnMin?: number; lateMin?: number };
   const sound = (s.kdsSound ?? {}) as { volume?: number; repeatSec?: number };
   return {
-    warnMin: t.warnMin ?? 10,
-    lateMin: t.lateMin ?? 20,
+    warnMin: t.warnMin ?? 5,
+    lateMin: t.lateMin ?? 10,
     reminderSec: sound.repeatSec ?? 120,
     volume: sound.volume ?? 0.8,
   };

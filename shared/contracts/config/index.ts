@@ -13,7 +13,7 @@ export const modulesSchema = z.record(z.string(), z.boolean());
  */
 export const kdsSettingsSchema = z
   .object({
-    /** Minutos desde el envío para "Por vencer" */
+    /** Minutos desde el envío para "Atención" */
     warnMin: z.number().int().min(1).max(120),
     /** Minutos desde el envío para "Atrasado" */
     lateMin: z.number().int().min(2).max(240),
@@ -23,7 +23,7 @@ export const kdsSettingsSchema = z
     volume: z.number().min(0).max(1),
   })
   .refine((k) => k.lateMin > k.warnMin, {
-    message: '"Atrasado" tiene que ser después de "Por vencer"',
+    message: '"Atrasado" tiene que ser después de "Atención"',
     path: ['lateMin'],
   });
 export type KdsSettings = z.infer<typeof kdsSettingsSchema>;
