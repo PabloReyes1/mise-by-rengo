@@ -1,8 +1,9 @@
-// Tarjeta de un pedido en el KDS (Docs/05 pasos 5 a 7, Docs/18 §5.2): franja de color con el
-// tiempo en texto grande y negrita, borde primary, ítems en grande; tocar un ítem lo marca listo.
-// Los cancelados se ven tachados con "CANCELADO". El estado nunca va solo en color.
-import { Check, ChefHat, Undo2 } from 'lucide-react';
-import { Button, cx } from '../../../core/ui/index.js';
+// Tarjeta de un pedido en el KDS (Docs/05 pasos 5 a 7, Docs/18 §5.2 y §6c): franja con el estado de
+// tiempo en texto e ícono ("Atrasado · 12 min"), mesa o "Para llevar" en grande, ítems ≥ 20 px con
+// los modificadores con sangría y la nota con ícono. Tocar un ítem lo marca listo; el botón grande
+// marca todo el pedido. Los cancelados se ven tachados con "CANCELADO". Nunca solo color.
+import { Check, ChefHat, Circle, CircleCheck, MessageSquareText, QrCode, X } from 'lucide-react';
+import { Button, cx, elapsedLabel } from '../../../core/ui/index.js';
 import type { KdsView } from '../hooks/kds-offline.js';
 import { minutesSince, urgency, URGENCY, type KdsTiming } from '../hooks/kds-timing.js';
 
@@ -14,7 +15,24 @@ export interface KdsCardProps {
   onAccept: () => void;
   onReady: () => void;
   onItemReady: (itemId: string) => void;
-  onRecall: () => void;
+}
+
+/** "Mesa 5" + "Salón", o "Para llevar" + el nombre del cliente. */
+export function kdsWhere(order: KdsView): { title: string; detail: string | null } {
+  if (order.table) {
+    const [num, ...zone] = order.table.split(' · ');
+    return { title: `Mesa ${num}`, detail: zone.join(' · ') || null };
+  }
+  if (order.orderTypeCode === 'MESA')
+    return { title: order.customerName ?? 'Mesa sin asignar', detail: null };
+  return { title: 'Para llevar', detail: order.customerName };
+}
+
+/** Folio definitivo con el temporal entre paréntesis (Docs/09 §5). */
+export function kdsFolio(order: KdsView): string {
+  return order.folio
+    ? `${order.folio}${order.tempFolio ? ` (${order.tempFolio})` : ''}`
+    : (order.tempFolio ?? 'SIN FOLIO');
 }
 
 export function KdsCard({
@@ -25,40 +43,61 @@ export function KdsCard({
   onAccept,
   onReady,
   onItemReady,
-  onRecall,
 }: KdsCardProps) {
   // El tiempo corre desde que se envió (kds_thresholds.from = SENT, Docs/07)
   const minutes = minutesSince(order.sentAt, now);
-  const u = URGENCY[order.status === 'LISTO' ? 'onTime' : urgency(minutes, timing)];
-  const where = order.table
-    ? `Mesa ${order.table}`
-    : order.orderTypeCode === 'MESA'
-      ? (order.customerName ?? 'Mesa sin asignar')
-      : `PARA LLEVAR${order.customerName ? ` · ${order.customerName}` : ''}`;
+  const u = URGENCY[urgency(minutes, timing)];
+  const where = kdsWhere(order);
+  const folio = kdsFolio(order);
   const live = order.items.filter((i) => i.status !== 'CANCELADO');
-  // Definitivo con el temporal entre paréntesis (Docs/09 §5)
-  const folio = order.folio
-    ? `${order.folio}${order.tempFolio ? ` (${order.tempFolio})` : ''}`
-    : (order.tempFolio ?? 'SIN FOLIO');
+  const fresh = order.status === 'ENVIADO';
 
   return (
     <article
-      aria-label={`${where}, orden ${folio}${order.viaQr ? ', recibido por QR' : ''}${order.syncedLate ? ', llegó tarde' : ''}`}
-      className="flex flex-col overflow-hidden rounded-md border-2 border-primary bg-background"
+      aria-label={`${where.title}${where.detail ? `, ${where.detail}` : ''}, orden ${folio}, ${u.label} ${elapsedLabel(minutes)}${order.viaQr ? ', recibido por QR' : ''}${order.syncedLate ? ', llegó tarde' : ''}`}
+      className={cx(
+        'flex flex-col overflow-hidden rounded-md border-2 bg-background',
+        u.tone === 'error' ? 'border-error' : 'border-primary',
+      )}
     >
-      <div className={cx('flex items-center justify-between gap-2 px-3 py-2', u.bar)}>
-        <span className="text-2xl font-bold tabular">{minutes} min</span>
-        <span className="text-lg font-bold">{order.status === 'LISTO' ? 'Listo' : u.label}</span>
+      <div className={cx('flex flex-wrap items-center justify-between gap-x-3 px-3 py-2', u.bar)}>
+        <span className="flex items-center gap-2 text-lg font-bold">
+          <u.icon aria-hidden className="size-6 shrink-0" />
+          {u.label}
+        </span>
+        <span className="text-xl font-bold tabular">{elapsedLabel(minutes)}</span>
       </div>
-      <div className="flex flex-col gap-1 border-b border-accent px-3 py-2">
-        <div className="flex flex-wrap items-baseline justify-between gap-2">
-          <h3 className="text-lg font-bold">{where}</h3>
-          <span className="text-base font-semibold tabular">#{folio}</span>
+
+      <header className="flex flex-col gap-1 border-b-2 border-surface px-3 pt-2 pb-3">
+        <div className="flex items-start justify-between gap-2">
+          <h3 className="min-w-0 text-2xl leading-tight font-bold">{where.title}</h3>
+          <span className="flex shrink-0 flex-col items-end gap-1 pt-1">
+            <span className="text-base font-semibold tabular">#{folio}</span>
+            <span
+              className={cx(
+                'rounded-sm px-2 py-0.5 text-xs font-bold uppercase',
+                fresh ? 'bg-primary text-white' : 'border border-primary text-primary',
+              )}
+            >
+              {fresh ? 'Nuevo' : 'En preparación'}
+            </span>
+          </span>
         </div>
+        <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-base">
+          {where.detail && <span className="font-semibold">{where.detail}</span>}
+          {where.detail && <span aria-hidden>·</span>}
+          <span>{order.waiterName}</span>
+          {order.roundNumber >= 2 && (
+            <span className="rounded-sm bg-accent px-2 py-0.5 text-sm font-bold text-primary">
+              ADICIONAL · ronda {order.roundNumber}
+            </span>
+          )}
+        </p>
         {(order.viaQr || order.syncedLate) && (
           <p className="flex flex-wrap gap-2">
             {order.viaQr && (
-              <span className="rounded-sm bg-warning px-2 py-0.5 text-sm font-bold text-primary">
+              <span className="inline-flex items-center gap-1 rounded-sm bg-warning px-2 py-0.5 text-sm font-bold text-primary">
+                <QrCode aria-hidden className="size-4" />
                 POR QR: aún no llega del servidor
               </span>
             )}
@@ -69,63 +108,83 @@ export function KdsCard({
             )}
           </p>
         )}
-        <p className="text-sm">
-          {order.waiterName}
-          {order.roundNumber >= 2 && (
-            <span className="ml-2 font-bold">· ADICIONAL (ronda {order.roundNumber})</span>
-          )}
-        </p>
-      </div>
+      </header>
 
-      <ul className="flex flex-col divide-y divide-accent">
+      <ul className="flex flex-col divide-y divide-surface">
         {order.items.map((i) => {
           const cancelled = i.status === 'CANCELADO';
           const ready = i.status === 'LISTO' || i.status === 'ENTREGADO';
-          const canMark = !cancelled && !ready && order.status !== 'LISTO';
+          const canMark = !cancelled && !ready;
+          const done = ready || cancelled;
           return (
             <li key={i.id}>
               <button
                 type="button"
                 disabled={!canMark || busy}
                 onClick={() => onItemReady(i.id)}
-                aria-label={`${i.quantity} ${i.productName}${cancelled ? ', cancelado' : ready ? ', listo' : ', marcar listo'}`}
+                aria-label={`${i.quantity} ${i.productName}${cancelled ? ', cancelado' : ready ? ', listo' : ', tocar para marcar listo'}`}
                 className={cx(
-                  'flex w-full items-start gap-3 px-3 py-2 text-left',
-                  canMark && 'hover:bg-surface',
-                  (ready || cancelled) && 'text-secondary',
+                  'flex min-h-14 w-full items-start gap-3 px-3 py-2 text-left',
+                  canMark && 'hover:bg-surface active:bg-surface',
+                  done && 'bg-surface/60',
                 )}
               >
                 <span
                   className={cx(
-                    'text-xl font-bold tabular',
-                    (ready || cancelled) && 'line-through',
+                    'w-9 shrink-0 text-xl font-bold tabular',
+                    done && 'text-secondary line-through',
                   )}
                 >
-                  {i.quantity}
+                  {i.quantity}×
                 </span>
                 <span className="flex min-w-0 flex-1 flex-col">
-                  <span className={cx('text-lg font-bold', (ready || cancelled) && 'line-through')}>
+                  <span
+                    className={cx(
+                      'text-lg leading-snug font-bold',
+                      done && 'text-secondary line-through',
+                    )}
+                  >
                     {i.productName}
                   </span>
-                  {i.modifiers.map((m) => (
-                    <span key={m.modifierId} className="text-base">
-                      › {m.name}
-                    </span>
-                  ))}
-                  {i.components.map((c) => (
-                    <span key={`${c.comboGroupId}-${c.productId}`} className="text-base">
-                      – {c.name}
-                      {c.modifiers.length > 0 && ` (${c.modifiers.map((m) => m.name).join(', ')})`}
-                    </span>
-                  ))}
-                  {i.note && (
-                    <span className="mt-1 rounded-sm bg-surface px-2 py-1 text-base font-bold">
-                      Nota: {i.note}
+                  {(i.modifiers.length > 0 || i.components.length > 0) && (
+                    <span className="mt-0.5 flex flex-col border-l-2 border-accent pl-3">
+                      {i.modifiers.map((m) => (
+                        <span key={m.modifierId} className="text-base font-semibold">
+                          {m.name}
+                        </span>
+                      ))}
+                      {i.components.map((c) => (
+                        <span key={`${c.comboGroupId}-${c.productId}`} className="text-base">
+                          <span className="font-semibold">{c.name}</span>
+                          {c.modifiers.length > 0 &&
+                            ` · ${c.modifiers.map((m) => m.name).join(', ')}`}
+                        </span>
+                      ))}
                     </span>
                   )}
-                  {cancelled && <span className="text-base font-bold text-error">CANCELADO</span>}
+                  {i.note && (
+                    <span className="mt-1.5 flex items-start gap-2 rounded-sm border-l-4 border-warning bg-surface px-2 py-1 text-base font-bold">
+                      <MessageSquareText aria-hidden className="mt-0.5 size-5 shrink-0" />
+                      <span className="min-w-0">{i.note}</span>
+                    </span>
+                  )}
+                  {cancelled && (
+                    <span className="mt-1 flex items-center gap-1 text-lg font-bold text-error">
+                      <X aria-hidden className="size-5" />
+                      CANCELADO
+                    </span>
+                  )}
                 </span>
-                {ready && <Check aria-hidden className="size-6 shrink-0 text-success" />}
+                <span className="flex shrink-0 flex-col items-center pt-0.5">
+                  {ready ? (
+                    <>
+                      <CircleCheck aria-hidden className="size-7 text-success" />
+                      <span className="text-xs font-bold">Listo</span>
+                    </>
+                  ) : canMark ? (
+                    <Circle aria-hidden className="size-7 text-secondary" />
+                  ) : null}
+                </span>
               </button>
             </li>
           );
@@ -133,7 +192,7 @@ export function KdsCard({
       </ul>
 
       <div className="mt-auto flex flex-col gap-2 p-3">
-        {order.status === 'ENVIADO' && (
+        {fresh && (
           <Button size="lg" fullWidth icon={<ChefHat />} loading={busy} onClick={onAccept}>
             Aceptar
           </Button>
@@ -141,11 +200,6 @@ export function KdsCard({
         {order.status === 'EN_PREPARACION' && live.length > 0 && (
           <Button size="lg" fullWidth icon={<Check />} loading={busy} onClick={onReady}>
             Pedido listo
-          </Button>
-        )}
-        {order.status === 'LISTO' && (
-          <Button variant="outline" fullWidth icon={<Undo2 />} loading={busy} onClick={onRecall}>
-            Regresar a preparación
           </Button>
         )}
       </div>
