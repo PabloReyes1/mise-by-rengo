@@ -5,31 +5,12 @@ import {
   hasNoteChip,
   inScope,
   matchesSearch,
-  quickCashAmounts,
   requiredFirst,
   suggestedTipPct,
   tipForPct,
   tipPercentOptions,
   toggleNoteChip,
 } from './pos-helpers.js';
-
-describe('quickCashAmounts: siguientes billetes sobre el total', () => {
-  it('Q87.50 → Q100 y Q200 (sin repetir)', () => {
-    expect(quickCashAmounts('87.50')).toEqual(['100.00', '200.00']);
-  });
-  it('Q23 → Q40, Q50, Q100', () => {
-    expect(quickCashAmounts('23.00')).toEqual(['40.00', '50.00', '100.00']);
-  });
-  it('un total redondo ofrece el billete siguiente, no el mismo monto', () => {
-    expect(quickCashAmounts('100.00')).toEqual(['120.00', '150.00', '200.00']);
-  });
-  it('montos grandes y límite', () => {
-    expect(quickCashAmounts('1234.50', 2)).toEqual(['1240.00', '1250.00']);
-  });
-  it('cero o inválido: nada', () => {
-    expect(quickCashAmounts('0.00')).toEqual([]);
-  });
-});
 
 describe('propina', () => {
   it('opciones 0/10/15 más la sugerida, sin repetir', () => {

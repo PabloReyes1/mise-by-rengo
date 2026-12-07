@@ -1,6 +1,6 @@
 // Cobrar una cuenta (Docs/05 paso 11, H3 #19). Reasignado a Deniscito (doc 17 §3.1).
 // Lo usan el mesero y la caja. Propina sugerida y editable (S-10) en chips 0/10/15 %/Otro, pagos
-// mixtos, efectivo rápido ("Exacto" y los siguientes billetes) con el vuelto en grande
+// mixtos, efectivo: se escribe lo recibido o "Exacto" (sin botones de billetes, RENGO 2026-11-23), con el vuelto en grande
 // (Docs/18 §6c, reemplaza la regla "sin botones de billetes" del 2026-11-23), referencia
 // opcional en tarjeta, NIT o CF. Lo cobrado tiene que sumar exactamente el total.
 import type { Bill, PaymentMethod } from '@mise/shared/contracts/billing';
@@ -12,7 +12,7 @@ import { usePublicConfig, useRegional } from '../../../core/config/index.js';
 import { formatMoney, toMoney } from '../../../core/format/index.js';
 import { Button, cx, Modal, TextInput } from '../../../core/ui/index.js';
 import { usePaymentMethods } from '../api/bill-api.js';
-import { quickCashAmounts, suggestedTipPct, tipForPct, tipPercentOptions } from './pos-helpers.js';
+import { suggestedTipPct, tipForPct, tipPercentOptions } from './pos-helpers.js';
 
 export interface PaymentRow {
   id: string;
@@ -283,45 +283,32 @@ function PaymentForm({
             )}
             {m?.givesChange && amount && (
               <div className="flex flex-col gap-2">
-                <span className="text-sm font-semibold">Recibido</span>
-                <div className="grid grid-cols-2 gap-2 min-[420px]:grid-cols-4">
-                  {[amount, ...quickCashAmounts(amount)].map((value, k) => {
-                    const on = toMoney(r.tendered) === value;
-                    return (
-                      <button
-                        key={value}
-                        type="button"
-                        aria-pressed={on}
-                        onClick={() => update(i, { tendered: value })}
-                        className={cx(
-                          'flex min-h-14 flex-col items-center justify-center rounded-md border px-2 text-base font-bold tabular',
-                          on
-                            ? 'border-primary bg-primary text-white'
-                            : 'border-secondary bg-background text-primary hover:bg-surface',
-                        )}
-                      >
-                        {k === 0 ? (
-                          <>
-                            <span>Exacto</span>
-                            <span className="text-xs font-semibold">
-                              {formatMoney(value, regional)}
-                            </span>
-                          </>
-                        ) : (
-                          formatMoney(value, regional)
-                        )}
-                      </button>
-                    );
-                  })}
+                {/* Se escribe lo recibido, sin botones de billetes (RENGO 2026-11-23, Docs/05);
+                    "Exacto" solo llena el monto justo */}
+                <div className="flex items-end gap-2">
+                  <TextInput
+                    label="Efectivo recibido"
+                    inputMode="decimal"
+                    autoComplete="off"
+                    placeholder="0.00"
+                    className="flex-1"
+                    value={r.tendered}
+                    onChange={(e) => update(i, { tendered: e.target.value })}
+                  />
+                  <button
+                    type="button"
+                    aria-pressed={toMoney(r.tendered) === amount}
+                    onClick={() => update(i, { tendered: amount })}
+                    className={cx(
+                      'flex min-h-12 shrink-0 flex-col items-center justify-center rounded-md border px-4 text-base font-bold tabular',
+                      toMoney(r.tendered) === amount
+                        ? 'border-primary bg-primary text-white'
+                        : 'border-secondary bg-background text-primary hover:bg-surface',
+                    )}
+                  >
+                    Exacto
+                  </button>
                 </div>
-                <TextInput
-                  label="Otro monto recibido"
-                  inputMode="decimal"
-                  autoComplete="off"
-                  placeholder="0.00"
-                  value={r.tendered}
-                  onChange={(e) => update(i, { tendered: e.target.value })}
-                />
                 {change && (
                   <p
                     aria-live="polite"

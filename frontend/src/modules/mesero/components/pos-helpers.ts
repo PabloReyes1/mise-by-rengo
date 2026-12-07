@@ -1,31 +1,8 @@
-// Cálculos puros de la guía de UX del POS (Docs/18 §6c): efectivo rápido, propina por
+// Cálculos puros de la guía de UX del POS (Docs/18 §6c): propina por
 // porcentaje, filtro "Mis mesas / Todas" y búsqueda de productos. Sin React, con pruebas.
 import type { FloorTable } from '@mise/shared/contracts/floor';
 import type { ModifierGroup } from '@mise/shared/contracts/catalog';
 import { fromCents, toCents } from '@mise/shared/domain/billing';
-
-/** Billetes de quetzal que se ofrecen como "efectivo rápido" (Docs/18 §6c, SC-76). */
-export const QUICK_CASH_BILLS = [20, 50, 100, 200] as const;
-
-/**
- * Montos de efectivo rápido sobre `amount`: el siguiente múltiplo de cada billete (Q20, Q50,
- * Q100, Q200) que pase del monto, sin repetir, de menor a mayor y como mucho `max`.
- * Ej. Q87.50 → Q100.00, Q200.00; Q23.00 → Q40.00, Q50.00, Q100.00. "Exacto" va aparte.
- */
-export function quickCashAmounts(amount: string, max = 3): string[] {
-  const cents = toCents(amount);
-  if (!(cents > 0)) return [];
-  const out = new Set<number>();
-  for (const bill of QUICK_CASH_BILLS) {
-    const step = bill * 100;
-    const next = Math.ceil(cents / step) * step;
-    out.add(next > cents ? next : next + step);
-  }
-  return [...out]
-    .sort((a, b) => a - b)
-    .slice(0, max)
-    .map(fromCents);
-}
 
 /** Porcentajes de propina que se ofrecen: 0 %, 10 %, 15 % y el sugerido del restaurante. */
 export function tipPercentOptions(suggestedPct: number | null): number[] {
