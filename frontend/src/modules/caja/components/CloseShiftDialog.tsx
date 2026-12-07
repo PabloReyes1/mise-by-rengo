@@ -1,9 +1,12 @@
 // Corte de caja (Docs/05 paso 13, H3 #20): se cuenta el efectivo (a ciegas si no tiene
 // cash.view_expected), por denominación o el total, se cierra y se imprime el corte.
+// Rediseño 2026-12-06 (Docs/18 §6c): billetes y monedas aparte, resumen fijo abajo y diferencia
+// con signo, ícono y texto ("Faltan Q 25.00").
 // Reasignado a Deniscito (doc 17 §3.1).
 import type { CashRegister, ShiftReport } from '@mise/shared/contracts/cash';
 import { fromCents, toCents } from '@mise/shared/domain/billing';
-import { useState } from 'react';
+import { CircleAlert, CircleCheck, CircleMinus, CirclePlus, WifiOff } from 'lucide-react';
+import { useState, type ReactNode } from 'react';
 import { ApiError } from '../../../core/api/index.js';
 import { usePublicConfig, useRegional, useTicketPrinter } from '../../../core/config/index.js';
 import { formatDateTime, formatMoney, toMoney } from '../../../core/format/index.js';
@@ -13,21 +16,12 @@ import { OutboxRejectedError } from '../../../core/offline/index.js';
 import { useSession } from '../../../core/session/index.js';
 import { useCloseShift } from '../api/cash-api.js';
 import { localFinalReport } from '../hooks/provisional-close.js';
+import { cashDifference, type CashDifference } from '../hooks/caja-view.js';
 
 /** Billetes y monedas de quetzal (SC-59: se podrán configurar por caja, PA-025). */
-const DENOMINATIONS = [
-  '200.00',
-  '100.00',
-  '50.00',
-  '20.00',
-  '10.00',
-  '5.00',
-  '1.00',
-  '0.50',
-  '0.25',
-  '0.10',
-  '0.05',
-];
+const BILLS = ['200.00', '100.00', '50.00', '20.00', '10.00', '5.00'] as const;
+const COINS = ['1.00', '0.50', '0.25', '0.10', '0.05'] as const;
+const DENOMINATIONS: readonly string[] = [...BILLS, ...COINS];
 
 export function printCorte(
   report: ShiftReport,
@@ -90,6 +84,12 @@ export function CloseShiftDialog({
     <Modal
       open={start !== null}
       onClose={onClose}
+      className="w-[min(44rem,calc(100vw-2rem))]!"
+      description={
+        start && start.expectedCash === null
+          ? 'Cuenta el efectivo del cajón. El total se suma solo.'
+          : 'Cuenta el efectivo del cajón. El total y la diferencia se calculan solos.'
+      }
       title={
         start?.closedOffline ? `Corte provisional · ${register.name}` : `Corte · ${register.name}`
       }
@@ -123,6 +123,9 @@ function CloseForm({ start, onDone }: { start: ShiftReport; onDone: () => void }
       : close.error
         ? 'No se pudo cerrar'
         : null;
+  // El esperado solo se ve con cash.view_expected (si no, el corte es a ciegas)
+  const expected = start.expectedCash;
+  const difference = expected !== null && counted ? cashDifference(counted, expected) : null;
 
   return (
     <form
@@ -174,18 +177,19 @@ function CloseForm({ start, onDone }: { start: ShiftReport; onDone: () => void }
       }}
     >
       {provisional !== null && (
-        <p role="status" className="rounded-md bg-warning px-4 py-3 text-base text-primary">
-          Sin conexión: el corte queda provisional. El esperado sale de lo que conoce esta caja; al
-          volver la conexión se cierra con todas las operaciones y, si cambia, el gerente lo revisa.
-          Abrir otro turno pide conexión.
+        <p
+          role="status"
+          className="flex items-start gap-2 rounded-md bg-warning px-4 py-3 text-base text-primary"
+        >
+          <WifiOff aria-hidden className="mt-0.5 size-5 shrink-0" />
+          <span>
+            Sin conexión: el corte queda provisional. El esperado sale de lo que conoce esta caja;
+            al volver la conexión se cierra con todas las operaciones y, si cambia, el gerente lo
+            revisa. Abrir otro turno pide conexión.
+          </span>
         </p>
       )}
-      <p className="text-base">
-        {start.expectedCash !== null
-          ? `Efectivo esperado: ${formatMoney(start.expectedCash, regional)}`
-          : 'Cuenta el efectivo del cajón. El esperado se ve al cerrar (corte a ciegas).'}
-      </p>
-      <div role="radiogroup" aria-label="Cómo contar" className="flex gap-2">
+      <div role="radiogroup" aria-label="Cómo contar" className="grid grid-cols-2 gap-2">
         {[
           [true, 'Por billete y moneda'],
           [false, 'Solo el total'],
@@ -202,16 +206,36 @@ function CloseForm({ start, onDone }: { start: ShiftReport; onDone: () => void }
         ))}
       </div>
       {byDenomination ? (
-        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
-          {DENOMINATIONS.map((d) => (
-            <NumberInput
-              key={d}
-              label={formatMoney(d, regional)}
-              min={0}
-              max={100000}
-              value={counts[d] ?? 0}
-              onChange={(n) => setCounts({ ...counts, [d]: n })}
-            />
+        <div className="flex flex-col gap-4">
+          {(
+            [
+              ['Billetes', BILLS],
+              ['Monedas', COINS],
+            ] as const
+          ).map(([group, list]) => (
+            <fieldset key={group} className="flex flex-col gap-2">
+              <legend className="mb-2 text-base font-bold">{group}</legend>
+              <div className="grid grid-cols-2 gap-x-3 gap-y-3 sm:grid-cols-3">
+                {list.map((d) => {
+                  const qty = counts[d] ?? 0;
+                  return (
+                    <NumberInput
+                      key={d}
+                      label={formatMoney(d, regional)}
+                      min={0}
+                      max={100000}
+                      value={qty}
+                      hint={
+                        qty > 0
+                          ? `= ${formatMoney(fromCents(toCents(d) * qty), regional)}`
+                          : undefined
+                      }
+                      onChange={(n) => setCounts({ ...counts, [d]: n })}
+                    />
+                  );
+                })}
+              </div>
+            </fieldset>
           ))}
         </div>
       ) : (
@@ -219,10 +243,10 @@ function CloseForm({ start, onDone }: { start: ShiftReport; onDone: () => void }
           label="Efectivo contado"
           inputMode="decimal"
           value={total}
+          error={total && !toMoney(total) ? 'Escribe un monto, ej. 1250 o 1250.50' : undefined}
           onChange={(e) => setTotal(e.target.value)}
         />
       )}
-      <p className="text-lg font-bold">Contado: {formatMoney(counted ?? '0.00', regional)}</p>
       <TextInput
         label="Comentario"
         hint="Obligatorio si hay diferencia"
@@ -231,17 +255,88 @@ function CloseForm({ start, onDone }: { start: ShiftReport; onDone: () => void }
         maxLength={500}
         onChange={(e) => setComment(e.target.value)}
       />
-      {error && (
-        <p
-          role="alert"
-          className="rounded-md border-2 border-error bg-background px-4 py-3 text-base"
-        >
-          {error}
-        </p>
-      )}
-      <Button type="submit" size="lg" disabled={!counted} loading={close.isPending}>
-        Cerrar turno e imprimir corte
-      </Button>
+      {/* Resumen fijo abajo: contado, esperado y diferencia siempre a la vista al contar */}
+      <div className="sticky bottom-0 -mx-6 -mb-6 flex flex-col gap-3 border-t border-accent bg-background px-6 pt-4 pb-6">
+        <dl className="flex flex-col gap-1 text-base">
+          <div className="flex items-baseline justify-between gap-3">
+            <dt className="font-semibold">Contado</dt>
+            <dd className="text-2xl font-bold tabular" aria-live="polite">
+              {formatMoney(counted ?? '0.00', regional)}
+            </dd>
+          </div>
+          {expected !== null ? (
+            <div className="flex items-baseline justify-between gap-3">
+              <dt>{provisional !== null ? 'Esperado (provisional)' : 'Esperado'}</dt>
+              <dd className="tabular">{formatMoney(expected, regional)}</dd>
+            </div>
+          ) : (
+            <p className="text-sm text-secondary">
+              Corte a ciegas: el esperado y la diferencia se ven al cerrar.
+            </p>
+          )}
+        </dl>
+        {difference && <DifferenceBox difference={difference} />}
+        {error && (
+          <p
+            role="alert"
+            className="flex items-start gap-2 rounded-md border-2 border-error bg-background px-4 py-3 text-base"
+          >
+            <CircleAlert aria-hidden className="mt-0.5 size-5 shrink-0 text-error" />
+            <span>{error}</span>
+          </p>
+        )}
+        <Button type="submit" size="lg" fullWidth disabled={!counted} loading={close.isPending}>
+          Cerrar turno e imprimir corte
+        </Button>
+      </div>
     </form>
+  );
+}
+
+const DIFFERENCE_STYLE: Record<
+  CashDifference['kind'],
+  { box: string; icon: ReactNode; title: string }
+> = {
+  cuadra: {
+    box: 'border-2 border-success',
+    icon: <CircleCheck aria-hidden className="size-6 shrink-0 text-success" />,
+    title: 'Cuadra',
+  },
+  faltan: {
+    box: 'border-2 border-error',
+    icon: <CircleMinus aria-hidden className="size-6 shrink-0 text-error" />,
+    title: 'Faltan',
+  },
+  sobran: {
+    box: 'border-2 border-secondary',
+    icon: <CirclePlus aria-hidden className="size-6 shrink-0 text-secondary" />,
+    title: 'Sobran',
+  },
+};
+
+/** Diferencia con signo, ícono y texto: "Faltan Q 25.00" (nunca solo color, Docs/18 §6c). */
+function DifferenceBox({ difference }: { difference: CashDifference }) {
+  const regional = useRegional();
+  const style = DIFFERENCE_STYLE[difference.kind];
+  const amount = formatMoney(difference.amount, regional);
+  const signed =
+    difference.kind === 'faltan'
+      ? `−${amount}`
+      : difference.kind === 'sobran'
+        ? `+${amount}`
+        : amount;
+  return (
+    <p
+      role="status"
+      className={`flex flex-wrap items-center justify-between gap-x-3 gap-y-1 rounded-md bg-background px-4 py-3 ${style.box}`}
+    >
+      <span className="flex items-center gap-2 text-lg font-bold whitespace-nowrap">
+        {style.icon}
+        {difference.kind === 'cuadra' ? 'Cuadra' : `${style.title} ${amount}`}
+      </span>
+      <span className="text-base whitespace-nowrap tabular" aria-label={`Diferencia ${signed}`}>
+        Diferencia {signed}
+      </span>
+    </p>
   );
 }
