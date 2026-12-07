@@ -12,7 +12,7 @@
 mise-by-rengo/
 ├── .github/workflows/    CI de GitHub Actions (ci.yml)
 ├── .impeccable/          Configuración de la revisión de diseño de la skill impeccable
-├── Docs/                 Documentación (manda sobre el código)
+├── Docs/                 Documentación (manda sobre el código); Docs/img/manual/ = capturas del manual (doc 20)
 ├── backend/              API Fastify + Prisma (un proceso por cliente)
 ├── frontend/             PWA React (una sola compilación para todos los clientes)
 ├── shared/               Código usado por backend y frontend: contratos y dominio
