@@ -20,6 +20,7 @@ import {
   useCreatePaymentMethod,
   useUpdatePaymentMethod,
 } from '../api/payments-api.js';
+import { PageError, PageHeader, PageLoading } from '../components/AdminPage.js';
 
 type Kind = PaymentMethodAdmin['kind'];
 const KIND_LABEL: Record<Kind, string> = {
@@ -38,27 +39,27 @@ export function PaymentMethodsPage() {
   // id del método que se edita; 'new' = nuevo
   const [editing, setEditing] = useState<string | null>(null);
 
-  if (methods.isPending) return <p className="text-base text-secondary">Cargando métodos…</p>;
+  if (methods.isPending) return <PageLoading label="Cargando métodos…" />;
   if (methods.error || !methods.data)
-    return <p role="alert">No se pudieron cargar los métodos de pago.</p>;
+    return <PageError message="No se pudieron cargar los métodos de pago." />;
 
   const current = methods.data.find((m) => m.id === editing) ?? null;
 
   return (
     <div className="flex flex-col gap-6">
-      <header className="flex flex-wrap items-end justify-between gap-3">
-        <div className="flex flex-col gap-1">
-          <h1 className="text-xl font-bold">Métodos de pago</h1>
-          <p className="text-base text-secondary">
-            Con qué se puede cobrar. Solo el efectivo da cambio y cuenta en el corte de caja.
-          </p>
-        </div>
-        <Button icon={<Plus />} onClick={() => setEditing('new')}>
-          Nuevo método
-        </Button>
-      </header>
+      <PageHeader
+        title="Métodos de pago"
+        description="Con qué se puede cobrar. Solo el efectivo da cambio y cuenta en el corte de caja."
+        actions={
+          <>
+            <Button icon={<Plus />} onClick={() => setEditing('new')}>
+              Nuevo método
+            </Button>
+          </>
+        }
+      />
 
-      <ul className="flex flex-col divide-y divide-surface rounded-md border border-surface bg-background">
+      <ul className="flex flex-col divide-y divide-accent rounded-md border border-accent bg-background">
         {methods.data.map((m) => (
           <li key={m.id} className="flex flex-wrap items-center justify-between gap-3 px-4 py-3">
             <div className="flex min-w-0 flex-col gap-1">

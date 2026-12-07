@@ -10,6 +10,7 @@ import { printWithDialog, testPage, type PaperWidth } from '../../../core/print/
 import { useDevice } from '../../../core/session/index.js';
 import { Badge, Button, Card, Modal, Select, TextInput } from '../../../core/ui/index.js';
 import { useDevices, useRenameDevice, useRevokeDevice } from '../api/admin-api.js';
+import { PageError, PageHeader, PageLoading } from '../components/AdminPage.js';
 
 const TYPE_LABEL: Record<DeviceType, string> = {
   WAITER: 'Mesero',
@@ -22,18 +23,16 @@ export function DevicesPage() {
   const device = useDevice();
 
   return (
-    <div className="flex max-w-xl flex-col gap-6">
-      <header className="flex flex-col gap-1">
-        <h1 className="text-xl font-bold">Dispositivos</h1>
-        <p className="text-base text-secondary">
-          Cada equipo queda registrado solo la primera vez que alguien entra en él con su usuario.
-          Lo que ve cada quien depende de su rol (Configuración › Usuarios).
-        </p>
-      </header>
+    <div className="flex flex-col gap-6">
+      <PageHeader
+        title="Dispositivos"
+        description="Cada equipo queda registrado solo la primera vez que alguien entra en él con su usuario. Lo que ve cada quien depende de su rol (Configuración › Usuarios)."
+      />
 
-      <DeviceList />
-
-      <PrintTestCard deviceName={device?.name ?? 'Este dispositivo'} />
+      <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_22rem]">
+        <DeviceList />
+        <PrintTestCard deviceName={device?.name ?? 'Este dispositivo'} />
+      </div>
     </div>
   );
 }
@@ -45,14 +44,14 @@ function DeviceList() {
   const [editing, setEditing] = useState<AdminDevice | null>(null);
 
   return (
-    <Card className="flex flex-col gap-4">
+    <Card variant="outlined" className="flex flex-col gap-4">
       <h2 className="text-lg font-bold">Equipos registrados</h2>
       {devices.isPending ? (
-        <p className="text-base text-secondary">Cargando…</p>
+        <PageLoading label="Cargando…" />
       ) : devices.error || !devices.data ? (
-        <p role="alert">No se pudo cargar la lista.</p>
+        <PageError message="No se pudo cargar la lista." />
       ) : (
-        <ul className="flex flex-col divide-y divide-surface">
+        <ul className="flex flex-col divide-y divide-accent">
           {devices.data.map((d) => (
             <li key={d.id} className="flex flex-wrap items-center justify-between gap-3 py-3">
               <div className="flex min-w-0 flex-col gap-1">
@@ -191,7 +190,7 @@ function PrintTestCard({ deviceName }: { deviceName: string }) {
   const regional = useRegional();
   const [width, setWidth] = useState<PaperWidth>(80);
   return (
-    <Card className="flex flex-col gap-4">
+    <Card variant="outlined" className="flex flex-col gap-4">
       <h2 className="text-lg font-bold">Probar impresión</h2>
       <p className="text-base">
         No hay que configurar impresoras: al imprimir se abre el diálogo del sistema y eliges la

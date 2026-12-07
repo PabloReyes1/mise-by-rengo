@@ -22,6 +22,7 @@ import {
   useUnits,
   useUpdateIngredient,
 } from '../api/recipes-api.js';
+import { EmptyState, PageError, PageHeader, PageLoading } from '../components/AdminPage.js';
 
 function errorText(e: unknown) {
   return e instanceof ApiError ? e.message : e ? 'No se pudo guardar' : null;
@@ -37,10 +38,9 @@ export function IngredientsPage() {
   const [editing, setEditing] = useState<string | null>(null);
   const [costing, setCosting] = useState<string | null>(null);
 
-  if (ingredients.isPending || units.isPending)
-    return <p className="text-base text-secondary">Cargando insumos…</p>;
+  if (ingredients.isPending || units.isPending) return <PageLoading label="Cargando insumos…" />;
   if (ingredients.error || units.error || !ingredients.data || !units.data)
-    return <p role="alert">No se pudieron cargar los insumos.</p>;
+    return <PageError message="No se pudieron cargar los insumos." />;
 
   const unitById = new Map(units.data.map((u) => [u.id, u]));
   const current = ingredients.data.find((i) => i.id === editing) ?? null;
@@ -48,25 +48,30 @@ export function IngredientsPage() {
 
   return (
     <div className="flex flex-col gap-6">
-      <header className="flex flex-wrap items-end justify-between gap-3">
-        <div className="flex flex-col gap-1">
-          <h1 className="text-xl font-bold">Insumos</h1>
-          <p className="text-base text-secondary">
-            Lo que se usa en las recetas, con su costo por unidad. Al cambiar un costo se recalculan
-            las recetas que lo usan.
-          </p>
-        </div>
-        <Button icon={<Plus />} onClick={() => setEditing('new')}>
-          Nuevo insumo
-        </Button>
-      </header>
+      <PageHeader
+        title="Insumos"
+        description="Lo que se usa en las recetas, con su costo por unidad. Al cambiar un costo se recalculan las recetas que lo usan."
+        actions={
+          <>
+            <Button icon={<Plus />} onClick={() => setEditing('new')}>
+              Nuevo insumo
+            </Button>
+          </>
+        }
+      />
 
       {ingredients.data.length === 0 ? (
-        <p className="rounded-md bg-surface px-4 py-6 text-base text-secondary">
-          Todavía no hay insumos. Crea el primero, ej. &quot;Tomate&quot; por kilogramo.
-        </p>
+        <EmptyState
+          title="Todavía no hay insumos"
+          description="Crea el primero, por ejemplo “Tomate” por kilogramo, para armar recetas."
+          action={
+            <Button icon={<Plus />} onClick={() => setEditing('new')}>
+              Agregar el primer insumo
+            </Button>
+          }
+        />
       ) : (
-        <ul className="flex flex-col divide-y divide-surface rounded-md border border-surface bg-background">
+        <ul className="flex flex-col divide-y divide-accent rounded-md border border-accent bg-background">
           {ingredients.data.map((i) => {
             const unit = unitById.get(i.baseUnitId);
             return (

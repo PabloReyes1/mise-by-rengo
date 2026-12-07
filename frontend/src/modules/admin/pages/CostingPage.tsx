@@ -16,6 +16,7 @@ import {
   type TargetScope,
 } from '../components/CostTargetDialog.js';
 import { RecipeDialog } from '../components/RecipeEditor.js';
+import { EmptyState, PageError, PageHeader, PageLoading } from '../components/AdminPage.js';
 
 type Tab = 'products' | 'modifiers';
 
@@ -44,10 +45,9 @@ export function CostingPage() {
   const [recipeOf, setRecipeOf] = useState<CostedProduct | null>(null);
   const [targetEdit, setTargetEdit] = useState<TargetEdit | null>(null);
 
-  if (costing.isPending || targets.isPending)
-    return <p className="text-base text-secondary">Cargando costeo…</p>;
+  if (costing.isPending || targets.isPending) return <PageLoading label="Cargando costeo…" />;
   if (costing.error || targets.error || !costing.data || !targets.data)
-    return <p role="alert">No se pudo cargar el costeo.</p>;
+    return <PageError message="No se pudo cargar el costeo." />;
 
   const client = targets.data.client ?? { ...DEFAULT_COST_TARGET };
   const categoryTarget = (id: string) =>
@@ -65,13 +65,10 @@ export function CostingPage() {
 
   return (
     <div className="flex flex-col gap-6">
-      <header className="flex flex-col gap-1">
-        <h1 className="text-xl font-bold">Costeo</h1>
-        <p className="text-base text-secondary">
-          El costo de cada receta, el precio sugerido y el margen con el precio que tiene. El precio
-          final siempre lo pones tú en Menú.
-        </p>
-      </header>
+      <PageHeader
+        title="Costeo"
+        description="El costo de cada receta, el precio sugerido y el margen con el precio que tiene. El precio final siempre lo pones tú en Menú."
+      />
 
       <section className="flex flex-wrap items-center justify-between gap-3 rounded-md bg-surface px-4 py-3">
         <div className="flex flex-col gap-1">
@@ -141,11 +138,16 @@ export function CostingPage() {
             </p>
           )}
           {shown.length === 0 ? (
-            <p className="rounded-md bg-surface px-4 py-6 text-base text-secondary">
-              {onlyBelow
-                ? 'Ningún producto está bajo el objetivo.'
-                : 'No hay productos en el menú.'}
-            </p>
+            <EmptyState
+              title={
+                onlyBelow ? 'Ningún producto está bajo el objetivo' : 'No hay productos en el menú'
+              }
+              description={
+                onlyBelow
+                  ? 'Todos los márgenes cumplen. Quita el filtro para ver el resto.'
+                  : 'Agrega productos en Menú y sus recetas para ver el costo y el margen.'
+              }
+            />
           ) : (
             categories.map(([categoryId, categoryName]) => {
               const own = categoryTarget(categoryId);
@@ -170,7 +172,7 @@ export function CostingPage() {
                       {own ? `Objetivo ${own.targetFoodCostPct} %` : 'Objetivo'}
                     </Button>
                   </div>
-                  <ul className="flex flex-col divide-y divide-surface rounded-md border border-surface bg-background">
+                  <ul className="flex flex-col divide-y divide-accent rounded-md border border-accent bg-background">
                     {shown
                       .filter((p) => p.categoryId === categoryId)
                       .map((p) => (
@@ -320,10 +322,9 @@ function ModifiersList() {
   const regional = useRegional();
   const [open, setOpen] = useState<{ id: string; name: string } | null>(null);
 
-  if (menu.isPending || costs.isPending)
-    return <p className="text-base text-secondary">Cargando modificadores…</p>;
+  if (menu.isPending || costs.isPending) return <PageLoading label="Cargando modificadores…" />;
   if (!menu.data || !costs.data)
-    return <p role="alert">No se pudieron cargar los modificadores.</p>;
+    return <PageError message="No se pudieron cargar los modificadores." />;
 
   const cost = new Map(costs.data.map((c) => [c.modifierId, c.cost]));
   const groups = menu.data.modifierGroups.filter((g) => g.modifiers.length > 0);
@@ -335,14 +336,15 @@ function ModifiersList() {
         cuando se vende con él.
       </p>
       {groups.length === 0 ? (
-        <p className="rounded-md bg-surface px-4 py-6 text-base text-secondary">
-          No hay modificadores en el menú.
-        </p>
+        <EmptyState
+          title="No hay modificadores en el menú"
+          description="Crea grupos de modificadores en Menú › Modificadores."
+        />
       ) : (
         groups.map((g) => (
           <section key={g.id} className="flex flex-col gap-2">
             <h2 className="text-lg font-bold">{g.name}</h2>
-            <ul className="flex flex-col divide-y divide-surface rounded-md border border-surface bg-background">
+            <ul className="flex flex-col divide-y divide-accent rounded-md border border-accent bg-background">
               {g.modifiers.map((m) => {
                 const c = cost.get(m.id);
                 return (

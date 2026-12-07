@@ -10,6 +10,7 @@ import { useRegional } from '../../../core/config/index.js';
 import { formatDateTime } from '../../../core/format/index.js';
 import { Badge, Button, Card, cx, Modal, TextArea } from '../../../core/ui/index.js';
 import { useConflicts, useResolveConflict } from '../api/sync-api.js';
+import { EmptyState, PageError, PageHeader, PageLoading } from '../components/AdminPage.js';
 
 const TYPE_LABEL: Record<Conflict['type'], string> = {
   PAGO_DUPLICADO: 'Cobro repetido',
@@ -47,13 +48,10 @@ export function ConflictsPage() {
 
   return (
     <div className="flex flex-col gap-6">
-      <header className="flex flex-col gap-1">
-        <h1 className="text-xl font-bold">Conflictos</h1>
-        <p className="text-base text-secondary">
-          Lo que pasó sin conexión y el sistema no pudo resolver solo. Revisa cada uno, haz lo que
-          haga falta y deja escrito qué hiciste.
-        </p>
-      </header>
+      <PageHeader
+        title="Conflictos"
+        description="Lo que pasó sin conexión y el sistema no pudo resolver solo. Revisa cada uno, haz lo que haga falta y deja escrito qué hiciste."
+      />
 
       <div role="tablist" aria-label="Estado" className="flex gap-2">
         {(['ABIERTO', 'RESUELTO'] as const).map((s) => (
@@ -73,15 +71,20 @@ export function ConflictsPage() {
         ))}
       </div>
 
-      {conflicts.isPending && <p className="text-base text-secondary">Cargando…</p>}
-      {conflicts.isError && <p role="alert">No se pudieron cargar los conflictos.</p>}
+      {conflicts.isPending && <PageLoading label="Cargando…" />}
+      {conflicts.isError && <PageError message="No se pudieron cargar los conflictos." />}
       {conflicts.data?.length === 0 && (
-        <p className="flex items-center gap-2 rounded-md bg-surface px-4 py-6 text-base">
-          <CircleCheck aria-hidden className="size-6 text-success" />
-          {status === 'ABIERTO'
-            ? 'No hay nada por revisar.'
-            : 'Todavía no hay conflictos resueltos.'}
-        </p>
+        <EmptyState
+          icon={CircleCheck}
+          title={
+            status === 'ABIERTO' ? 'No hay nada por revisar' : 'Todavía no hay conflictos resueltos'
+          }
+          description={
+            status === 'ABIERTO'
+              ? 'Cuando algo hecho sin conexión no se pueda resolver solo, aparecerá aquí.'
+              : undefined
+          }
+        />
       )}
 
       <ul className="flex flex-col gap-3">

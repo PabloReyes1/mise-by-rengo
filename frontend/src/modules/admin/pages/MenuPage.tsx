@@ -9,6 +9,7 @@ import { Badge, Button, cx, TextInput, type BadgeTone } from '../../../core/ui/i
 import { useMenu, useSaveCategory, useSetProductStatus } from '../api/admin-api.js';
 import { ModifierGroupEditor } from '../components/ModifierGroupEditor.js';
 import { ProductEditor } from '../components/ProductEditor.js';
+import { EmptyState, PageError, PageHeader, PageLoading } from '../components/AdminPage.js';
 
 const STATUS: Record<Product['status'], { label: string; tone: BadgeTone }> = {
   ACTIVE: { label: 'Disponible', tone: 'success' },
@@ -31,8 +32,8 @@ export function MenuPage() {
   const saveCategory = useSaveCategory();
   const setStatus = useSetProductStatus();
 
-  if (menu.isPending) return <p className="text-base text-secondary">Cargando menú…</p>;
-  if (menu.error || !menu.data) return <p role="alert">No se pudo cargar el menú.</p>;
+  if (menu.isPending) return <PageLoading label="Cargando menú…" />;
+  if (menu.error || !menu.data) return <PageError message="No se pudo cargar el menú." />;
   const data = menu.data;
   const current = data.categories.find((c) => c.id === categoryId) ?? data.categories[0] ?? null;
   const products = data.products.filter((p) => p.categoryId === current?.id);
@@ -64,34 +65,37 @@ export function MenuPage() {
 
   return (
     <div className="flex flex-col gap-6">
-      <header className="flex flex-wrap items-center justify-between gap-4">
-        <h1 className="text-xl font-bold">Menú</h1>
-        <div
-          role="tablist"
-          aria-label="Sección del menú"
-          className="flex rounded-md border border-secondary p-1"
-        >
-          {(['products', 'modifiers'] as const).map((t) => (
-            <button
-              key={t}
-              role="tab"
-              type="button"
-              aria-selected={tab === t}
-              onClick={() => setTab(t)}
-              className={cx(
-                'min-h-10 rounded-sm px-4 text-base font-semibold',
-                tab === t ? 'bg-primary text-white' : 'text-secondary hover:bg-surface',
-              )}
-            >
-              {t === 'products' ? 'Productos' : 'Modificadores'}
-            </button>
-          ))}
-        </div>
-      </header>
+      <PageHeader
+        title="Menú"
+        description="Categorías, productos y modificadores que ve el mesero al tomar el pedido."
+        actions={
+          <div
+            role="tablist"
+            aria-label="Sección del menú"
+            className="flex rounded-md border border-secondary p-1"
+          >
+            {(['products', 'modifiers'] as const).map((t) => (
+              <button
+                key={t}
+                role="tab"
+                type="button"
+                aria-selected={tab === t}
+                onClick={() => setTab(t)}
+                className={cx(
+                  'min-h-12 rounded-sm px-4 text-base font-semibold',
+                  tab === t ? 'bg-primary text-white' : 'text-secondary hover:bg-surface',
+                )}
+              >
+                {t === 'products' ? 'Productos' : 'Modificadores'}
+              </button>
+            ))}
+          </div>
+        }
+      />
 
       {tab === 'products' ? (
         <div className="grid gap-6 md:grid-cols-[15rem_1fr]">
-          <aside className="flex flex-col gap-3">
+          <aside className="flex min-w-0 flex-col gap-3">
             <h2 className="text-sm font-semibold text-secondary">Categorías</h2>
             <ul className="flex gap-1 overflow-x-auto md:flex-col">
               {data.categories.map((c) => (
@@ -179,14 +183,31 @@ export function MenuPage() {
               </p>
             )}
             {products.length === 0 ? (
-              <p className="rounded-md bg-surface px-4 py-6 text-base text-secondary">
-                Esta categoría no tiene productos. Usa “Nuevo producto” para agregar el primero.
-              </p>
+              <EmptyState
+                title={
+                  current ? 'Esta categoría no tiene productos' : 'Agrega tu primera categoría'
+                }
+                description={
+                  current
+                    ? 'Los productos que agregues aquí aparecen en la toma de pedido.'
+                    : 'Escribe su nombre en “Nueva categoría”, por ejemplo “Entradas”.'
+                }
+                action={
+                  current && (
+                    <Button
+                      icon={<Plus />}
+                      onClick={() => setView({ kind: 'product', product: null })}
+                    >
+                      Agregar el primer producto
+                    </Button>
+                  )
+                }
+              />
             ) : (
               <ul className="flex flex-col divide-y divide-accent border-y border-accent">
                 {products.map((p) => (
                   <li key={p.id} className="flex flex-wrap items-center gap-3 py-3">
-                    <div className="flex min-w-0 flex-1 flex-col">
+                    <div className="flex min-w-0 flex-1 flex-col max-sm:basis-full">
                       <span className="truncate text-base font-semibold">
                         {p.name}
                         {p.isCombo && (
@@ -234,17 +255,29 @@ export function MenuPage() {
         </div>
       ) : (
         <section className="flex flex-col gap-4">
-          <div className="flex justify-end">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <h2 className="text-lg font-bold">Grupos de modificadores</h2>
             <Button icon={<Plus />} onClick={() => setView({ kind: 'group', id: null })}>
               Nuevo grupo
             </Button>
           </div>
+          {data.modifierGroups.length === 0 && (
+            <EmptyState
+              title="Todavía no hay modificadores"
+              description="Un grupo junta opciones como “Término de la carne” o “Tamaño”."
+              action={
+                <Button icon={<Plus />} onClick={() => setView({ kind: 'group', id: null })}>
+                  Crear el primer grupo
+                </Button>
+              }
+            />
+          )}
           <ul className="flex flex-col divide-y divide-accent border-y border-accent">
             {data.modifierGroups.map((g) => {
               const active = g.modifiers.filter((m) => m.status !== 'INACTIVE');
               return (
                 <li key={g.id} className="flex flex-wrap items-center gap-3 py-3">
-                  <div className="flex min-w-0 flex-1 flex-col">
+                  <div className="flex min-w-0 flex-1 flex-col max-sm:basis-full">
                     <span className="text-base font-semibold">{g.name}</span>
                     <span className="truncate text-sm text-secondary">
                       {active.map((m) => m.name).join(', ') || 'Sin opciones'}

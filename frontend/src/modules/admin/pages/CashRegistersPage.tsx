@@ -14,6 +14,7 @@ import {
   useCreateCashRegister,
   useUpdateCashRegister,
 } from '../api/payments-api.js';
+import { EmptyState, PageError, PageHeader, PageLoading } from '../components/AdminPage.js';
 
 type FloatMode = CashRegister['openingFloatMode'];
 type CountMode = CashRegister['countByDenomination'];
@@ -28,33 +29,38 @@ export function CashRegistersPage() {
   // id de la caja que se edita; 'new' = nueva
   const [editing, setEditing] = useState<string | null>(null);
 
-  if (registers.isPending) return <p className="text-base text-secondary">Cargando cajas…</p>;
+  if (registers.isPending) return <PageLoading label="Cargando cajas…" />;
   if (registers.error || !registers.data)
-    return <p role="alert">No se pudieron cargar las cajas.</p>;
+    return <PageError message="No se pudieron cargar las cajas." />;
 
   const current = registers.data.find((r) => r.id === editing) ?? null;
 
   return (
     <div className="flex flex-col gap-6">
-      <header className="flex flex-wrap items-end justify-between gap-3">
-        <div className="flex flex-col gap-1">
-          <h1 className="text-xl font-bold">Cajas</h1>
-          <p className="text-base text-secondary">
-            Cada caja abre y cierra sus turnos. La principal recibe el efectivo que cobran los
-            meseros.
-          </p>
-        </div>
-        <Button icon={<Plus />} onClick={() => setEditing('new')}>
-          Nueva caja
-        </Button>
-      </header>
+      <PageHeader
+        title="Cajas"
+        description="Cada caja abre y cierra sus turnos. La principal recibe el efectivo que cobran los meseros."
+        actions={
+          <>
+            <Button icon={<Plus />} onClick={() => setEditing('new')}>
+              Nueva caja
+            </Button>
+          </>
+        }
+      />
 
       {registers.data.length === 0 ? (
-        <p className="rounded-md bg-surface px-4 py-6 text-base text-secondary">
-          Esta sucursal no tiene cajas. Crea la primera: será la principal.
-        </p>
+        <EmptyState
+          title="Esta sucursal no tiene cajas"
+          description="Crea la primera: será la principal y recibirá el efectivo de los meseros."
+          action={
+            <Button icon={<Plus />} onClick={() => setEditing('new')}>
+              Crear la primera caja
+            </Button>
+          }
+        />
       ) : (
-        <ul className="flex flex-col divide-y divide-surface rounded-md border border-surface bg-background">
+        <ul className="flex flex-col divide-y divide-accent rounded-md border border-accent bg-background">
           {registers.data.map((r) => (
             <li key={r.id} className="flex flex-wrap items-center justify-between gap-3 px-4 py-3">
               <div className="flex min-w-0 flex-col gap-1">

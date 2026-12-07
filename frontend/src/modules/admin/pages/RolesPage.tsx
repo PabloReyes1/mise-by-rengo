@@ -17,6 +17,7 @@ import {
   useUpdateRole,
 } from '../api/users-api.js';
 import { newId } from '@mise/shared/domain/ids';
+import { EmptyState, PageError, PageHeader, PageLoading } from '../components/AdminPage.js';
 
 /** Áreas del catálogo por el prefijo del código (Docs/03 §3). */
 const AREAS: Record<string, string> = {
@@ -58,10 +59,9 @@ export function RolesPage() {
   const canEditRoles = hasPermission(session, 'config.roles');
   const canEditLimits = hasPermission(session, 'config.discounts');
 
-  if (roles.isPending || permissions.isPending)
-    return <p className="text-base text-secondary">Cargando roles…</p>;
+  if (roles.isPending || permissions.isPending) return <PageLoading label="Cargando roles…" />;
   if (roles.error || permissions.error || !roles.data || !permissions.data)
-    return <p role="alert">No se pudieron cargar los roles.</p>;
+    return <PageError message="No se pudieron cargar los roles." />;
 
   const current =
     selected === 'new'
@@ -71,13 +71,10 @@ export function RolesPage() {
 
   return (
     <div className="flex flex-col gap-6">
-      <header className="flex flex-col gap-1">
-        <h1 className="text-xl font-bold">Roles</h1>
-        <p className="text-base text-secondary">
-          Cada rol junta permisos. Un usuario con varios roles tiene la suma de sus permisos. Los
-          cambios se aplican en unos minutos, cuando su sesión se renueva.
-        </p>
-      </header>
+      <PageHeader
+        title="Roles"
+        description="Cada rol junta permisos. Un usuario con varios roles tiene la suma de sus permisos. Los cambios se aplican en unos minutos, cuando su sesión se renueva."
+      />
 
       <div className="grid grid-cols-1 gap-6 md:grid-cols-[16rem_1fr]">
         <aside className="flex flex-col gap-3">
@@ -134,9 +131,10 @@ export function RolesPage() {
               {canEditLimits && <DiscountLimits key={`limits-${current.id}`} role={current} />}
             </>
           ) : (
-            <p className="rounded-md bg-surface px-4 py-6 text-base text-secondary">
-              Todavía no hay roles.
-            </p>
+            <EmptyState
+              title="Todavía no hay roles"
+              description="Un rol junta permisos; asígnalo a los usuarios en Usuarios."
+            />
           )}
         </section>
       </div>
