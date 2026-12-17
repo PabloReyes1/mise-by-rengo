@@ -15,10 +15,16 @@ import { operableOccupancy } from './billing.service.js';
 type Tx = Prisma.TransactionClient;
 const D = Prisma.Decimal;
 
-async function today(tx: Tx | PrismaClient, branchId: string, at: Date) {
+/** Día de negocio de la sucursal: lee la configuración una vez y da la fecha de cualquier hora. */
+async function dayOf(tx: Tx | PrismaClient, branchId: string): Promise<(at: Date) => string> {
   const settings = await tx.clientSettings.findFirstOrThrow();
   const branch = await tx.branch.findUniqueOrThrow({ where: { id: branchId } });
-  return businessDate(at, branch.timezone ?? settings.timezone, settings.businessDayCutoff);
+  const timeZone = branch.timezone ?? settings.timezone;
+  return (at) => businessDate(at, timeZone, settings.businessDayCutoff);
+}
+
+async function today(tx: Tx | PrismaClient, branchId: string, at: Date) {
+  return (await dayOf(tx, branchId))(at);
 }
 
 export async function reopenBill(
@@ -127,7 +133,10 @@ export async function reopenBill(
 
 /** GET /api/bills/today: pagadas hoy (para reabrir) y reabiertas pendientes de volver a cobrar. */
 export async function todayBills(prisma: PrismaClient, branchId: string) {
-  const day = await today(prisma, branchId, new Date());
+  // Una sola lectura de la configuración para todas las cuentas (antes eran dos consultas por
+  // cuenta: con 600 pagadas en el día, la lista tardaba ~3 s; prueba de carga, Docs/14 §11.2)
+  const dayAt = await dayOf(prisma, branchId);
+  const day = dayAt(new Date());
   const since = new Date(Date.now() - 36 * 60 * 60 * 1000);
   const rows = await prisma.bill.findMany({
     where: {
@@ -141,14 +150,16 @@ export async function todayBills(prisma: PrismaClient, branchId: string) {
     orderBy: { paidAt: 'desc' },
   });
   const methods = new Map((await prisma.paymentMethod.findMany()).map((m) => [m.id, m.kind]));
-  const payments = await prisma.payment.findMany({
+  const payments = new Map<string, { methodId: string }[]>();
+  for (const p of await prisma.payment.findMany({
     where: { billId: { in: rows.map((r) => r.id) }, status: 'APLICADO' },
-  });
+    select: { billId: true, methodId: true },
+  }))
+    payments.set(p.billId, [...(payments.get(p.billId) ?? []), p]);
   const summaries: PaidBillSummary[] = [];
   for (const b of rows) {
-    if (b.status === 'PAGADA' && (!b.paidAt || (await today(prisma, branchId, b.paidAt)) !== day))
-      continue;
-    const mine = payments.filter((p) => p.billId === b.id);
+    if (b.status === 'PAGADA' && (!b.paidAt || dayAt(b.paidAt) !== day)) continue;
+    const mine = payments.get(b.id) ?? [];
     summaries.push({
       id: toApiId(b.id),
       occupancyId: toApiId(b.occupancyId),
