@@ -109,6 +109,8 @@ export function BillsPage() {
   const [splitting, setSplitting] = useState<OrderItem | null>(null);
   const [renaming, setRenaming] = useState<Bill | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  // Datos del emisor para la factura FEL: hook antes de los return tempranos (reglas de hooks)
+  const felInfo = useFelReceiptInfo();
   // Pre-cuenta sin conexión: QR para cobrarla en caja (Docs/09 §6.5)
   const [qr, setQr] = useState<{
     bill: string;
@@ -182,7 +184,6 @@ export function BillsPage() {
   };
 
   // Cobro (H3 #19): con la versión fresca de la cuenta; al aplicarse se imprime el recibo
-  const felInfo = useFelReceiptInfo();
   const felFormat = {
     money: (a: string) => formatMoney(a, regional),
     dateTime: (iso: string) => formatDateTime(iso, regional),
