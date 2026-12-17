@@ -46,8 +46,11 @@ function Change({
   previous?: string;
   lowerIsBetter?: boolean;
 }) {
-  if (c.changePct === null)
-    return <p className="text-sm text-secondary">Sin datos de {label} para comparar</p>;
+  if (c.changePct === null) {
+    // "de el jueves pasado" → "del jueves pasado"
+    const of = label.startsWith('el ') ? `del ${label.slice(3)}` : `de ${label}`;
+    return <p className="text-sm text-secondary">Sin datos {of} para comparar</p>;
+  }
   const up = c.changePct > 0;
   const flat = c.changePct === 0;
   const Icon = flat ? ArrowRight : up ? ArrowUp : ArrowDown;

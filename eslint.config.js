@@ -60,6 +60,11 @@ export default tseslint.config(
     files: ['backend/**/*.ts'],
     languageOptions: { globals: globals.node },
   },
+  // Pruebas de carga (tests/load, Docs/14 §11.2): corren dentro de k6, que define estas globales
+  {
+    files: ['tests/load/**/*.js'],
+    languageOptions: { globals: { __ENV: 'readonly', __VU: 'readonly', __ITER: 'readonly' } },
+  },
   {
     files: ['frontend/src/**/*.{ts,tsx}'],
     languageOptions: { globals: globals.browser },

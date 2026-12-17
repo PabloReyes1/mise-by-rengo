@@ -243,7 +243,7 @@ export function ProductEditor({
         <h3 className="text-base font-bold">Foto</h3>
         {!current && <p className="text-sm text-secondary">Se sube al crear el producto.</p>}
         <ImagePicker
-          label={`Foto de ${draft.name.trim() || 'el producto'}`}
+          label={draft.name.trim() ? `Foto de ${draft.name.trim()}` : 'Foto del producto'}
           name={draft.sku.trim() || 'producto'}
           busy={image.isPending}
           onImage={(file) =>
