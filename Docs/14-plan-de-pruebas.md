@@ -306,7 +306,7 @@ pnpm e2e --project=chromium servicio   # una sola prueba o archivo
 | `reportes.spec.ts` | Dashboard de hoy con ventas, ticket promedio y cubiertos; Ventas por periodo de los últimos 7 días y descarga en CSV | QA-080, QA-081 |
 | `hardware.spec.ts` | **Saltadas:** impresora térmica real (58/80 mm), ePOS desde Android/iPhone y sonido del KDS en la pantalla real | §7 (manual) |
 
-**Resultado (2026-12-17, Windows 11, Chromium 160 headless):** RESULTADO_E2E
+**Resultado (2026-12-17, Windows 11, Chromium 160 headless):** **19 pasan y 4 saltadas** (las 3 de equipo real y la `fixme` de SC-103) en ~5 min, contando la siembra de la base. Primera corrida tras unir: falló `admin.spec.ts` porque el estado "en vivo" del seed depende de la hora y a veces ocupaba la mesa 10; desde entonces `start-backend.ts` siembra con `--libres 5,6,7,9,10,11,12` (las mesas que abren las pruebas) y pasa todo
 
 **Pendiente de E2E:** PR-201/PR-213 con proxy de fallas (toxiproxy), conflictos de dos equipos sin internet (PR-205, PR-206), WebKit, y las pruebas marcadas `fixme` (SC-103).
 
@@ -336,6 +336,17 @@ docker run --rm -i -v "$PWD/tests/load:/scripts" grafana/k6 run \
 
 Con k6 instalado: `k6 run -e MISE_URL=http://127.0.0.1:3195 tests/load/servicio.js`. La prueba deja muchos para llevar pagados en `mise_e2e`; se limpia al volver a correr `pnpm e2e` o `start-backend.ts`.
 
-**Resultado (2026-12-17, backend en desarrollo con `tsx` en la misma PC, Windows 11, PostgreSQL 18 en Docker):** RESULTADO_K6
+**Resultado (2026-12-17, backend en desarrollo con `tsx` en la misma PC, Windows 11, PostgreSQL 18 en Docker):** 30 dispositivos durante 5 min con `mise_e2e` sembrada (7 días).
+
+| Métrica | Meta | 1.ª corrida | Tras el arreglo |
+|---|---|---|---|
+| Servicio (abrir, enviar, cobrar, cocina) p95 | < 300 ms | 223 ms ✅ | 210 ms ✅ |
+| Lecturas (menú, mapa, KDS, por cobrar, pagadas hoy) p95 | < 300 ms | **1.83 s ❌** | 187 ms ✅ |
+| Enviar → visible en KDS p95 | < 2 s | 1.07 s ✅ | 0.94 s ✅ |
+| Errores | < 1 % | 0.01 % (1 de 5,401) ✅ | 0 de 5,959 ✅ |
+| Checks | > 99 % | 100 % ✅ | 100 % ✅ |
+| Pedidos enviados y cobrados | — | 585 | 593 |
+
+**Hallazgo:** `GET /api/bills/today` ("Pagadas hoy" de la caja) leía la configuración y la sucursal dos veces por cada cuenta pagada; con ~600 cuentas en el día tardaba ~3 s y subía el p95 de todas las lecturas. Se arregló leyéndolas una vez (`reopen.service.ts`); el resto de lecturas respondía en 5–30 ms
 
 **Pendiente de carga:** PR-300 completo (1 h) y PR-301 (15 clientes en un VPS de 8 GB) en el staging real, con el backend compilado (`node dist/server.js`) y pm2; medir RAM por proceso (RNF-022).
