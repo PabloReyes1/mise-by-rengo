@@ -84,7 +84,8 @@ if (process.env['E2E_SKIP_SEED'] !== '1') {
   await run(['exec', 'prisma', 'migrate', 'deploy']);
   log('seed de demo (7 días)');
   // --si: el seed solo reconoce test/dev/qa/demo/staging; aquí ya se revisó que sea la de E2E
-  await run(['seed:demo', '--dias', '7', '--si']);
+  // Las mesas que abren las pruebas quedan libres (el estado "en vivo" del seed depende de la hora)
+  await run(['seed:demo', '--dias', '7', '--si', '--libres', '5,6,7,9,10,11,12']);
 }
 await setTestLicense();
 log(`backend en el puerto ${API_PORT}`);

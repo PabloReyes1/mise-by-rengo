@@ -10,6 +10,7 @@
 // Uso (desde backend/, con DATABASE_URL en .env):
 //   pnpm --filter @mise/backend seed:demo                 30 días, semilla 42
 //   pnpm --filter @mise/backend seed:demo --dias 7 --semilla 7
+//   pnpm --filter @mise/backend seed:demo --libres 5,6,10   esas mesas quedan libres hoy (E2E)
 //   pnpm --filter @mise/backend seed:demo --si            obligatorio si la base no se llama
 //                                                          *dev*, *test*, *qa*, *demo* o *staging*
 // NUNCA en la base de un cliente real.
@@ -74,8 +75,16 @@ const { values } = parseArgs({
     dias: { type: 'string', default: '30' },
     semilla: { type: 'string', default: '42' },
     si: { type: 'boolean', default: false },
+    // Mesas que el estado "en vivo" de hoy no ocupa (las pruebas E2E las abren, Docs/14 §11.1)
+    libres: { type: 'string', default: '' },
   },
 });
+const KEEP_FREE = new Set(
+  values.libres
+    .split(',')
+    .map((s) => s.trim())
+    .filter(Boolean),
+);
 const DAYS = Math.max(0, Math.min(120, Number(values.dias) || 0));
 const rand = prng(Number(values.semilla) || 42);
 const chance = (p: number) => rand() < p;
@@ -415,7 +424,7 @@ async function day(ctx: Ctx, daysAgo: number): Promise<void> {
   if (live) {
     // Mesas en cada estado, a la hora real
     realClock();
-    const free = [...ctx.tables];
+    const free = ctx.tables.filter((t) => !KEEP_FREE.has(t.name));
     const take = () => free.splice(Math.floor(rand() * free.length), 1)[0]!;
     const minutes = nowMin;
     const states = [
