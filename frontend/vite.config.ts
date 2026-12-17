@@ -20,7 +20,7 @@ export default defineConfig({
       injectRegister: false,
       includeAssets: ['icons/favicon.svg', 'icons/apple-touch-icon.png'],
       manifest: {
-        name: 'Mise by Rengo',
+        name: 'Mise by DENGO',
         short_name: 'Mise',
         description: 'Punto de venta para restaurantes',
         lang: 'es',
