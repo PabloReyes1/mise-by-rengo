@@ -160,7 +160,7 @@ erDiagram
 **`license`** (una fila)
 | Columna | Tipo | Nota |
 |---|---|---|
-| plan | text | `BASICO`, `PRO`, ... Los planes los define RENGO después (PA-014, aprobado así el 2026-11-12) |
+| plan | text | `BASICO`, `PRO`, ... (propuesta en [doc 21](21-plan-de-precios.md#11-cómo-se-configura), por aprobar en PA-060). El seed crea `MVP` (SC-04). El precio no se guarda en el sistema |
 | status | text | `ACTIVA`, `GRACIA`, `SOLO_LECTURA`, `SUSPENDIDA` |
 | modules | jsonb | `{ "recipes": true, "ai": false, "multiBranch": false, "advancedReports": true }` |
 | limits | jsonb | `{ "branches": 1, "devices": 15, "aiQuestionsPerMonth": 100 }` — al llegar al límite de preguntas el chat se bloquea y pide contactar a RENGO (S-13) |

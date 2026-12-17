@@ -17,7 +17,7 @@ Al resolver una pregunta: muévela a la sección 3 con la respuesta y la fecha, 
 
 ## 2. Supuestos
 
-RENGO confirmó los supuestos el 2026-11-11 (los que corrigió) y el 2026-11-12 (todos los demás). Se dejan aquí para no perder el número. La marca `[SUPUESTO]` ya se quitó de los documentos. **Siguen abiertos S-43 (duración de la Semana 0), S-44 (contenido de la plantilla) y S-45 (zonas y mesas de ejemplo).**
+RENGO confirmó los supuestos el 2026-11-11 (los que corrigió) y el 2026-11-12 (todos los demás). Se dejan aquí para no perder el número. La marca `[SUPUESTO]` ya se quitó de los documentos. **S-43, S-44 y S-45 los confirmó Deniscito el 2026-12-17.** No queda ningún supuesto abierto.
 
 | ID | Supuesto | Documento |
 |---|---|---|
@@ -63,9 +63,9 @@ RENGO confirmó los supuestos el 2026-11-11 (los que corrigió) y el 2026-11-12 
 | S-40 | **Confirmado:** Los temas adicionales usan los colores funcionales de Botanical Graphite, salvo el dorado de los temas 2 y 4, que reemplaza a `warning` | 18 §8.4 |
 | S-41 | **Confirmado:** Los 5 temas adicionales se cargan en H1, medio día cada uno | 18 §8.5 |
 | S-42 | **Confirmado:** Kit de hardware de trabajo (TM-m30III / TM-T20III Ethernet, TP-Link ER605 + router 4G) mientras RENGO elige | 06 §7 |
-| S-43 | La Semana 0 dura 5–8 días hábiles con una sola persona (Deniscito) haciendo los cimientos | 17 §2 |
-| S-44 | Contenido de la plantilla `restaurante-basico`: métodos de pago (Efectivo, Tarjeta y Transferencia; tarjeta y transferencia piden referencia), nombres de los motivos, pies de los tickets ("Esta no es una factura.", "Gracias por su visita."), papel de 80 mm, sucursal "Principal", estación "Cocina", la onza como unidad de masa, y el menú de ejemplo. Todo lo edita el cliente | `templates/restaurante-basico`, `templates/seed` |
-| S-45 | Zonas y mesas de ejemplo de `restaurante-basico` (`tables.json`): Salón (mesas 1 a 8), Terraza (T1 a T4) y Barra (Barra 1 a 3), 15 mesas en total como el primer cliente (§3 del doc 15). Solo se cargan con `--with-tables` (desarrollo y demos); un cliente real configura las suyas en Configuración › Mesas | `templates/restaurante-basico/tables.json`, `seed-cli.ts` |
+| S-43 | **Confirmado (2026-12-17):** La Semana 0 dura 5–8 días hábiles con una sola persona (Deniscito) haciendo los cimientos | 17 §2 |
+| S-44 | **Confirmado (2026-12-17):** Contenido de la plantilla `restaurante-basico`: métodos de pago (Efectivo, Tarjeta y Transferencia; tarjeta y transferencia piden referencia), nombres de los motivos, pies de los tickets ("Esta no es una factura.", "Gracias por su visita."), papel de 80 mm, sucursal "Principal", estación "Cocina", la onza como unidad de masa, y el menú de ejemplo. Todo lo edita el cliente | `templates/restaurante-basico`, `templates/seed` |
+| S-45 | **Confirmado (2026-12-17):** Zonas y mesas de ejemplo de `restaurante-basico` (`tables.json`): Salón (mesas 1 a 8), Terraza (T1 a T4) y Barra (Barra 1 a 3), 15 mesas en total como el primer cliente (§3 del doc 15). Solo se cargan con `--with-tables` (desarrollo y demos); un cliente real configura las suyas en Configuración › Mesas | `templates/restaurante-basico/tables.json`, `seed-cli.ts` |
 
 ## 2b. Supuestos de implementación (asumidos por Claude)
 
@@ -161,6 +161,9 @@ Estado: ⏳ por revisar · ✅ confirmado · 🔁 cambiado
 
 | ID | Pregunta | Respuesta | Fecha | Documentos actualizados |
 |---|---|---|---|---|
+| PA-060 | Plan de precios para clientes | **Aprobado por Deniscito (2026-12-17):** Básico Q 300, Pro Q 325, Pro con facturación Q 350 (bolsón anual de 2,000 FEL; más, contactando a DENGO), anual con 2 meses gratis, implementación con capacitación Q 900 mensual / Q 700 anual, IA en paquetes de 100 preguntas por Q 100, 2.ª sucursal Q 150 y desde la 3.ª Q 100, usuarios ilimitados, dominio propio en Pro y `cliente.dengogt.com` en Básico, soporte por WhatsApp de 7:00 a 19:00, precio congelado solo para los 3 primeros clientes (sin otras promociones). Precios finales. En Básico, lo que no trae se ve con candado. Tarjeta y transferencia solo con referencia (sin pasarela). Marca comercial: **DENGO** | 2026-12-17 | 21, 02 (RF-257 a RF-259), 07 `license` |
+| PA-061 | ¿FEL entra al alcance? ¿Cómo? | **Sí (Deniscito, 2026-12-17)**, igual que en DENGO-POS: integración directa con el certificador (Digifact), sin RPA. DENGO entrega las credenciales al restaurante y lo guía en la afiliación; el restaurante no trata con el certificador. Mismos documentos que DENGO-POS. Reemplaza la parte de FEL de PA-002/PA-003 | 2026-12-17 | 22 (nuevo), 01, 02, 06, 07, 08, 15 |
+| PA-062 | ¿Quién hace el trabajo pendiente? | **Deniscito (2026-12-17):** Pablito deja el proyecto; todas las tareas pendientes y las que vengan son de Deniscito (doc 17) | 2026-12-17 | 17, `CLAUDE.md` |
 | PA-057 | Tres temas aprobados no cumplían dos combinaciones de contraste (texto `primary` sobre `accent` y sobre `warning`) | **Tonos derivados ◆ más claros** (como PA-054): Piedra y rosa `accent` #FBC6E0 y `warning` #ECD1A6; Carbón y oro `accent` #B4A8A7; Cielo de medianoche `accent` #C1D9DD y `warning` #ECD1A6. Los 6 temas se pueden elegir (SC-77) | 2026-12-06 | 18 §8.5, `shared/domain/theme` |
 | PA-058 | Sin pantalla de cocina, ¿cómo se entrega un pedido? | **Se confirma la recomendación (SC-60):** si la sucursal no tiene un equipo de Cocina activo, el mesero marca "Entregado" desde `ENVIADO` o `EN_PREPARACION` y la pre-cuenta entrega lo pendiente; con KDS solo desde `LISTO`. Así trabajan Square y Loyverse cuando no hay KDS (la comanda impresa es la cocina) | 2026-12-06 | 05 §5.3, `shared/domain/orders` |
 | PA-059 (uso 3) | Pasar una mesa entre equipos por QR sin conexión | **Fuera del MVP (SC-78).** Los usos 1 y 2 (comanda → KDS, pre-cuenta → caja) siguen implementados | 2026-12-06 | 09 §6.5 |
@@ -197,5 +200,5 @@ Estado: ⏳ por revisar · ✅ confirmado · 🔁 cambiado
 | PA-052 | ¿A qué turno va el efectivo que cobra el mesero? | **Al turno abierto de la caja principal** de la sucursal; el mesero entrega el efectivo al cajero y RPT-034 muestra cuánto entrega cada uno. Sin turno abierto en la caja principal, el mesero no cobra en efectivo | 2026-11-12 | 03, 05, 07 (`cash_registers.is_main`, `payments.received_by`), 09, 12 (RPT-034), 14, 15 |
 | PA-053 | ¿Qué temas además de Botanical Graphite? | **5 temas** entregados por RENGO; asignación de tokens y contraste en doc 18 §8.4. Tonos derivados: PA-054 | 2026-11-12 | 18, 17 |
 | PA-054 | ¿Se aprueban los tonos derivados de los temas adicionales? | **Aprobados:** Tema 1 `secondary` `#A3245C`, Tema 2 `background` `#F7F6EE`, Tema 4 `primary` `#3F4270` y `surface` `#ECECF4`, Tema 5 `surface` `#E4ECF6` | 2026-11-12 | 18 §2, §8.4, 17 |
-| PA-014 | Planes comerciales y módulos por plan (precios, límites de dispositivos, IA incluida) | **Aprobado sin valores:** RENGO define los planes después; la tabla `license` ya permite cualquier combinación y no bloquea el desarrollo | 2026-11-12 | 07 `license`, 16 |
+| PA-014 | Planes comerciales y módulos por plan (precios, límites de dispositivos, IA incluida) | **Aprobado sin valores (2026-11-12); con valores el 2026-12-17 (PA-060):** ver doc 21 | 2026-11-12 | 07 `license`, 16, 21 |
 | PA-031b | Modelo del LLM (`AI_MODEL`) | **Aprobado sin valor:** el proveedor queda desacoplado y RENGO indica el modelo antes de la Fase 2 (sin valor por defecto) | 2026-11-12 | 10 §2.1 |

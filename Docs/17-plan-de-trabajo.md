@@ -2,6 +2,8 @@
 
 > ⚠️ **IMPORTANTE — REGLA DEL PROYECTO:** No se escribe ninguna línea de código hasta que esta documentación esté terminada y aprobada. La documentación vive en `Docs/` en formato `.md` y **se actualiza cada vez que se hace un cambio**. Registra cada cambio en el [Control de cambios](README.md#control-de-cambios).
 
+> **Desde el 2026-12-17 trabaja una sola persona: Deniscito (PA-062).** Pablito deja el proyecto; todo lo pendiente de Persona 1 y lo que venga es de Deniscito, en la rama `dev-denis`. Las tablas de reparto se dejan como historia de quién hizo cada módulo.
+>
 > Estado: ✅ **Aprobado** por RENGO (2026-11-12). Las semanas siguen el Gantt de [15-roadmap.md](15-roadmap.md) (duraciones confirmadas, S-22). Las carpetas están en [19-estructura-del-proyecto.md](19-estructura-del-proyecto.md).
 
 ## 1. Cómo se reparte: por módulos
@@ -224,7 +226,10 @@ Tareas que hizo la otra persona para no quedar bloqueada (regla 1). El dueño de
 
 **Integración H4:** PR-200 a PR-220 con 2–3 dispositivos reales, PR-020 a PR-022, PR-026, PR-302, PR-502 a PR-506. **Al cerrar H4:** revisar los supuestos SC con "Revisar en H4" (doc 16 §2b).
 
-### H5 — Staging, pruebas y UAT (3 semanas, juntos)
+### H5 — Staging, pruebas y UAT (3 semanas)
+
+> **Desde el 2026-12-17 todo H5 es de Deniscito** (PA-062). Antes de H5 entran el plan de precios en la licencia (doc 21, RF-257 a RF-259), FEL (doc 22) y el asistente de IA (doc 10), que eran de F2 y F3.
+
 Antes de UAT se revisan los supuestos SC que sigan ⏳ (doc 16 §2b). P1: E2E de sala y caja, pruebas sin internet. P2: E2E de cocina y admin, carga (k6), seguridad, impresión en 58 y 80 mm. Juntos: instalación en el restaurante, capacitación y operación en paralelo con papel (doc 14 §9).
 
 ## 6. Riesgos del reparto
