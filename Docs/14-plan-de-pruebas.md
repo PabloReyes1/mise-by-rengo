@@ -71,7 +71,7 @@ Opciones: `--dias 7` (menos historia), `--semilla 7` (otros datos, reproducibles
 | PR-014h | Descuentos desactivados por el gerente; luego activados con límite por rol | Sin la opción de descuento; luego se aplica dentro del límite y pide 🔑 si lo supera |
 | PR-014i | Mesero cobra una cuenta en efectivo | Pago registrado al momento en el turno abierto de la caja principal; aparece en RPT-034 como efectivo por entregar. Sin turno abierto en la caja principal, el cobro en efectivo se bloquea |
 | PR-014j | Sesión sin actividad 11 h 59 min y 12 h 01 min | La primera sigue (el token se refresca solo); la segunda pide iniciar sesión. No hay bloqueo de pantalla por inactividad |
-| PR-014k | Pregunta 100 y 101 del mes en el chatbot | La 100 responde; la 101 devuelve `AI_QUOTA_EXCEEDED` y muestra "Contacta a RENGO" |
+| PR-014k | Asistente con un paquete de 100 preguntas: las 10 preguntas del doc 10 §10, luego agotar el saldo | Respuestas iguales a los reportes; las fuera de alcance y repetir una reciente no gastan; con saldo 0 devuelve `AI_QUOTA_EXCEEDED` y muestra "Se acabaron tus preguntas. Pide otro paquete a DENGO." con el WhatsApp |
 | PR-015 | Unir mesas y transferir mesero | Ocupaciones fusionadas; nuevo mesero recibe avisos |
 | PR-016 | Corte a ciegas | Esperado oculto hasta confirmar conteo |
 | PR-017 | Corte con diferencia > umbral | Comentario obligatorio |

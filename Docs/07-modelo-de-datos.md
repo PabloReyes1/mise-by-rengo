@@ -336,8 +336,8 @@ Fórmulas: `costo = Σ cantidad_convertida × (1 + merma%) × costo_unitario`; `
 
 **`branches.offline_key_version`** (H4, migración `branch_offline_key`): versión de la llave que firma los QR entre dispositivos (doc 09 §6.5). Sube al dar de baja un dispositivo; la llave no se guarda, se deriva de `JWT_SECRET`.
 **`realtime_events`**: seq bigserial, branch_id, event, payload jsonb, at (retención 24 h).
-**`ai_queries`** (PA-032: **no** se guardan conversaciones ni respuestas): id, user_id, branch_scope, asked_at, question text (truncada a 300 caracteres), semantic_query jsonb (la consulta interpretada, para repetirla), rows_returned, tokens_in, tokens_out, cost_usd, latency_ms, flagged (fuera de alcance o bloqueada). Retención: 12 meses.
-**`ai_usage_monthly`**: month, questions, tokens_in, tokens_out, cost_usd (para el límite de 100 preguntas al mes, S-13).
+**`ai_queries`** (PA-032: **no** se guardan conversaciones ni respuestas): id, user_id, branch_scope uuid[] (sucursales usadas), asked_at, question text (truncada a 300 caracteres), semantic_query jsonb (título, consultas SQL con su propósito y forma de los bloques, para repetirla; sin resumen ni cifras), rows_returned, model, tokens_in, tokens_out, cache_read_tokens, cache_write_tokens, cost_usd numeric(12,6) (null si el modelo no está en la tabla de precios), latency_ms, status (`OK`, `SIN_DATOS`, `ERROR`), counted (gasta saldo: solo `OK`). Índices `(user_id, asked_at)` y `(counted)`. Retención: a los 12 meses se vacían `question` y `semantic_query` y la fila queda para el saldo. *Implementada el 2026-12-17 (migración `ai_queries`, doc 10 §8).*
+**`ai_usage_monthly`**: ~~month, questions, tokens_in, tokens_out, cost_usd~~ **No se crea** (2026-12-17): el límite mensual se reemplazó por el saldo prepagado (`license.limits.aiQuestions` − `ai_queries` con `counted`, RF-204).
 
 ### 4.8 Facturación FEL
 
@@ -362,12 +362,15 @@ Usadas por reportes y por el chatbot (rol de solo lectura). Detalle en [10-chatb
 | `semantic.discounts` | Descuento | business_date, branch, user, reason, amount |
 | `semantic.shifts` | Turno | branch, register, opened_at, expected, counted, difference |
 | `semantic.ingredient_usage` | Insumo × día | business_date, branch, ingredient, unit, theoretical_qty, theoretical_cost |
+| `semantic.branches` | Sucursal | branch_id, name, active (para que el asistente nombre las sucursales; 2026-12-17) |
 
 Las vistas **no** exponen nombres ni teléfonos de clientes, NIT ni datos de usuarios distintos al nombre del mesero.
 
 > **Implementado en H4 #24 (2026-11-30).** Cada vista es un archivo de `backend/sql/semantic/` (numerados en el orden en que se crean, todos `CREATE OR REPLACE`). **No son migraciones de Prisma:** las aplican `nuevo-cliente.sh` y `desplegar.sh` con `psql` (doc 13 §4 paso 5), y en desarrollo `pnpm --filter @mise/backend semantic` (también la preparación de las pruebas). `semantic.business_date(ts, branch)` y `semantic.local_time(ts, branch)` aplican la zona horaria de la sucursal (o la del restaurante) y `business_day_cutoff`. Además de las columnas de la tabla, las vistas traen los ids que los reportes usan para agrupar (`occupancy_id`, `product_id`, `waiter_id`…). `semantic.ingredient_usage` no es vista: el consumo teórico (RPT-050) se calcula en `reports/consumption.ts` porque las conversiones de unidades se encadenan (oz→g→kg), igual que en el costeo.
 >
 > `bills.total` de una cuenta pagada **incluye la propina** (ventas netas = `total − tip_amount`).
+>
+> **Rol de solo lectura (2026-12-17, doc 10 §3):** las funciones del reloj usan `public.branches` y `public.client_settings` con esquema explícito (con `search_path = pg_temp` no se encontraban) y el rol `<base>_ro` recibe `SELECT` solo en `branches(id, timezone)` y `client_settings(timezone, business_day_cutoff)`, porque las funciones corren con los permisos de quien consulta. Antes de este cambio el rol `_ro` no podía leer ninguna vista con datos. Lo aplica `backend/sql/semantic/99_permisos_ro.sql` en cada despliegue.
 
 ## 6. Índices principales
 

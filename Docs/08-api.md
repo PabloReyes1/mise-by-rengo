@@ -33,7 +33,8 @@
 | 409 | `STALE_VERSION`, `TABLE_OCCUPIED`, `SHIFT_ALREADY_OPEN`, `BILL_PAID`, `ITEM_ALREADY_ASSIGNED`, `PRODUCT_SOLD_OUT`, `CONFLICT_REGISTERED`, `REOPEN_NOT_ALLOWED`, `SPLIT_NOT_ALLOWED`, `USERNAME_TAKEN`, `LAST_ADMIN`, `ROLE_NAME_TAKEN`, `ROLE_IN_USE`, `INGREDIENT_NAME_TAKEN` (no puede quedar sin nadie activo que administre usuarios), `QR_ITEMS_PENDING` (cobro de una pre-cuenta por QR cuyos ítems todavía no suben del celular del mesero, doc 09 §6.5), `PAPER_ALREADY_CAPTURED` (ese número del talonario de papel ya se capturó, doc 09 §10.2) |
 | 423 | `ACCOUNT_LOCKED` |
 | 426 | `UPGRADE_REQUIRED` |
-| 429 | `RATE_LIMITED`, `AI_QUOTA_EXCEEDED` |
+| 429 | `RATE_LIMITED`, `AI_QUOTA_EXCEEDED` (asistente sin saldo; `details.bought`, `details.used`) |
+| 503 | `AI_UNAVAILABLE` (asistente sin configurar, `details.reason = NOT_CONFIGURED`, o el proveedor falló, `PROVIDER_ERROR`; no gasta saldo) |
 | 500 | `INTERNAL_ERROR` (error inesperado; el mensaje es genérico y el detalle solo va al log) |
 
 ### Autorización 🔑 en la misma petición
@@ -232,13 +233,15 @@ La bitácora se consulta como el reporte RPT-043 (con filtros de usuario y acci�
 | POST | `/api/sync/qr-orphans` | `{ payload }` (la copia por QR): si el original no existe crea `QR_SIN_ORIGEN` una sola vez → `{ arrived, created }` | Dispositivo |
 | POST | `/api/sync/connectivity-logs` | `{ logs: [{ id, offlineFrom, offlineTo, pendingOpsMax, networkType }] }` (hasta 100; reenviar no duplica) → `{ saved }` | Dispositivo |
 
-### 2.12 Chatbot de IA
+### 2.12 Asistente de IA
+**Implementado (2026-12-17, doc 10).** Todas piden el módulo `ai` (`403 MODULE_DISABLED`) salvo `GET /api/ai/usage`.
+
 | Método | Ruta | Descripción | Permiso |
 |---|---|---|---|
-| POST | `/api/ai/chat` | `{ message, context: [{role, content}] (máx. 6, solo de la sesión; el servidor no guarda la conversación, PA-032), branchId? }` → `429 AI_QUOTA_EXCEEDED` al llegar a 100 preguntas al mes; si no, `{ answer, table?, chart?, query, reportLink }` | `ai.chat` + módulo `ai` |
-| GET | `/api/ai/usage` | Preguntas usadas / límite del mes y costo | `ai.chat` (solo conteo) · `config.restaurant` (costo) |
-| GET | `/api/ai/queries` | Consultas recientes del usuario (pregunta + consulta interpretada, sin respuestas) | `ai.chat` |
-| POST | `/api/ai/queries/:id/run` | Vuelve a ejecutar la consulta guardada con datos actuales, sin LLM | `ai.chat` |
+| POST | `/api/ai/ask` | `{ question (3–500), branchId?, history?: [{ question, summary?, queries?: [{ purpose?, sql }] }] (máx. 3, solo de la sesión; el servidor no guarda la conversación, PA-032) }` → `{ queryId, title, summary, blocks, suggestions, queries: [{ id, purpose, sql, rowCount, error? }], counted, balance: { bought, used, remaining } }`. Bloques: `{ type: "kpis", items: [{ label, value, format, note? }] }`, `{ type: "chart", title?, chart: bar \| hbar \| line \| pie, x, series: [{ key, label }], format, rows }`, `{ type: "table", title?, columns: [{ key, label, format }], rows, totalRows }`, `{ type: "note", text, tone: info \| warning \| success }`; `format`: money \| number \| percent \| text \| date. Sin saldo `429 AI_QUOTA_EXCEEDED` (sin llamar al modelo); sin configurar o con el proveedor caído `503 AI_UNAVAILABLE`. 10 preguntas por minuto por usuario | `ai.chat` + `reports.view` |
+| GET | `/api/ai/usage` | `{ configured, bought, used, remaining, costUsd }`; `costUsd` (suma de `ai_queries.cost_usd`, texto con 4 decimales) solo con `config.restaurant`, si no `null` | `ai.chat` o `config.restaurant` |
+| GET | `/api/ai/queries` | Las 20 consultas recientes `OK` del usuario: `[{ id, question, askedAt }]` (sin respuestas) | `ai.chat` + `reports.view` |
+| POST | `/api/ai/queries/:id/run` | Vuelve a correr las consultas guardadas con los permisos y sucursales actuales y la fecha de hoy, sin modelo ni saldo → la misma forma que `ask` con `summary: ""` y `counted: false`. Solo las del mismo usuario (`404` si no) | `ai.chat` + `reports.view` |
 
 ### 2.13 Facturación FEL
 **Implementado (2026-12-17).** Lista completa en [doc 22 §6](22-facturacion-fel.md#6-api): `GET /api/fel/status`, `POST /api/fel/test`, `GET /api/fel/receipt-info`, `GET /api/fel/tax-id/:kind/:id`, `GET /api/fel/invoices`, `POST /api/fel/invoices/:id/{certify,void,reissue,credit-note}`, `GET /api/fel/contingencies`, `POST /api/fel/contingencies/notified` y `GET /api/fel/doc/:uuid.pdf?k=`. Todas piden el módulo `fel` (salvo el PDF firmado) y las de administración, `fel.manage`.
