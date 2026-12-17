@@ -59,10 +59,10 @@ Si un paso falla, el script revierte los pasos anteriores (borra proceso pm2, bl
 | `CLIENT_NAME` | `LaFonda` (solo para logs; el nombre comercial vive en la base) |
 | `PORT` | `3005` |
 | `DATABASE_URL` | `postgresql://mise_lafonda_app:***@localhost:5432/mise_lafonda?connection_limit=5` |
-| `DATABASE_URL_RO` | Rol de solo lectura (chatbot) `?connection_limit=2` |
+| `DATABASE_URL_RO` | Rol de solo lectura del asistente de IA `?connection_limit=2`. Sus permisos (esquema `semantic` y las columnas de zona horaria y corte) los da `backend/sql/semantic/99_permisos_ro.sql` en cada despliegue (doc 10 §3) |
 | `JWT_SECRET` | 64 bytes aleatorios, distinto por cliente |
 | `LOG_LEVEL` | `warn` |
-| `AI_PROVIDER`, `AI_MODEL`, `AI_API_KEY`, `AI_MAX_TOKENS` | Asistente de IA (opcional). La llave es **de DENGO** (PA-030), la misma para todos los clientes; `AI_MODEL` lo define DENGO (PA-031) |
+| `AI_PROVIDER`, `AI_MODEL`, `AI_API_KEY`, `AI_MAX_TOKENS` | Asistente de IA (opcional). `AI_PROVIDER=anthropic`, `AI_MODEL=claude-haiku-5-5` (recomendado, doc 10 §2.1), `AI_MAX_TOKENS=8000` (por llamada al modelo). La llave es **de DENGO** (PA-030), la misma para todos los clientes; `AI_MODEL` lo define DENGO (PA-031). Sin `AI_PROVIDER` el asistente dice que no está configurado y lo demás funciona |
 | `PLATFORM_WHATSAPP` | WhatsApp de DENGO con código de país (ej. `50255683004`). La app lo muestra para pedir Mise Pro, más equipos o más preguntas (RF-257). Opcional |
 | `FEL_PROVIDER`, `DIGIFACT_ENV`, `DIGIFACT_NIT`, `DIGIFACT_USER`, `DIGIFACT_PASSWORD`, `DIGIFACT_SELLER_NAME`, `DIGIFACT_ESTABLISHMENT`, `DIGIFACT_AFILIACION`, `DIGIFACT_FRASES`, `FEL_DOC_TYPE`, `FEL_ALLOW_CF`, `FEL_CF_MAX_TOTAL`, `FEL_TIMEOUT_MS`, `FEL_RETRY_MINUTES`, `FEL_MAX_ATTEMPTS` | Facturación FEL (doc 22 §3), mismos nombres que DENGO-POS. Sin `FEL_PROVIDER` no se factura. Las credenciales de Digifact las pone DENGO (el restaurante no trata con el certificador); después `pm2 restart` del cliente y "Probar conexión" en Administración › Facturas |
 | `PUBLIC_DOMAIN` | `pos.lafonda.com` (CORS/orígenes permitidos de Socket.IO) |

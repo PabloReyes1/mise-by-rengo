@@ -28,6 +28,7 @@ import {
 } from '../modules/mesero/index.js';
 import { CajaPage } from '../modules/caja/index.js';
 import {
+  AssistantPage,
   CatalogPage,
   DashboardPage,
   ReportesLayout,
@@ -65,6 +66,7 @@ const areaChildren: Record<string, RouteObject[]> = {
       children: [
         { index: true, element: <DashboardPage /> },
         { path: 'catalogo', element: <CatalogPage /> },
+        { path: 'asistente', element: <AssistantPage /> },
         { path: ':code', element: <ReportPage /> },
       ],
     },

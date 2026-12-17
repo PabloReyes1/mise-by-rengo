@@ -230,6 +230,8 @@ Tareas que hizo la otra persona para no quedar bloqueada (regla 1). El dueño de
 
 > **Desde el 2026-12-17 todo H5 es de Deniscito** (PA-062). Antes de H5 entran el plan de precios en la licencia (doc 21, RF-257 a RF-259), FEL (doc 22) y el asistente de IA (doc 10), que eran de F2 y F3.
 
+> **Asistente de IA hecho (2026-12-17, Deniscito con Claude):** `backend/src/modules/ai` (preguntar, consultas recientes, repetir sin gastar, saldo y costo), migración `ai_queries`, permisos del rol `_ro` (`99_permisos_ro.sql`), pestaña Asistente en Reportes y tarjeta de saldo en Administración › Restaurante. Pruebas con un proveedor falso. **Pendiente para H5:** correr las 10 preguntas del doc 10 §10 con el modelo real y la llave de DENGO (PR-014k), revisar SC-81 a SC-87 y probar el rol `_ro` en staging (`probar-staging-docker.sh`).
+
 Antes de UAT se revisan los supuestos SC que sigan ⏳ (doc 16 §2b). P1: E2E de sala y caja, pruebas sin internet. P2: E2E de cocina y admin, carga (k6), seguridad, impresión en 58 y 80 mm. Juntos: instalación en el restaurante, capacitación y operación en paralelo con papel (doc 14 §9).
 
 ## 6. Riesgos del reparto

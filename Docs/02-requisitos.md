@@ -119,17 +119,19 @@
 | RF-174 | Un usuario solo ve las sucursales que tiene asignadas. | Filtro de sucursal limitado. | MVP |
 | RF-175 | Reportes pesados (rango > 92 días) se generan en segundo plano y se avisan al terminar. | — | F2 |
 
-### 1.7 Chatbot de IA para reportes (RF-200 a RF-219)
+### 1.7 Asistente de IA para reportes (RF-200 a RF-219)
+
+> **Implementado (2026-12-17, doc 10).** Entra antes de H5 (PA-062); las prioridades F2 de esta tabla quedan en MVP.
 
 | ID | Requisito | Criterio de aceptación | Prioridad |
 |---|---|---|---|
-| RF-200 | Chat dentro de reportería: pregunta en lenguaje natural, respuesta en texto, tabla o gráfica. | "¿Cuánto vendí en efectivo la semana pasada?" responde un monto correcto con el periodo usado. | F2 |
-| RF-201 | Proveedor de LLM configurable y desacoplado (interfaz `LlmProvider`). | Cambiar de proveedor solo cambia `.env` / configuración. | F2 |
-| RF-202 | Acceso solo de lectura sobre la capa semántica; nunca SQL libre. | Ver [10-chatbot-ia.md](10-chatbot-ia.md). | F2 |
-| RF-203 | Respeta permisos y sucursales del usuario. | Un gerente de la sucursal A no obtiene datos de B. | F2 |
-| RF-204 | Límite de uso: **paquetes prepagados de 100 preguntas** (`license.limits.aiQuestions`, RF-259; doc 21 §6.1). Reemplaza el límite mensual de S-13. | Sin saldo, el asistente se bloquea y muestra "Se acabaron tus preguntas. Pide otro paquete a DENGO." Repetir una consulta reciente no gasta saldo (doc 10). | MVP |
-| RF-205 | **No se guarda el historial de conversaciones** (PA-032). Se guarda solo la pregunta y la consulta interpretada, para poder repetirla, con tokens y costo. El contexto de la conversación vive solo durante la sesión y se borra al cerrarla. | El usuario ve sus consultas recientes y las puede volver a ejecutar; el administrador ve el uso y el costo. | F2 |
-| RF-206 | Indicar en la interfaz que funciona solo con internet. | Sin conexión el chat se deshabilita con aviso. | F2 |
+| RF-200 | Asistente dentro de Reportes: pregunta en lenguaje natural; la respuesta es un reporte corto (resumen, KPIs, gráfica, tabla y preguntas de seguimiento) con cifras que salen de consultas reales. | "¿Cuánto vendí en efectivo la semana pasada?" responde un monto correcto con el periodo usado. | MVP |
+| RF-201 | Proveedor de LLM configurable y desacoplado (interfaz `LlmProvider`). Modelo recomendado `claude-haiku-5-5`. | Cambiar de modelo solo cambia `.env`; sin configurar, el asistente responde `AI_UNAVAILABLE` y el resto de la app funciona. | MVP |
+| RF-202 | Acceso solo de lectura sobre la capa semántica: el modelo escribe un `SELECT` sobre las vistas del asistente (doc 10 §3), nunca sobre tablas; rol `_ro`, transacción de solo lectura, validación del SQL, 5 s y 2 000 filas. | Un `UPDATE`, un `semantic.`/`public.` o una función del sistema se rechazan antes de llegar a la base (doc 10 §3). | MVP |
+| RF-203 | Respeta permisos y sucursales del usuario (`ai.chat` + `reports.view`; costos y caja solo con `reports.financial`). | Un gerente de la sucursal A no obtiene datos de B; sin `reports.financial` los costos vienen vacíos. | MVP |
+| RF-204 | Límite de uso: **paquetes prepagados de 100 preguntas** (`license.limits.aiQuestions`, RF-259; doc 21 §6.1). Reemplaza el límite mensual de S-13. | Sin saldo, el asistente se bloquea y muestra "Se acabaron tus preguntas. Pide otro paquete a DENGO." Repetir una consulta reciente no gasta saldo, ni las preguntas fuera de alcance o que fallan (doc 10 §7). | MVP |
+| RF-205 | **No se guarda el historial de conversaciones** (PA-032). Se guarda solo la pregunta y la consulta interpretada, para poder repetirla, con tokens y costo. El contexto de la conversación vive solo durante la sesión y se borra al cerrarla. | El usuario ve sus consultas recientes y las puede volver a ejecutar con datos de hoy; el administrador ve compradas, usadas, restantes y el costo. | MVP |
+| RF-206 | Indicar en la interfaz que funciona solo con internet. | Sin conexión el asistente se deshabilita con aviso. | MVP |
 
 ### 1.8 Modo sin internet (RF-220 a RF-249)
 

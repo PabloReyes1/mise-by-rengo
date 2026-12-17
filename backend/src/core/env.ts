@@ -22,7 +22,8 @@ const envSchema = z
     /** Sin valor por defecto: lo indica DENGO (Docs/10 §2.1) */
     AI_MODEL: z.string().optional(),
     AI_API_KEY: z.string().optional(),
-    AI_MAX_TOKENS: z.coerce.number().int().positive().default(800),
+    /** Tokens por llamada al modelo (Docs/10 §7, SC-84) */
+    AI_MAX_TOKENS: z.coerce.number().int().positive().default(8000),
     /** WhatsApp de DENGO que la app muestra para pedir Pro o más saldo (RF-257), ej. 50212345678 */
     PLATFORM_WHATSAPP: z
       .string()

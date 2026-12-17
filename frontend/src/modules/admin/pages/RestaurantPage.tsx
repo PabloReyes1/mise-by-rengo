@@ -17,6 +17,7 @@ import {
 } from '../../../core/ui/index.js';
 import { useLicense, useSaveSettings, useSettings, useUploadLogo } from '../api/admin-api.js';
 import { PageError, PageHeader, PageLoading } from '../components/AdminPage.js';
+import { AiBalanceCard } from '../components/AiBalanceCard.js';
 
 const THEME_NAMES: Record<string, string> = {
   'botanical-graphite': 'Botanical Graphite',
@@ -139,6 +140,8 @@ export function RestaurantPage() {
           )
         }
       />
+
+      <AiBalanceCard />
 
       <Section title="Datos del restaurante" description="Aparecen en la app y en los tickets.">
         <TextInput

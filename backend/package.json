@@ -14,6 +14,7 @@
     "semantic": "tsx --conditions=@mise/source src/semantic-cli.ts"
   },
   "dependencies": {
+    "@anthropic-ai/sdk": "^1.22.0",
     "@fastify/multipart": "^10.1.8",
     "@fastify/rate-limit": "^11.2.2",
     "@mise/shared": "workspace:*",

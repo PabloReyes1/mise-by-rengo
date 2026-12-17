@@ -20,6 +20,10 @@ export function ReportesLayout() {
     hasPermission(session, 'reports.view')
       ? { to: '/reportes/catalogo', label: 'Reportes', end: false }
       : null,
+    // Asistente de IA (Docs/10 §9): con el módulo apagado se ve y abre la invitación a Pro
+    hasPermission(session, 'reports.view') && hasPermission(session, 'ai.chat')
+      ? { to: '/reportes/asistente', label: 'Asistente', end: true }
+      : null,
   ].filter((t) => t !== null);
   const admin = ADMIN_PERMISSIONS.some((p) => hasPermission(session, p));
 
@@ -32,7 +36,9 @@ export function ReportesLayout() {
         <nav aria-label="Reportes" className="flex gap-1 rounded-md bg-surface p-1">
           {tabs.map((t) => {
             // "Reportes" sigue marcado dentro de un reporte (/reportes/RPT-001)
-            const active = t.end ? pathname === '/reportes' : pathname !== '/reportes';
+            const active = t.end
+              ? pathname === t.to
+              : pathname !== '/reportes' && pathname !== '/reportes/asistente';
             return (
               <Link
                 key={t.to}

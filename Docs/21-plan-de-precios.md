@@ -176,7 +176,7 @@ No se dice "nunca se cae" ni "100 % disponible": el servidor puede tener manteni
 | Respaldo externo + dominio `dengogt.com` | ≈ Q 45/mes | Storage Box BX11 € 3.20 + dominio |
 | Dominio propio de cada cliente Pro | ≈ Q 10/mes | Del orden de Q 100–150 al año |
 | Facturas FEL | Q 0.15 cada una (lo que le cuestan a DENGO) | 2,000 al año ≈ 167 al mes ≈ Q 25 si las usa todas |
-| IA | ≈ Q 0.01 por pregunta | Claude Haiku 5.5 (US$ 0.10 / 0.50 por millón de tokens) |
+| IA | ≈ Q 0.01 por pregunta (medido en el diseño final: Q 0.02 a 0.06, SC-84) | Claude Haiku 5.5 (US$ 0.10 / 0.50 por millón de tokens); el asistente hace de 2 a 5 llamadas por pregunta (doc 10 §7). Con Q 1 por pregunta el margen sigue arriba del 90 % |
 | Soporte | ≈ Q 60 por cliente al mes | ~45 min al mes por cliente. **Es el costo que más pesa** |
 
 ### 8.2 Ingreso promedio por cliente
