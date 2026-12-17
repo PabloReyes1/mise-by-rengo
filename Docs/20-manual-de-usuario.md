@@ -2,6 +2,8 @@
 
 > ⚠️ **IMPORTANTE — REGLA DEL PROYECTO:** La documentación vive en `Docs/` en formato `.md` y **se actualiza cada vez que se hace un cambio**. Registra cada cambio en el [Control de cambios](README.md#control-de-cambios).
 
+> 📘 **Manual completo en PDF (2026-12-17):** [manual/Manual-de-uso-Mise.pdf](manual/Manual-de-uso-Mise.pdf), 65 páginas A4 con 66 capturas numeradas y la tabla de botones de cada una, en 13 capítulos (antes de empezar, entrar, barra de arriba, mesero, caja y corte, cocina, gerente, facturación electrónica, administración, sin internet, tu plan, problemas frecuentes y glosario). Es el que se entrega a los restaurantes; este documento queda como resumen y guía para QA. Cómo se vuelve a generar: [§11](#11-cómo-se-genera-el-manual-en-pdf).
+
 Manual para el personal del restaurante (mesero, caja, cocina, gerente y administrador) y para quien prueba el sistema (QA). Corresponde a la versión del 2026-12-06 (cierre de H4). Las capturas son del ambiente de pruebas con el tema Botanical Graphite.
 
 **Contenido:** [1. Antes de empezar](#1-antes-de-empezar) · [2. Entrar y cambiar de usuario](#2-entrar-y-cambiar-de-usuario) · [3. Mesero](#3-mesero) · [4. Caja](#4-caja) · [5. Cocina](#5-cocina) · [6. Gerente](#6-gerente) · [7. Administrador](#7-administrador) · [8. Sin internet](#8-sin-internet) · [9. Problemas frecuentes](#9-problemas-frecuentes) · [10. Guía para QA](#10-guía-para-qa)
@@ -195,5 +197,17 @@ Los cambios llegan a los demás equipos en segundos, sin reiniciar nada.
 2. **Usuarios** (contraseña `demo-1234`): `maria` 2222 Gerente · `carlos` 3333 Cajero · `ana` 1111 y `luis` 4444 Meseros · `cocina` 5555 Cocina · `dev` 0000 Administrador.
 3. **Equipos:** usa ventanas o perfiles de navegador distintos para cada persona (cada uno es un "equipo"). Para el celular, las herramientas de desarrollo a 390 × 844. Para cortar internet: "Offline" en la pestaña Red o desconectar el Wi-Fi.
 4. **Casos:** Docs/14 §10 (QA-001 a QA-124) por rol, más §4 (falla de red) y §8 (operación). Marca cada caso ✅/❌ con fecha, equipo y evidencia (captura).
-5. **Automáticas:** `pnpm verify` (611 pruebas al 2026-12-06). Staging simulado: `scripts/probar-staging-docker.sh` (76 verificaciones).
+5. **Automáticas:** `pnpm verify` (657 pruebas al 2026-12-17), `pnpm e2e` (Playwright de punta a punta, doc 14 §11.1) y la carga con k6 (doc 14 §11.2). Staging simulado: `scripts/probar-staging-docker.sh` (76 verificaciones).
 6. **Reportar un error:** pasos exactos, usuario, equipo y tamaño de pantalla, lo esperado contra lo que pasó, captura, hora, y si había internet. Si la barra dice "acciones sin enviar", anota el número.
+
+## 11. Cómo se genera el manual en PDF
+
+El PDF sale de `Docs/manual/` (doc 19): `manual.html` (el texto, con una `<figure data-captura="…">` por imagen), `generar-manual.mjs` (capturas) y `pdf.mjs` (armado). Las capturas se toman con Chrome instalado y `playwright-core` sobre una base de demo aparte; los números sobre los botones se ponen en la página antes de cada foto y sus textos quedan en `capturas/leyendas.json`.
+
+1. **Base de demo aparte** (`mise_manual` en el PostgreSQL de Docker): crearla y migrarla, y desde `backend/` con su `.env` apuntando a ella correr `pnpm seed:demo --dias 30 --si --libres 1,2,4` (las mesas 1, 2 y 4 quedan libres porque las escenas las abren). Luego la licencia en `PRO_FEL` con todos los módulos y 30 equipos, y el nombre "La Fonda de Doña Rosa" en `client_settings` (restaurante de ejemplo).
+2. **Servidores:** el backend con esa base en el puerto 3295 (`FEL_PROVIDER=mock`) y el frontend con `MISE_API_PORT=3295 npx vite --port 5295` (o `node Docs/manual/generar-manual.mjs servidor`).
+3. **Capturas:** `node Docs/manual/generar-manual.mjs capturas` (unos 8 minutos). Las escenas cambian datos (abren mesas, cobran, hacen el corte) y van en orden: se corren **una vez** sobre la base recién llenada. Para repetir una sola: `--solo cocina,caja`.
+4. **PDF:** `node Docs/manual/generar-manual.mjs pdf` → `Docs/manual/Manual-de-uso-Mise.pdf`. Imprime cada capítulo aparte para saber en qué página empieza y llenar el índice.
+
+**Lo que no sale en imágenes:** el lector de QR (la cámara del navegador de pruebas sale en negro; se explica con texto) y las respuestas del asistente de IA (el servidor de demo no tiene clave del proveedor: se muestra su estado real, "no configurado"). Si cambia una pantalla, se ajusta su escena en `generar-manual.mjs` y se vuelven a sacar capturas y PDF.
+

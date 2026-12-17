@@ -1,0 +1,627 @@
+<!DOCTYPE html>
+<html lang="es-GT">
+<head>
+<meta charset="utf-8">
+<title>Mise · Manual de uso</title>
+<!--
+  Fuente del manual de uso de Mise (Docs/20). No se abre directo: `node Docs/manual/generar-manual.mjs pdf`
+  cambia cada figura con data-captura por la captura y su tabla de botones, llena el índice
+  y lo imprime en Manual-de-uso-Mise.pdf. Colores: paleta Botanical Graphite (Docs/18).
+-->
+<style>
+  @font-face { font-family: 'Inter Variable'; font-weight: 100 900; src: url('__FUENTE_INTER__') format('woff2'); }
+  :root {
+    --primary: #243A35; --secondary: #526D61; --accent: #A5A58D; --surface: #E9E5D8;
+    --background: #F8F7F2; --success: #38845B; --warning: #D69B3D; --error: #C65353;
+  }
+  * { box-sizing: border-box; }
+  html { font-family: 'Inter Variable', 'Segoe UI', system-ui, sans-serif; color: var(--primary); font-size: 10.5pt; line-height: 1.5; }
+  body { margin: 0; }
+  p { margin: 0 0 .6em; }
+  h1, h2, h3 { line-height: 1.2; font-weight: 700; letter-spacing: -0.01em; }
+  h1 { font-size: 24pt; margin: 0 0 4mm; }
+  h2 { font-size: 14pt; margin: 8mm 0 2.5mm; break-after: avoid; }
+  h3 { font-size: 11.5pt; margin: 5mm 0 2mm; break-after: avoid; }
+  a { color: inherit; text-decoration: none; }
+  b, strong { font-weight: 650; }
+  ol.pasos { padding-left: 0; list-style: none; counter-reset: paso; margin: 0 0 4mm; }
+  ol.pasos > li { counter-increment: paso; position: relative; padding: 1.2mm 0 1.2mm 9mm; }
+  ol.pasos > li::before { content: counter(paso); position: absolute; left: 0; top: 1.2mm; width: 6mm; height: 6mm; border-radius: 50%;
+    background: var(--surface); color: var(--primary); font-weight: 700; font-size: 9pt; text-align: center; line-height: 6mm; }
+  ul { padding-left: 5mm; margin: 0 0 4mm; }
+  li { margin: .6mm 0; }
+  table { border-collapse: collapse; width: 100%; margin: 2mm 0 5mm; font-size: 9.5pt; break-inside: avoid; }
+  th, td { text-align: left; vertical-align: top; padding: 1.6mm 2.5mm; border-bottom: .3mm solid var(--surface); }
+  th { background: var(--surface); font-weight: 650; }
+
+  /* Portada */
+  section.portada { height: 263mm; display: flex; flex-direction: column; justify-content: space-between; break-after: page;
+    background: var(--background); padding: 14mm 12mm; border-top: 6mm solid var(--primary); }
+  .portada img.logo { width: 52mm; }
+  .portada .titulo { font-size: 40pt; font-weight: 750; line-height: 1.05; margin: 0; letter-spacing: -0.02em; }
+  .portada .titulo span { color: var(--secondary); }
+  .portada .sub { font-size: 14pt; color: var(--secondary); max-width: 125mm; margin-top: 6mm; }
+  .portada .roles { display: flex; gap: 2.5mm; flex-wrap: wrap; margin-top: 10mm; }
+  .portada .roles span { border: .3mm solid var(--accent); border-radius: 99px; padding: 1.2mm 4mm; font-size: 10pt; }
+  .portada .pie { display: flex; justify-content: space-between; font-size: 9.5pt; color: var(--secondary); border-top: .3mm solid var(--accent); padding-top: 4mm; }
+
+  section.inicio { break-after: page; }
+  section.capitulo { break-before: page; }
+  .numero { display: block; font-size: 11pt; color: var(--secondary); font-weight: 600; letter-spacing: .08em; text-transform: uppercase; margin-bottom: 2mm; }
+  .entrada { font-size: 11.5pt; color: var(--secondary); max-width: 150mm; margin-bottom: 6mm; }
+
+  /* Índice */
+  ol.indice { list-style: none; padding: 0; margin: 0; columns: 1; }
+  ol.indice li.cap a { display: flex; justify-content: space-between; font-weight: 650; font-size: 11pt; padding: 2.4mm 0 1mm; border-bottom: .3mm solid var(--surface); }
+  ol.indice li.sec { font-size: 9.5pt; color: var(--secondary); display: inline; }
+  ol.indice li.sec + li.sec::before { content: ' · '; color: var(--accent); }
+
+  /* Recuadros: el tipo se dice con palabra e ícono, no solo con color */
+  .nota { border-left: 1.2mm solid var(--secondary); background: #fff; border-radius: 0 2mm 2mm 0; padding: 2.5mm 4mm; margin: 3mm 0 5mm; break-inside: avoid; font-size: 10pt; }
+  .nota::before { display: block; font-weight: 700; margin-bottom: .6mm; }
+  .nota.consejo::before { content: '💡 Consejo'; }
+  .nota.ojo { border-left-color: var(--warning); }
+  .nota.ojo::before { content: '⚠ Importante'; }
+  .nota.llave { border-left-color: var(--accent); }
+  .nota.llave::before { content: '🔑 Autorización'; }
+  .aviso { color: var(--error); font-weight: 650; }
+
+  /* Capturas */
+  figure.captura { margin: 3mm 0 6mm; break-inside: avoid; display: flex; gap: 6mm; }
+  figure.captura.ancha { flex-direction: column; gap: 2.5mm; }
+  figure.captura .marco { border: .3mm solid var(--accent); border-radius: 2.5mm; overflow: hidden; background: #fff; flex: none; align-self: flex-start; }
+  figure.captura img { display: block; width: 100%; }
+  figure.captura.vertical .marco { width: 62mm; }
+  figure.captura.vertical.media .marco { width: 52mm; }
+  figure.captura.ancha .marco { width: 100%; }
+  figure.captura.ancha.angosta .marco { width: 120mm; }
+  figure.captura .texto { flex: 1; min-width: 0; }
+  figcaption { font-size: 9.5pt; color: var(--secondary); margin-bottom: 2mm; }
+  table.leyenda { margin: 0; font-size: 9.5pt; }
+  table.leyenda td { padding: 1.2mm 1.5mm; border-bottom: .3mm solid var(--surface); }
+  table.leyenda td.n { width: 8mm; }
+  span.marca { display: inline-block; width: 5.6mm; height: 5.6mm; border-radius: 50%; background: var(--primary); color: #fff;
+    font-weight: 700; font-size: 8.5pt; line-height: 5.6mm; text-align: center; }
+  figure.captura.ancha table.leyenda { columns: 2; }
+  .dos { display: grid; grid-template-columns: 1fr 1fr; gap: 6mm; }
+  .dos figure.captura { flex-direction: column; gap: 2.5mm; }
+  .dos figure.captura .marco { width: 58mm !important; }
+  .glosario dt { font-weight: 700; margin-top: 2.2mm; break-after: avoid; }
+  .glosario dd { margin: 0 0 0 0; color: var(--primary); }
+</style>
+</head>
+<body>
+
+<section class="portada">
+  <div><img class="logo" src="logo-dengo.svg" alt="DENGO"></div>
+  <div>
+    <p class="titulo">Mise<br><span>Manual de uso</span></p>
+    <p class="sub">Para todo el personal del restaurante: cómo hacer cada tarea en Mise, paso a paso y con cada pantalla explicada.</p>
+    <div class="roles"><span>Mesero</span><span>Caja</span><span>Cocina</span><span>Gerente</span><span>Administración</span></div>
+  </div>
+  <div class="pie"><span>Mise by DENGO · punto de venta para restaurantes</span><span>Versión del 17 de diciembre de 2026</span></div>
+</section>
+
+<section class="inicio" id="como-usar">
+  <h1>Cómo usar este manual</h1>
+  <p class="entrada">No tienes que leerlo todo. Busca en el índice tu puesto y la tarea que quieres hacer.</p>
+  <ul>
+    <li><b>Cada tarea va en pasos numerados</b>, en el orden en que se hacen.</li>
+    <li><b>Cada pantalla trae números</b> sobre los botones importantes. Debajo o al lado de la imagen está la tabla que dice qué hace cada número.</li>
+    <li>Los recuadros <b>💡 Consejo</b> ayudan a trabajar más rápido; los de <b>⚠ Importante</b> evitan errores; los de <b>🔑 Autorización</b> dicen cuándo hace falta el PIN de alguien con permiso.</li>
+    <li>Las imágenes son de un restaurante de ejemplo («La Fonda de Doña Rosa»). En tu restaurante verás tu nombre, tu menú, tus mesas y tus colores.</li>
+    <li>Si tu pantalla no tiene algún botón que sale aquí, puede ser porque <b>tu rol no tiene ese permiso</b> o porque <b>tu plan no lo trae</b> (capítulo 11).</li>
+  </ul>
+  <h2 id="indice">Índice</h2>
+  <!--INDICE-->
+</section>
+
+<!-- ───────────────────────────── 1 ───────────────────────────── -->
+<section class="capitulo" id="cap-1">
+  <h1><span class="numero">Capítulo 1</span>Antes de empezar</h1>
+  <p class="entrada">Qué necesitas, cómo se instala Mise en cada equipo y qué puede hacer cada puesto.</p>
+
+  <h2 id="equipos">Los equipos</h2>
+  <p>Mise funciona en el <b>navegador</b>: no hay que instalar programas. Sirve en:</p>
+  <table>
+    <tr><th>Equipo</th><th>Quién lo usa</th><th>Navegador</th></tr>
+    <tr><td>Celular (Android o iPhone)</td><td>Meseros</td><td>Chrome en Android, Safari en iPhone</td></tr>
+    <tr><td>Tablet o computadora</td><td>Caja, gerente y administración</td><td>Chrome o Edge</td></tr>
+    <tr><td>Pantalla o tablet en la cocina</td><td>Cocina</td><td>Chrome</td></tr>
+    <tr><td>Impresora térmica de 80 o 58 mm</td><td>Comandas, pre-cuentas, recibos y cortes</td><td>—</td></tr>
+  </table>
+
+  <h2 id="instalar">Instalar Mise como app</h2>
+  <ol class="pasos">
+    <li>Abre en el navegador la dirección que te dio DENGO (por ejemplo <b>turestaurante.dengogt.com</b>).</li>
+    <li>En el menú del navegador toca <b>Instalar app</b> o <b>Agregar a la pantalla de inicio</b>.</li>
+    <li>Desde ese momento abres Mise con su ícono, como cualquier app, y se ve a pantalla completa.</li>
+  </ol>
+  <div class="nota consejo">La primera vez que alguien entra en un equipo, ese equipo queda <b>registrado</b> en el restaurante. El administrador puede ponerle nombre («Caja 1», «Celular de Ana») o quitarlo si se pierde (capítulo 9).</div>
+
+  <h2 id="roles">Qué hace cada puesto</h2>
+  <p>Lo que ves en Mise depende de tu <b>rol</b>. El administrador puede cambiar lo que puede hacer cada rol.</p>
+  <table>
+    <tr><th>Rol</th><th>Qué hace</th><th>Al entrar va a</th></tr>
+    <tr><td><b>Mesero</b></td><td>Abre mesas, toma pedidos, divide cuentas, entrega, imprime la pre-cuenta y, si el restaurante lo permite, cobra.</td><td>Mapa de mesas</td></tr>
+    <tr><td><b>Cajero</b></td><td>Abre el turno, cobra, hace retiros y depósitos y el corte de caja.</td><td>Caja</td></tr>
+    <tr><td><b>Cocina</b></td><td>Ve los pedidos, los acepta y los marca como listos.</td><td>Pantalla de cocina</td></tr>
+    <tr><td><b>Gerente</b></td><td>Todo lo de la operación, autoriza con su PIN, ve reportes y revisa conflictos.</td><td>Reportes</td></tr>
+    <tr><td><b>Administrador</b></td><td>Todo, más la configuración: menú, mesas, usuarios, impresoras y datos del restaurante.</td><td>Administración</td></tr>
+  </table>
+  <div class="nota llave">Algunas acciones (cancelar algo ya enviado, un descuento grande, reabrir una cuenta…) piden <b>autorización</b>. Una persona con permiso, normalmente el gerente, elige su nombre y escribe su PIN <b>en tu misma pantalla</b>. Queda guardado quién lo pidió y quién lo autorizó.</div>
+</section>
+
+<!-- ───────────────────────────── 2 ───────────────────────────── -->
+<section class="capitulo" id="cap-2">
+  <h1><span class="numero">Capítulo 2</span>Entrar y cambiar de usuario</h1>
+  <p class="entrada">Cada persona tiene su usuario, su PIN de 4 a 6 números y una contraseña. Todo lo que hagas queda a tu nombre.</p>
+
+  <h2 id="entrar-pin">Entrar con PIN</h2>
+  <ol class="pasos">
+    <li>Escribe tu <b>usuario</b>.</li>
+    <li>Elige <b>PIN</b>.</li>
+    <li>Toca tus números en el teclado y luego <b>Entrar</b>.</li>
+  </ol>
+  <figure data-captura="02-entrar-pin">Entrar con PIN en el celular.</figure>
+
+  <h2 id="entrar-contrasena">Entrar con contraseña</h2>
+  <p>La contraseña se usa la primera vez o en la computadora de la oficina. Elige <b>Contraseña</b>, escríbela y toca <b>Entrar</b>.</p>
+  <figure data-captura="02-entrar-contrasena">Pantalla para entrar.</figure>
+
+  <h2 id="salir">Salir o cambiar de usuario</h2>
+  <ul>
+    <li>En los <b>equipos compartidos</b> (caja, cocina, oficina) el botón de arriba a la derecha dice <b>Cambiar usuario</b>. Úsalo al terminar tu turno o cuando otra persona toma la caja.</li>
+    <li>En el <b>celular del mesero</b> dice <b>Salir</b>.</li>
+    <li>Si tienes acciones guardadas sin enviar porque no había internet, Mise te avisa: <b>no se pierden</b> y se envían a tu nombre cuando vuelva la conexión.</li>
+  </ul>
+  <div class="nota ojo"><b>5 PIN equivocados</b> bloquean la cuenta 15 minutos. Si te pasa, espera o pide al administrador que la desbloquee.</div>
+</section>
+
+<!-- ───────────────────────────── 3 ───────────────────────────── -->
+<section class="capitulo" id="cap-3">
+  <h1><span class="numero">Capítulo 3</span>La barra de arriba</h1>
+  <p class="entrada">Está en todas las pantallas. Te dice dónde estás, si hay internet y quién está usando el equipo.</p>
+  <figure data-captura="03-barra-caja">Barra en la computadora de la caja.</figure>
+  <figure data-captura="03-barra-celular" data-tamano="angosta">Barra en el celular del mesero.</figure>
+  <h2 id="conexion">El estado de la conexión</h2>
+  <table>
+    <tr><th>Se ve</th><th>Significa</th></tr>
+    <tr><td>📶 <b>En línea</b> (verde)</td><td>Todo normal.</td></tr>
+    <tr><td>📶 <b>Inestable</b> (amarillo)</td><td>El internet va lento o se corta. Puedes seguir trabajando.</td></tr>
+    <tr><td>🚫 <b>Sin conexión</b> (rojo)</td><td>No hay internet. Mira el capítulo 10: casi todo sigue funcionando.</td></tr>
+    <tr><td><b>N acciones sin enviar</b></td><td>Lo que hiciste sin internet y falta subir. Baja solo cuando vuelve la conexión.</td></tr>
+  </table>
+</section>
+
+<!-- ───────────────────────────── 4 ───────────────────────────── -->
+<section class="capitulo" id="cap-4">
+  <h1><span class="numero">Capítulo 4</span>Mesero</h1>
+  <p class="entrada">Todo lo del mesero se hace desde el celular: ver las mesas, abrirlas, pedir, entregar, dividir la cuenta y cobrar.</p>
+
+  <h2 id="mapa">El mapa de mesas</h2>
+  <figure data-captura="04-mapa">Al entrar ves tus mesas y las libres.</figure>
+  <p>Cada mesa dice su estado con <b>ícono y texto</b>:</p>
+  <table>
+    <tr><th>Se ve</th><th>Significa</th></tr>
+    <tr><td>Borde punteado, «Libre»</td><td>Libre. Dice cuántos lugares tiene.</td></tr>
+    <tr><td>Campana, «Lista para entregar»</td><td>La cocina terminó un pedido: ve por él.</td></tr>
+    <tr><td>«En cocina»</td><td>Hay pedidos en preparación.</td></tr>
+    <tr><td>«Pre-cuenta impresa»</td><td>Ya pidieron la cuenta.</td></tr>
+    <tr><td>«Ocupada»</td><td>Están comiendo, sin pedidos pendientes.</td></tr>
+    <tr><td>Candado, «Bloqueada»</td><td>No se puede usar.</td></tr>
+    <tr><td>«Unida a…»</td><td>Está unida con otra mesa.</td></tr>
+  </table>
+  <p>En las mesas ocupadas ves cuántas personas hay, cuánto falta cobrar y cuánto tiempo llevan (⏳ desde los 60 minutos y «DEMORA» desde los 90).</p>
+  <figure data-captura="04-mapa-todas" data-tamano="media">Con «Todas» ves también las mesas de los demás meseros.</figure>
+
+  <h2 id="abrir-mesa">Abrir una mesa</h2>
+  <ol class="pasos">
+    <li>Toca una mesa <b>libre</b>.</li>
+    <li>Elige cuántas personas se sientan con <b>−</b> y <b>+</b>.</li>
+    <li>Toca <b>Abrir mesa</b>. La mesa queda a tu nombre.</li>
+  </ol>
+  <figure data-captura="05-abrir-mesa">Ventana para abrir la mesa.</figure>
+  <figure data-captura="05-mesa-abierta">La mesa recién abierta.</figure>
+
+  <h2 id="pedido">Tomar el pedido</h2>
+  <ol class="pasos">
+    <li>En la mesa toca <b>Tomar pedido</b>.</li>
+    <li>Elige la <b>categoría</b> o escribe en el <b>buscador</b>.</li>
+    <li>Toca el producto. Un toque lo agrega a la <b>ronda</b> (lo que vas a enviar).</li>
+    <li>Si el producto tiene opciones, elige en la ventana y toca <b>Agregar</b>.</li>
+    <li>Revisa la ronda y toca <b>Enviar a cocina</b>.</li>
+  </ol>
+  <figure data-captura="06-pedido">La pantalla para tomar el pedido.</figure>
+  <figure data-captura="06-buscar" data-tamano="media">No importan los acentos ni las mayúsculas: «cafe» encuentra «Café».</figure>
+
+  <h3>Productos con opciones</h3>
+  <p>Algunos productos piden elegir algo (el término de la carne, el tamaño de la bebida…). Primero salen los grupos <b>obligatorios</b>; al elegir, la ventana pasa sola al siguiente.</p>
+  <figure data-captura="07-opciones-obligatorias">Las opciones obligatorias van primero.</figure>
+  <figure data-captura="07-opciones-nota">Cantidad, nota para cocina y notas rápidas.</figure>
+
+  <h3>Revisar la ronda y enviar</h3>
+  <figure data-captura="08-ronda-barra">Abajo siempre ves la ronda.</figure>
+  <figure data-captura="08-ronda-detalle" data-tamano="media">Al tocar la ronda puedes cambiar cantidades o quitar algo antes de enviar.</figure>
+  <figure data-captura="09-enviado" data-tamano="media">Al enviar, la comanda sale en cocina y la mesa pasa a «En cocina».</figure>
+  <div class="nota consejo">Un segundo toque en «Enviar a cocina» <b>no duplica</b> el pedido. Las rondas que mandes después salen como <b>ADICIONAL</b> en la comanda.</div>
+  <div class="nota ojo">Un producto <b>agotado</b> se ve tachado con «AGOTADO». Según la regla del restaurante, Mise te pide confirmar, autorización 🔑 o no deja enviarlo.</div>
+
+  <h2 id="entregar">Entregar</h2>
+  <ol class="pasos">
+    <li>Cuando la cocina termina, la mesa se pone <b>Lista para entregar</b> con una campana. Si la mesa está en otra zona, sale un aviso arriba.</li>
+    <li>Lleva el pedido y, en la mesa, toca <b>Marcar entregado</b>.</li>
+  </ol>
+  <div class="dos">
+    <figure data-captura="11-mesa-lista" data-tamano="media"></figure>
+    <figure data-captura="11-entregar" data-tamano="media"></figure>
+  </div>
+
+  <h2 id="la-mesa">La pantalla de la mesa</h2>
+  <figure data-captura="12-mesa-pedidos">Arriba: los pedidos de la mesa.</figure>
+  <figure data-captura="12-mesa-acciones">Abajo: lo que se puede hacer con la mesa.</figure>
+  <h3>Trasladar, unir y transferir</h3>
+  <ul>
+    <li><b>Trasladar:</b> los clientes se cambian de mesa. Elige la mesa libre y todo pasa a esa.</li>
+    <li><b>Unir mesa:</b> dos mesas ocupadas se vuelven una sola cuenta.</li>
+    <li><b>Transferir a otro mesero:</b> la mesa pasa a otra persona (por ejemplo, al terminar tu turno).</li>
+  </ul>
+  <figure data-captura="12-trasladar" data-tamano="media">Elegir la mesa a la que se trasladan.</figure>
+
+  <h2 id="cancelar">Cancelar algo ya enviado</h2>
+  <ol class="pasos">
+    <li>En la mesa, toca la <b>✕</b> del producto.</li>
+    <li>Elige el <b>motivo</b> y, si quieres, escribe una nota.</li>
+    <li>Toca <b>Cancelar ítem</b>.</li>
+    <li>Si tu rol no puede cancelar, sale la ventana de <b>autorización</b>: el gerente elige su nombre y escribe su PIN.</li>
+  </ol>
+  <figure data-captura="13-cancelar">Motivo de la cancelación.</figure>
+  <div class="dos">
+    <figure data-captura="13-autorizacion" data-tamano="media">Autorización 🔑: elegir quién autoriza.</figure>
+    <figure data-captura="13-autorizacion-pin" data-tamano="media">Y su PIN.</figure>
+  </div>
+
+  <h2 id="cuentas">Cuentas: dividir, pre-cuenta y descuento</h2>
+  <p>En la mesa toca <b>Cuentas, pre-cuenta y cobro</b>.</p>
+  <figure data-captura="14-cuentas">Las cuentas de la mesa.</figure>
+  <h3>Dividir la cuenta</h3>
+  <ol class="pasos">
+    <li>Toca <b>Nueva cuenta</b> (puedes ponerle nombre, por ejemplo «Familia López»).</li>
+    <li>Marca los productos que van en la otra cuenta.</li>
+    <li>Toca <b>Mover</b> y elige la cuenta de destino.</li>
+    <li>Para separar una unidad (1 de «3 × Cerveza»), toca <b>Separar unidades</b> en ese producto.</li>
+  </ol>
+  <figure data-captura="14-mover"></figure>
+  <figure data-captura="14-cuenta-acciones">Pre-cuenta, descuento y cobro de cada cuenta.</figure>
+  <h3>Descuento</h3>
+  <ol class="pasos">
+    <li>En la cuenta, toca <b>Descuento</b>.</li>
+    <li>Elige si es para toda la cuenta o para un producto, si es porcentaje o monto, cuánto y el motivo.</li>
+    <li>Toca <b>Aplicar descuento</b>. Si pasa tu tope, pide autorización 🔑.</li>
+  </ol>
+  <figure data-captura="15-descuento">La ventana de descuento.</figure>
+  <h3>Cobrar desde la mesa</h3>
+  <p>Si tu restaurante permite que el mesero cobre, toca <b>Cobrar</b> en la cuenta y sigue los pasos del capítulo 5 («Cobrar»). El efectivo que cobras entra al turno de la caja principal.</p>
+
+  <h2 id="para-llevar">Para llevar</h2>
+  <ol class="pasos">
+    <li>En el mapa toca <b>Para llevar</b>.</li>
+    <li>Escribe el nombre del cliente (opcional) y toca <b>Crear orden</b>.</li>
+    <li>Toma el pedido igual que en una mesa. La orden sale abajo del mapa, en «Para llevar».</li>
+  </ol>
+  <figure data-captura="16-para-llevar">Nueva orden para llevar.</figure>
+</section>
+
+<!-- ───────────────────────────── 5 ───────────────────────────── -->
+<section class="capitulo" id="cap-5">
+  <h1><span class="numero">Capítulo 5</span>Caja y corte</h1>
+  <p class="entrada">La caja cobra todas las mesas y órdenes para llevar, controla el efectivo del turno y hace el corte.</p>
+
+  <h2 id="caja-pantalla">La pantalla de caja</h2>
+  <figure data-captura="19-caja">Por cobrar a la izquierda y el turno a la derecha.</figure>
+
+  <h2 id="cobrar">Cobrar</h2>
+  <ol class="pasos">
+    <li>En <b>Por cobrar</b>, toca <b>Cobrar</b> en la mesa. Se abren sus cuentas.</li>
+    <li>En la cuenta, toca <b>Cobrar</b>.</li>
+    <li>Elige la <b>propina</b> (viene la sugerida; es voluntaria).</li>
+    <li>Elige la <b>forma de pago</b>:
+      <ul>
+        <li><b>Efectivo:</b> escribe lo que te dieron o toca <b>Exacto</b>. El <b>vuelto</b> sale en grande.</li>
+        <li><b>Tarjeta o transferencia:</b> escribe la referencia (por ejemplo los 4 últimos números del voucher).</li>
+        <li><b>Mixto:</b> toca <b>Dividir en otro pago</b> y reparte el total.</li>
+      </ul>
+    </li>
+    <li>Si el cliente quiere <b>factura</b>, actívala y escribe su NIT o «CF» (capítulo 8).</li>
+    <li>Toca <b>Cobrar Q…</b>. Se imprime el recibo. Cuando todas las cuentas están pagadas, la mesa queda libre.</li>
+  </ol>
+  <figure data-captura="17-cobro">La ventana de cobro.</figure>
+  <figure data-captura="18-cobrado">Después de cobrar.</figure>
+
+  <h2 id="retiros">Retiros y depósitos</h2>
+  <ol class="pasos">
+    <li>Toca <b>Retiro</b> (sacar efectivo) o <b>Depósito</b> (meter efectivo).</li>
+    <li>Escribe el monto, el motivo y una nota si hace falta.</li>
+    <li>Toca <b>Registrar</b>. Si tu rol no puede, pide autorización 🔑. Se imprime un comprobante.</li>
+  </ol>
+  <figure data-captura="20-retiro">Retiro de efectivo.</figure>
+
+  <h2 id="pagadas">Pagadas hoy y reabrir</h2>
+  <p>Abajo, <b>Pagadas hoy</b> está plegada. Ábrela para buscar una cuenta por folio o mesa. <b>Reabrir</b> vuelve a abrir una cuenta pagada en efectivo hoy para corregirla; si tenía factura, la factura se anula sola y al cobrar de nuevo sale otra.</p>
+  <figure data-captura="21-pagadas">Buscar una cuenta pagada.</figure>
+
+  <h2 id="qr-papel">Pre-cuenta por QR y comandas de papel</h2>
+  <p>Estas dos opciones son para cuando hubo problemas (capítulo 10):</p>
+  <ul>
+    <li><b>Cobrar pre-cuenta QR:</b> sin internet, el mesero muestra en su celular el QR de la pre-cuenta y la caja lo escanea para cobrarla.</li>
+    <li><b>Capturar comanda de papel:</b> si se trabajó en papel porque fallaron los equipos, pasa cada comanda al sistema con su hora para que cuente en ventas y reportes.</li>
+  </ul>
+  <figure data-captura="22-papel">Capturar una comanda de papel: número del talonario, fecha y hora, mesa, mesero, productos y forma de pago.</figure>
+
+  <h2 id="corte">Corte de caja</h2>
+  <ol class="pasos">
+    <li>Toca <b>Hacer corte</b>.</li>
+    <li>Cuenta los <b>billetes y monedas</b> y escribe cuántos hay de cada uno. El total se suma solo.</li>
+    <li>Mise te dice si <b>cuadra</b>, si <b>faltan</b> o si <b>sobran</b>. Si no cuadra, escribe un comentario.</li>
+    <li>Toca <b>Cerrar turno e imprimir corte</b>.</li>
+  </ol>
+  <figure data-captura="23-corte">Conteo del efectivo.</figure>
+  <div class="nota ojo">Si el restaurante usa <b>corte a ciegas</b>, no ves cuánto debería haber hasta terminar de contar. Sin internet el corte queda <b>provisional</b> y se confirma solo al volver la conexión.</div>
+
+  <h2 id="abrir-turno">Abrir el turno</h2>
+  <ol class="pasos">
+    <li>Si no hay turno abierto, la caja muestra <b>Abrir turno</b>.</li>
+    <li>Escribe el <b>fondo inicial</b> (el efectivo con el que empieza el cajón).</li>
+    <li>Toca <b>Abrir turno</b>. Necesita internet.</li>
+  </ol>
+  <figure data-captura="24-abrir-turno">Abrir un turno nuevo.</figure>
+</section>
+
+<!-- ───────────────────────────── 6 ───────────────────────────── -->
+<section class="capitulo" id="cap-6">
+  <h1><span class="numero">Capítulo 6</span>Cocina</h1>
+  <p class="entrada">La pantalla de cocina muestra los pedidos en orden de llegada, avisa con sonido y le dice al mesero cuándo están listos.</p>
+  <figure data-captura="10-cocina">La pantalla de cocina.</figure>
+  <ol class="pasos">
+    <li>Al empezar, toca <b>Activar sonido</b> (el navegador lo pide una vez).</li>
+    <li>Los pedidos aparecen solos, <b>el más viejo primero</b>. Arriba de cada uno ves si va <b>A tiempo</b>, en <b>Atención</b> (desde 5 minutos) o <b>Atrasado</b> (desde 10); el restaurante puede cambiar estos tiempos.</li>
+    <li>Toca <b>Aceptar</b> cuando empiezas a prepararlo.</li>
+    <li>Toca cada <b>producto</b> cuando está listo, o <b>Pedido listo</b> para todo. El mesero ve su mesa «Lista para entregar».</li>
+  </ol>
+  <figure data-captura="10-cocina-aceptado" data-tamano="angosta">Un pedido aceptado con un producto listo.</figure>
+  <ul>
+    <li><b>Todo el día</b> (a la derecha) suma cuántas unidades de cada producto faltan entre todos los pedidos: sirve para preparar en tanda.</li>
+    <li>Si marcaste listo por error: <b>Regresar a preparación</b> en «Listos para entregar», o <b>Recuperar el último</b>.</li>
+    <li>Un producto cancelado se ve <b>tachado con «CANCELADO»</b>.</li>
+    <li><b>Escanear comanda:</b> sin internet, lee con la cámara el QR que te muestra el mesero en su celular.</li>
+  </ul>
+</section>
+
+<!-- ───────────────────────────── 7 ───────────────────────────── -->
+<section class="capitulo" id="cap-7">
+  <h1><span class="numero">Capítulo 7</span>Gerente: inicio, reportes y asistente</h1>
+  <p class="entrada">El gerente ve cómo va el día, consulta reportes, le pregunta al asistente y autoriza con su PIN.</p>
+
+  <h2 id="hoy">Hoy</h2>
+  <figure data-captura="25-hoy">Cómo va el día, en vivo.</figure>
+  <p>Todo se compara con el mismo día de la semana pasada. Más abajo: <b>cobrado por método</b> (efectivo, tarjeta, transferencia) y <b>lo más vendido</b>.</p>
+
+  <h2 id="reportes">Reportes</h2>
+  <ol class="pasos">
+    <li>Toca <b>Reportes</b> y busca el que necesitas (por nombre o por grupo).</li>
+    <li>Ábrelo y elige el <b>periodo</b> y los <b>filtros</b>.</li>
+    <li>Para guardarlo o mandarlo, toca <b>Descargar Excel</b> o <b>Descargar CSV</b>.</li>
+  </ol>
+  <figure data-captura="26-catalogo">El catálogo de reportes.</figure>
+  <figure data-captura="27-reporte">Un reporte con sus filtros.</figure>
+  <p>Hay reportes de ventas (por día, producto, categoría, mesero, método de pago, hora…), de cocina (tiempos), de caja (cortes, movimientos, diferencias, propinas), de control (cancelaciones, reaperturas, descuentos, bitácora) y de costeo (rentabilidad por platillo).</p>
+
+  <h2 id="asistente">Asistente de IA</h2>
+  <ol class="pasos">
+    <li>Toca <b>Asistente</b>.</li>
+    <li>Escribe tu pregunta como se la harías a una persona, o toca un ejemplo.</li>
+    <li>Toca <b>Preguntar</b>. Te responde con tus datos: un texto corto, las cifras y, si sirve, una tabla o una gráfica.</li>
+  </ol>
+  <figure data-captura="28-asistente">El asistente, antes de la primera pregunta. En este restaurante de ejemplo todavía no está activado: por eso lo dice arriba y los botones están apagados.</figure>
+  <div class="nota consejo">Las preguntas se compran en <b>paquetes de 100</b> y no vencen cada mes. Solo se descuentan las que responden con datos, y <b>repetir una consulta reciente no gasta</b>. Cuántas te quedan se ve en Administración › Restaurante.</div>
+
+  <h2 id="autorizar">Autorizar</h2>
+  <p>Cuando alguien te llama para una acción con 🔑, en <b>su</b> pantalla toca tu nombre, escribe tu PIN y <b>Autorizar</b>. Nunca le digas tu PIN a nadie.</p>
+
+  <h2 id="conflictos">Conflictos</h2>
+  <p>Después de trabajar sin internet, casi todo se une solo. Lo que no (una mesa abierta en dos equipos, un cobro doble, un corte distinto…) aparece en <b>Administración › Conflictos</b>. Revisa cada uno, decide y márcalo <b>Aceptado</b> o <b>Descartado</b> con una nota.</p>
+  <figure data-captura="41-conflictos">Conflictos por revisar.</figure>
+</section>
+
+<!-- ───────────────────────────── 8 ───────────────────────────── -->
+<section class="capitulo" id="cap-8">
+  <h1><span class="numero">Capítulo 8</span>Facturación electrónica</h1>
+  <p class="entrada">Con el plan Mise Pro con facturación, cada cobro puede salir como factura electrónica (FEL) certificada ante la SAT.</p>
+
+  <h2 id="facturar">Facturar al cobrar</h2>
+  <ol class="pasos">
+    <li>En la ventana de cobro, activa <b>Factura electrónica</b>.</li>
+    <li>Escribe el <b>NIT</b> del cliente y toca <b>Buscar</b>: sale el nombre registrado en la SAT. Para consumidor final escribe <b>CF</b>; un número de 13 dígitos se toma como <b>CUI</b>.</li>
+    <li>Toca <b>Cobrar</b>. El recibo sale como <b>factura</b> con serie, número, autorización y el QR de la SAT.</li>
+  </ol>
+  <figure data-captura="17-factura">Factura a un NIT.</figure>
+  <div class="nota ojo">A <b>CF</b> solo se puede facturar por debajo de Q 2,500. La propina no va en la factura.</div>
+
+  <h2 id="contingencia">Si no hay internet o el certificador no responde</h2>
+  <p>El cobro se hace igual. El recibo sale como <b>DOCUMENTO EN CONTINGENCIA</b> con un número de acceso, y Mise certifica la factura solo cuando vuelve la conexión (la SAT da 5 días). Si la factura no se pudo certificar, el recibo dice «Factura pendiente de certificar».</p>
+
+  <h2 id="admin-facturas">Administración › Facturas</h2>
+  <figure data-captura="37-facturas">Todas las facturas del restaurante.</figure>
+  <p>Por cada factura puedes:</p>
+  <ul>
+    <li><b>Ver el PDF</b> o mandarlo al cliente.</li>
+    <li><b>Reintentar</b> una que quedó pendiente o con error.</li>
+    <li><b>Anular</b> con un motivo (hasta el fin del mes siguiente).</li>
+    <li><b>Refacturar</b> con otro NIT: anula la anterior y emite una nueva.</li>
+    <li>Hacer una <b>nota de crédito</b> por productos o por monto (solo contribuyente general).</li>
+  </ul>
+  <p>Arriba ves si la conexión con el certificador está bien (<b>Probar conexión</b>) y cuántas facturas llevas del <b>bolsón anual</b>. En <b>Contingencias</b> están los datos para avisar a la SAT de los periodos sin conexión.</p>
+</section>
+
+<!-- ───────────────────────────── 9 ───────────────────────────── -->
+<section class="capitulo" id="cap-9">
+  <h1><span class="numero">Capítulo 9</span>Administración</h1>
+  <p class="entrada">Aquí se configura todo el restaurante. Los cambios llegan a todos los equipos en segundos, sin reiniciar nada.</p>
+
+  <h2 id="restaurante">Restaurante</h2>
+  <figure data-captura="29-restaurante">Datos del restaurante, tu plan y el asistente.</figure>
+  <p>Más abajo: los tiempos y el sonido de la <b>cocina</b>, los datos <b>regionales</b> (zona horaria, moneda, hora de corte del día), las <b>propinas</b>, los <b>descuentos</b>, la regla de <b>agotados</b>, la <b>apariencia</b> y el <b>logo</b> (se pega con Ctrl+V o se arrastra).</p>
+  <figure data-captura="29-apariencia">Tema de color.</figure>
+
+  <h2 id="menu">Menú</h2>
+  <figure data-captura="30-menu">Categorías y productos.</figure>
+  <ol class="pasos">
+    <li>Elige una <b>categoría</b> a la izquierda.</li>
+    <li>Toca <b>Nuevo producto</b> o uno de la lista para editarlo: nombre, precio, foto, categoría y qué opciones lleva.</li>
+    <li>Para marcar algo como agotado sin borrarlo, usa <b>Se agotó</b>; cuando vuelva, <b>Hay de nuevo</b>.</li>
+  </ol>
+  <figure data-captura="31-producto">Editar un producto.</figure>
+  <figure data-captura="31-modificadores">Los grupos de opciones (términos, tamaños, extras…).</figure>
+  <div class="nota consejo">Para la foto puedes <b>pegar</b> una imagen copiada (Ctrl+V) o <b>arrastrarla</b>. Mise la achica sola para que cargue rápido.</div>
+
+  <h2 id="mesas">Mesas</h2>
+  <figure data-captura="32-mesas">Zonas y mesas.</figure>
+
+  <h2 id="insumos-costeo">Insumos y costeo</h2>
+  <p>En <b>Insumos</b> registras los ingredientes con su unidad y costo. En <b>Costeo</b> armas la receta de cada platillo; Mise calcula cuánto te cuesta y sugiere el precio según el objetivo de cada categoría.</p>
+  <figure data-captura="33-costeo">Costeo por platillo.</figure>
+  <figure data-captura="33-insumos" data-tamano="angosta">Insumos.</figure>
+
+  <h2 id="cajas">Cajas, tickets, métodos de pago y motivos</h2>
+  <figure data-captura="34-cajas">Las cajas del restaurante.</figure>
+  <figure data-captura="35-tickets">Cómo sale cada ticket.</figure>
+  <figure data-captura="36-metodos">Formas de pago.</figure>
+  <figure data-captura="36-motivos">Motivos de cancelación, descuento, retiro…</figure>
+
+  <h2 id="dispositivos">Dispositivos</h2>
+  <figure data-captura="38-dispositivos">Los equipos registrados.</figure>
+  <div class="nota ojo">Si se pierde o roban un celular o una tablet, <b>revócalo</b> aquí enseguida: ese equipo ya no podrá entrar.</div>
+
+  <h2 id="usuarios">Usuarios y roles</h2>
+  <figure data-captura="39-usuarios">Las personas que usan Mise.</figure>
+  <figure data-captura="40-roles">Qué puede hacer cada rol.</figure>
+  <p>En cada rol también se define el <b>tope de descuento</b>: arriba de ese porcentaje, se pide autorización 🔑.</p>
+</section>
+
+<!-- ───────────────────────────── 10 ───────────────────────────── -->
+<section class="capitulo" id="cap-10">
+  <h1><span class="numero">Capítulo 10</span>Sin internet</h1>
+  <p class="entrada">Si se va el internet, el restaurante sigue trabajando. Mise guarda todo en el equipo y lo envía solo cuando vuelve.</p>
+  <figure data-captura="43-sin-conexion">Así avisa Mise que no hay internet.</figure>
+  <div class="dos">
+    <div>
+      <h3>Sí se puede</h3>
+      <ul>
+        <li>Abrir mesas y para llevar.</li>
+        <li>Tomar pedidos (con folio temporal; la comanda se imprime en la impresora del equipo).</li>
+        <li>Dividir cuentas, pre-cuenta y cobrar (con factura en contingencia).</li>
+        <li>Retiros, depósitos y corte provisional.</li>
+        <li>Cocina, con lo que ya tenía o escaneando la comanda por QR.</li>
+        <li>Cambiar de usuario en la caja.</li>
+      </ul>
+    </div>
+    <div>
+      <h3>Espera a que vuelva</h3>
+      <ul>
+        <li>Abrir turno.</li>
+        <li>Reabrir cuentas.</li>
+        <li>Reportes y asistente.</li>
+        <li>Cambiar la configuración.</li>
+        <li>Mover mesas de otro equipo.</li>
+        <li>Entrar con otro usuario en el celular del mesero.</li>
+      </ul>
+    </div>
+  </div>
+  <figure data-captura="43-pendientes">Lo que hiciste sin internet queda «sin enviar». Si la cocina no lo recibe, muéstrale este código (sección «Pasar pedidos y cuentas por QR»).</figure>
+  <figure data-captura="43-pendientes-mesa" data-tamano="media">En la mesa, la ronda dice «Sin enviar».</figure>
+  <figure data-captura="43-de-vuelta" data-tamano="media">Al volver la conexión se envía solo, en orden y a nombre de quien lo hizo.</figure>
+  <div class="nota ojo">Mientras haya acciones sin enviar, <b>no cierres el navegador ni borres sus datos</b>. Mise te avisa si lo intentas.</div>
+  <h2 id="qr">Pasar pedidos y cuentas por QR</h2>
+  <ul>
+    <li><b>A la cocina:</b> si la pantalla de cocina no recibe el pedido, el mesero toca <b>Mostrar a cocina</b> y la cocina toca <b>Escanear comanda</b>.</li>
+    <li><b>A la caja:</b> el mesero muestra el QR de la pre-cuenta y la caja toca <b>Cobrar pre-cuenta QR</b>.</li>
+  </ul>
+  <h2 id="papel">Si también fallan los equipos</h2>
+  <p>Sigue en papel con el talonario. Cuando todo vuelva, la caja pasa cada comanda con <b>Capturar comanda de papel</b>, con la hora en que se hizo.</p>
+  <p>Si algo no se pudo unir (por ejemplo, otra persona ya cobró esa cuenta), aparece en la lista con su motivo y el gerente lo revisa en <b>Conflictos</b>.</p>
+</section>
+
+<!-- ───────────────────────────── 11 ───────────────────────────── -->
+<section class="capitulo" id="cap-11">
+  <h1><span class="numero">Capítulo 11</span>Tu plan</h1>
+  <p class="entrada">Mise tiene tres planes. Lo que no trae tu plan se ve con candado 🔒 y te explica cómo agregarlo.</p>
+  <table>
+    <tr><th></th><th>Mise Básico</th><th>Mise Pro</th><th>Mise Pro con facturación</th></tr>
+    <tr><td>Mesas, para llevar, mesero en celular, comandas</td><td>✔ Sí</td><td>✔ Sí</td><td>✔ Sí</td></tr>
+    <tr><td>Pantalla de cocina</td><td>✔ Sí</td><td>✔ Sí</td><td>✔ Sí</td></tr>
+    <tr><td>Cobro, cuentas divididas, propina, caja y corte</td><td>✔ Sí</td><td>✔ Sí</td><td>✔ Sí</td></tr>
+    <tr><td>Funciona sin internet</td><td>✔ Sí</td><td>✔ Sí</td><td>✔ Sí</td></tr>
+    <tr><td>Equipos activos</td><td>6</td><td>15</td><td>15</td></tr>
+    <tr><td>Dashboard del día y reportes con descarga</td><td>🔒 No</td><td>✔ Sí</td><td>✔ Sí</td></tr>
+    <tr><td>Recetas, costo por platillo y precio sugerido</td><td>🔒 No</td><td>✔ Sí</td><td>✔ Sí</td></tr>
+    <tr><td>Más sucursales</td><td>🔒 No</td><td>✔ Se agregan</td><td>✔ Se agregan</td></tr>
+    <tr><td>Asistente de IA</td><td>🔒 No</td><td>✔ Por paquetes</td><td>✔ Por paquetes</td></tr>
+    <tr><td>Facturación electrónica FEL</td><td>🔒 No</td><td>🔒 No</td><td>✔ 2,000 al año</td></tr>
+  </table>
+  <p>En <b>Administración › Restaurante</b>, arriba, ves tu plan, si la licencia está activa y cuántos equipos y sucursales usas.</p>
+  <figure data-captura="42-plan-basico">Con Mise Básico, Reportes explica qué trae Mise Pro.</figure>
+  <figure data-captura="42-plan-menu" data-tamano="angosta">Las secciones que no trae tu plan, con candado.</figure>
+  <h2 id="pedir">Cómo cambiar de plan</h2>
+  <p>Toca el botón de la pantalla con candado para escribirle a <b>DENGO por WhatsApp</b>, o llama a tu asesor. El cambio se activa sin reinstalar nada y sin perder datos.</p>
+</section>
+
+<!-- ───────────────────────────── 12 ───────────────────────────── -->
+<section class="capitulo" id="cap-12">
+  <h1><span class="numero">Capítulo 12</span>Problemas frecuentes</h1>
+  <table>
+    <tr><th style="width:38%">Problema</th><th>Qué hacer</th></tr>
+    <tr><td>«Cuenta bloqueada»</td><td>Espera 15 minutos o pide al administrador que la desbloquee en Usuarios.</td></tr>
+    <tr><td>Me pide 🔑</td><td>Tu rol no tiene ese permiso: llama al gerente para que ponga su PIN en tu pantalla.</td></tr>
+    <tr><td>No imprime</td><td>Revisa papel, encendido y cable o red de la impresora. Reimprime desde la mesa o la caja. Sin impresora, el ticket se muestra en pantalla.</td></tr>
+    <tr><td>No suena la cocina</td><td>Toca «Activar sonido» y sube el volumen del equipo.</td></tr>
+    <tr><td>«Sin conexión» y no puedo entrar en el celular</td><td>Sin internet solo la caja recibe a otra persona. Espera o entra en la caja.</td></tr>
+    <tr><td>«N acciones sin enviar» no baja</td><td>Revisa el internet. Si sigue, avisa al gerente. No borres los datos del navegador.</td></tr>
+    <tr><td>La mesa sale ocupada por otro mesero</td><td>Pide al gerente que te la transfiera o que autorice con 🔑.</td></tr>
+    <tr><td>El producto no aparece al tomar pedido</td><td>Puede estar agotado o desactivado: revisa en Administración › Menú.</td></tr>
+    <tr><td>El corte no cuadra</td><td>Vuelve a contar. Revisa retiros y depósitos del turno y si hubo cuentas reabiertas. Escribe el comentario y avisa al gerente.</td></tr>
+    <tr><td>La factura dice «pendiente de certificar»</td><td>Mise la reintenta sola. Si sigue igual, en Administración › Facturas toca Reintentar o revisa el NIT.</td></tr>
+    <tr><td>Un equipo dice que ya no puede entrar</td><td>Puede estar revocado o se llegó al límite de equipos del plan: revisa Administración › Dispositivos.</td></tr>
+    <tr><td>Veo una pantalla con candado</td><td>Tu plan no trae esa parte (capítulo 11).</td></tr>
+  </table>
+  <div class="nota consejo">Para reportar un problema a DENGO, anota: qué hacías, tu usuario, el equipo, la hora, qué esperabas y qué pasó, si había internet, y manda una foto de la pantalla.</div>
+</section>
+
+<!-- ───────────────────────────── 13 ───────────────────────────── -->
+<section class="capitulo" id="cap-13">
+  <h1><span class="numero">Capítulo 13</span>Glosario</h1>
+  <dl class="glosario">
+    <dt>Comanda</dt><dd>El ticket con el pedido que va a la cocina.</dd>
+    <dt>Ronda</dt><dd>Lo que el mesero va a enviar a cocina de una vez. Las rondas siguientes salen como «ADICIONAL».</dd>
+    <dt>Pre-cuenta</dt><dd>El detalle de lo consumido que se le da al cliente antes de cobrar, con la propina sugerida.</dd>
+    <dt>Cuenta</dt><dd>Lo que se cobra junto. Una mesa puede tener varias cuentas.</dd>
+    <dt>Folio</dt><dd>El número de la orden o del recibo. Sin internet se usa un folio temporal que después cambia al definitivo.</dd>
+    <dt>Turno</dt><dd>Desde que se abre la caja con su fondo hasta el corte.</dd>
+    <dt>Fondo</dt><dd>El efectivo con el que empieza el cajón.</dd>
+    <dt>Corte de caja</dt><dd>Contar el efectivo al final del turno y compararlo con lo que debería haber.</dd>
+    <dt>Corte a ciegas</dt><dd>Corte en el que el cajero cuenta sin ver cuánto debería haber.</dd>
+    <dt>KDS</dt><dd>La pantalla de cocina (del inglés <i>kitchen display system</i>).</dd>
+    <dt>Modificador u opción</dt><dd>Lo que se elige de un producto: término, tamaño, extras, sin cebolla…</dd>
+    <dt>Agotado</dt><dd>Producto que hoy ya no hay. Se ve tachado al tomar pedido.</dd>
+    <dt>Autorización 🔑</dt><dd>Cuando una persona con permiso pone su PIN para que otra haga una acción.</dd>
+    <dt>Acciones sin enviar</dt><dd>Lo que se hizo sin internet y falta subir al servidor.</dd>
+    <dt>Conflicto</dt><dd>Algo hecho sin internet que no se pudo unir solo y revisa el gerente.</dd>
+    <dt>FEL</dt><dd>Factura electrónica en línea de la SAT.</dd>
+    <dt>NIT / CF / CUI</dt><dd>Número de identificación tributaria; CF es consumidor final; CUI es el número del DPI.</dd>
+    <dt>Contingencia</dt><dd>Factura emitida sin conexión con el certificador; se certifica después.</dd>
+    <dt>Dispositivo</dt><dd>Cada celular, tablet o computadora que usa Mise en el restaurante.</dd>
+    <dt>Plan</dt><dd>Lo que tiene contratado el restaurante: Mise Básico, Mise Pro o Mise Pro con facturación.</dd>
+  </dl>
+</section>
+
+</body>
+</html>

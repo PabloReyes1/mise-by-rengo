@@ -1,0 +1,1157 @@
+{
+  "02-entrar-contrasena": {
+    "marcas": [
+      {
+        "n": 1,
+        "t": "Usuario",
+        "d": "Escribe tu usuario (el que te dio el administrador)."
+      },
+      {
+        "n": 2,
+        "t": "Contraseña",
+        "d": "Entrar con tu contraseña. Se usa la primera vez o en la computadora de la oficina."
+      },
+      {
+        "n": 3,
+        "t": "PIN",
+        "d": "Entrar con tu PIN de 4 a 6 números. Es lo normal en el restaurante."
+      },
+      {
+        "n": 4,
+        "t": "Entrar",
+        "d": "Se activa cuando llenaste todo."
+      }
+    ]
+  },
+  "02-entrar-pin": {
+    "marcas": [
+      {
+        "n": 1,
+        "t": "PIN",
+        "d": "Modo PIN elegido. El equipo lo recuerda para la próxima vez."
+      },
+      {
+        "n": 2,
+        "t": "Teclado",
+        "d": "Toca tus números. Los puntos de arriba muestran cuántos llevas, sin enseñar el PIN."
+      },
+      {
+        "n": 3,
+        "t": "Borrar",
+        "d": "Quita el último número."
+      },
+      {
+        "n": 4,
+        "t": "Entrar",
+        "d": "Entra con el PIN escrito."
+      }
+    ]
+  },
+  "03-barra-caja": {
+    "marcas": [
+      {
+        "n": 1,
+        "t": "Restaurante",
+        "d": "El nombre del restaurante."
+      },
+      {
+        "n": 2,
+        "t": "Área",
+        "d": "En qué parte de Mise estás: Mesero, Caja, Cocina, Reportes o Administración."
+      },
+      {
+        "n": 3,
+        "t": "Conexión",
+        "d": "Verde «En línea», amarillo «Inestable» o rojo «Sin conexión». Siempre con ícono y texto."
+      },
+      {
+        "n": 4,
+        "t": "Quién usa el equipo",
+        "d": "Todo lo que se haga queda a nombre de esta persona."
+      },
+      {
+        "n": 5,
+        "t": "Cambiar usuario",
+        "d": "En equipos compartidos (caja, cocina, oficina): sale tu sesión para que entre otra persona."
+      }
+    ]
+  },
+  "03-barra-celular": {
+    "marcas": [
+      {
+        "n": 1,
+        "t": "Área",
+        "d": "En el celular se ve solo el área."
+      },
+      {
+        "n": 2,
+        "t": "Conexión",
+        "d": "Estado del internet."
+      },
+      {
+        "n": 3,
+        "t": "Tus iniciales",
+        "d": "Quién tiene la sesión abierta."
+      },
+      {
+        "n": 4,
+        "t": "Salir",
+        "d": "El celular es tuyo: al terminar el turno, sales."
+      }
+    ]
+  },
+  "04-mapa": {
+    "marcas": [
+      {
+        "n": 1,
+        "t": "Para llevar",
+        "d": "Abre una orden para llevar (con el nombre del cliente si quieres)."
+      },
+      {
+        "n": 2,
+        "t": "Mis mesas",
+        "d": "Solo tus mesas y las libres. El número dice cuántas tienes."
+      },
+      {
+        "n": 3,
+        "t": "Todas",
+        "d": "Todas las mesas del restaurante, también las de otros meseros."
+      },
+      {
+        "n": 4,
+        "t": "Zonas",
+        "d": "Una pestaña por zona (Salón, Terraza…) con ocupadas / total. Una campana avisa que ahí hay una mesa lista."
+      },
+      {
+        "n": 5,
+        "t": "Mesa libre",
+        "d": "Borde punteado, «Libre» y cuántos lugares tiene. Tócala para abrirla."
+      },
+      {
+        "n": 6,
+        "t": "Mesa ocupada",
+        "d": "Estado con ícono y texto, personas, cuánto falta cobrar, cuánto tiempo lleva y «Tuya» si es tuya."
+      }
+    ]
+  },
+  "04-mapa-todas": {
+    "marcas": []
+  },
+  "05-abrir-mesa": {
+    "marcas": [
+      {
+        "n": 1,
+        "t": "Menos",
+        "d": "Quita una persona."
+      },
+      {
+        "n": 2,
+        "t": "Personas",
+        "d": "Cuántas personas se sientan. También puedes escribir el número."
+      },
+      {
+        "n": 3,
+        "t": "Más",
+        "d": "Agrega una persona."
+      },
+      {
+        "n": 4,
+        "t": "Abrir mesa",
+        "d": "La mesa queda a tu nombre y pasa a «Ocupada»."
+      }
+    ]
+  },
+  "05-mesa-abierta": {
+    "marcas": [
+      {
+        "n": 1,
+        "t": "Mesas",
+        "d": "Regresa al mapa."
+      },
+      {
+        "n": 2,
+        "t": "La mesa",
+        "d": "Número, a qué hora se abrió y quién la atiende."
+      },
+      {
+        "n": 3,
+        "t": "Comensales",
+        "d": "Corrige cuántas personas hay en la mesa."
+      },
+      {
+        "n": 4,
+        "t": "Tomar pedido",
+        "d": "Abre el menú para pedir."
+      }
+    ]
+  },
+  "06-pedido": {
+    "marcas": [
+      {
+        "n": 1,
+        "t": "Volver",
+        "d": "Regresa a la mesa sin enviar. Lo que llevas en la ronda se guarda."
+      },
+      {
+        "n": 2,
+        "t": "Buscador",
+        "d": "Escribe parte del nombre. No importan los acentos: «cafe» encuentra «Café»."
+      },
+      {
+        "n": 3,
+        "t": "Categorías",
+        "d": "Desliza a los lados para ver todas. La flecha de la derecha muestra las que no caben."
+      },
+      {
+        "n": 4,
+        "t": "Producto",
+        "d": "Un toque lo agrega a la ronda. Si tiene opciones, se abre una ventana."
+      },
+      {
+        "n": 5,
+        "t": "«Eliges opciones»",
+        "d": "Este producto tiene opciones (tamaño, término, extras…)."
+      },
+      {
+        "n": 6,
+        "t": "La ronda",
+        "d": "Cuántos productos llevas y el total. Tócala para revisar."
+      },
+      {
+        "n": 7,
+        "t": "Enviar a cocina",
+        "d": "Manda la ronda a cocina. Se activa cuando hay algo en la ronda."
+      }
+    ]
+  },
+  "06-buscar": {
+    "marcas": [
+      {
+        "n": 1,
+        "t": "Buscar",
+        "d": "Muestra los productos de todas las categorías que coinciden."
+      }
+    ]
+  },
+  "07-opciones-obligatorias": {
+    "marcas": [
+      {
+        "n": 1,
+        "t": "Obligatorio",
+        "d": "Primero salen los grupos que hay que elegir. Al elegir, pasa solo al siguiente."
+      },
+      {
+        "n": 2,
+        "t": "Opción",
+        "d": "Toca la opción. Si cambia el precio, se ve a la derecha."
+      },
+      {
+        "n": 3,
+        "t": "Agregar",
+        "d": "Se activa cuando eliges lo obligatorio."
+      }
+    ]
+  },
+  "07-opciones-nota": {
+    "marcas": [
+      {
+        "n": 1,
+        "t": "Cantidad",
+        "d": "Cuántos iguales (con las mismas opciones)."
+      },
+      {
+        "n": 2,
+        "t": "Nota para cocina",
+        "d": "Escribe algo especial. Sale en la comanda."
+      },
+      {
+        "n": 3,
+        "t": "Notas rápidas",
+        "d": "Un toque agrega la nota sin escribir."
+      },
+      {
+        "n": 4,
+        "t": "Agregar · precio",
+        "d": "Agrega a la ronda con el precio final."
+      }
+    ]
+  },
+  "08-ronda-barra": {
+    "marcas": [
+      {
+        "n": 1,
+        "t": "Ya en la ronda",
+        "d": "El producto muestra cuántos llevas."
+      },
+      {
+        "n": 2,
+        "t": "La ronda",
+        "d": "Productos y total de lo que vas a enviar."
+      },
+      {
+        "n": 3,
+        "t": "Enviar a cocina",
+        "d": "Ya está activo."
+      }
+    ]
+  },
+  "08-ronda-detalle": {
+    "marcas": []
+  },
+  "09-enviado": {
+    "marcas": []
+  },
+  "10-cocina": {
+    "marcas": [
+      {
+        "n": 1,
+        "t": "Activar sonido",
+        "d": "Tócalo al empezar el turno: el navegador pide permiso una vez para sonar con cada pedido."
+      },
+      {
+        "n": 2,
+        "t": "Recuperar el último",
+        "d": "Si marcaste listo por error, regresa el último pedido a preparación."
+      },
+      {
+        "n": 3,
+        "t": "Escanear comanda",
+        "d": "Sin internet: lee con la cámara el QR que te muestra el mesero."
+      },
+      {
+        "n": 4,
+        "t": "Pedido",
+        "d": "Mesa o para llevar, número de orden, mesero y desde cuándo espera. El color y la palabra (A tiempo, Atención, Atrasado) dicen si va tarde."
+      },
+      {
+        "n": 5,
+        "t": "Ítem",
+        "d": "Cantidad, producto, sus opciones y la nota. Tócalo cuando esté listo y se marca con ✓."
+      },
+      {
+        "n": 6,
+        "t": "Aceptar",
+        "d": "Avisa que ya empezaste a prepararlo."
+      },
+      {
+        "n": 7,
+        "t": "Todo el día",
+        "d": "Cuántas unidades de cada producto faltan entre todos los pedidos."
+      },
+      {
+        "n": 8,
+        "t": "Listos para entregar",
+        "d": "Los pedidos que ya terminaste, con «Regresar a preparación»."
+      }
+    ]
+  },
+  "10-cocina-aceptado": {
+    "marcas": [
+      {
+        "n": 1,
+        "t": "Ítem listo",
+        "d": "Marcado con ✓. Tócalo otra vez si te equivocaste."
+      },
+      {
+        "n": 2,
+        "t": "Pedido listo",
+        "d": "Marca todo el pedido como listo y avisa al mesero."
+      }
+    ]
+  },
+  "11-mesa-lista": {
+    "marcas": [
+      {
+        "n": 1,
+        "t": "Lista para entregar",
+        "d": "La cocina terminó: la mesa se pone verde con una campana y el texto «Lista para entregar»."
+      }
+    ]
+  },
+  "11-entregar": {
+    "marcas": [
+      {
+        "n": 1,
+        "t": "Marcar entregado",
+        "d": "Tócalo cuando lleves el pedido a la mesa."
+      }
+    ]
+  },
+  "12-mesa-pedidos": {
+    "marcas": [
+      {
+        "n": 1,
+        "t": "Pedidos",
+        "d": "Cada ronda enviada con su estado (en cocina, listo, entregado) y la hora."
+      },
+      {
+        "n": 2,
+        "t": "Cancelar",
+        "d": "Cancela un producto ya enviado. Pide el motivo y, si tu rol no puede, autorización 🔑."
+      },
+      {
+        "n": 3,
+        "t": "Imprimir comanda",
+        "d": "Vuelve a imprimir la comanda de esa ronda."
+      },
+      {
+        "n": 4,
+        "t": "Tomar pedido",
+        "d": "Agrega otra ronda. En la comanda sale como ADICIONAL."
+      }
+    ]
+  },
+  "12-mesa-acciones": {
+    "marcas": [
+      {
+        "n": 1,
+        "t": "Cuentas, pre-cuenta y cobro",
+        "d": "Dividir la cuenta, imprimir la pre-cuenta, descuentos y cobrar."
+      },
+      {
+        "n": 2,
+        "t": "Trasladar",
+        "d": "Pasa todo a otra mesa libre."
+      },
+      {
+        "n": 3,
+        "t": "Unir mesa",
+        "d": "Junta esta mesa con otra ocupada (una sola cuenta)."
+      },
+      {
+        "n": 4,
+        "t": "Transferir",
+        "d": "La mesa pasa a otro mesero (por ejemplo, al cambiar de turno)."
+      }
+    ]
+  },
+  "12-trasladar": {
+    "marcas": [
+      {
+        "n": 1,
+        "t": "Mesa libre",
+        "d": "Toca la mesa a la que se pasan. Solo salen las libres, con sus lugares."
+      }
+    ]
+  },
+  "13-cancelar": {
+    "marcas": [
+      {
+        "n": 1,
+        "t": "Motivo",
+        "d": "Elige por qué se cancela. Sale en el reporte de cancelaciones."
+      },
+      {
+        "n": 2,
+        "t": "Nota",
+        "d": "Opcional: algo más que explique la cancelación."
+      },
+      {
+        "n": 3,
+        "t": "Cancelar ítem",
+        "d": "Confirma. Cocina lo ve tachado con «CANCELADO»."
+      }
+    ]
+  },
+  "13-autorizacion": {
+    "marcas": [
+      {
+        "n": 1,
+        "t": "Qué se pide",
+        "d": "La ventana dice qué acción necesita permiso."
+      },
+      {
+        "n": 2,
+        "t": "¿Quién autoriza?",
+        "d": "Toca el nombre de la persona con permiso (normalmente el gerente)."
+      }
+    ]
+  },
+  "13-autorizacion-pin": {
+    "marcas": [
+      {
+        "n": 1,
+        "t": "Su PIN",
+        "d": "Esa persona escribe su PIN en tu pantalla. Solo se ven puntos."
+      },
+      {
+        "n": 2,
+        "t": "Autorizar",
+        "d": "Hace la acción. Queda registrado quién la pidió y quién la autorizó."
+      },
+      {
+        "n": 3,
+        "t": "Elegir a otra persona",
+        "d": "Si te equivocaste de nombre."
+      }
+    ]
+  },
+  "14-cuentas": {
+    "marcas": [
+      {
+        "n": 1,
+        "t": "Volver",
+        "d": "Regresa a la mesa."
+      },
+      {
+        "n": 2,
+        "t": "Nueva cuenta",
+        "d": "Crea otra cuenta para dividir (por persona o por familia)."
+      },
+      {
+        "n": 3,
+        "t": "Nombre de la cuenta",
+        "d": "Tócalo para ponerle nombre (ej. «Familia López»)."
+      },
+      {
+        "n": 4,
+        "t": "Marcar",
+        "d": "Marca los productos que quieres pasar a otra cuenta."
+      }
+    ]
+  },
+  "14-mover": {
+    "marcas": [
+      {
+        "n": 1,
+        "t": "Marcado",
+        "d": "El producto que vas a mover."
+      },
+      {
+        "n": 2,
+        "t": "Mover",
+        "d": "Elige la cuenta de destino y muévelo."
+      }
+    ]
+  },
+  "14-cuenta-acciones": {
+    "marcas": [
+      {
+        "n": 1,
+        "t": "Pre-cuenta",
+        "d": "Imprime el detalle con la propina sugerida para que el cliente revise. La mesa queda «Pre-cuenta impresa»."
+      },
+      {
+        "n": 2,
+        "t": "Descuento",
+        "d": "A toda la cuenta o a un producto, con motivo."
+      },
+      {
+        "n": 3,
+        "t": "Cobrar",
+        "d": "Abre la ventana de cobro de esa cuenta."
+      }
+    ]
+  },
+  "15-descuento": {
+    "marcas": [
+      {
+        "n": 1,
+        "t": "A qué",
+        "d": "Toda la cuenta o un producto."
+      },
+      {
+        "n": 2,
+        "t": "Tipo",
+        "d": "Porcentaje o monto fijo en quetzales."
+      },
+      {
+        "n": 3,
+        "t": "Cuánto",
+        "d": "El porcentaje o el monto."
+      },
+      {
+        "n": 4,
+        "t": "Motivo",
+        "d": "Obligatorio: queda en el reporte de descuentos."
+      },
+      {
+        "n": 5,
+        "t": "Aplicar",
+        "d": "Si pasa tu tope, pide autorización 🔑."
+      }
+    ]
+  },
+  "16-para-llevar": {
+    "marcas": [
+      {
+        "n": 1,
+        "t": "Nombre",
+        "d": "Opcional: el nombre del cliente para llamarlo cuando esté listo."
+      },
+      {
+        "n": 2,
+        "t": "Teléfono",
+        "d": "Opcional."
+      },
+      {
+        "n": 3,
+        "t": "Crear orden",
+        "d": "Abre la orden y pasa a tomar el pedido."
+      }
+    ]
+  },
+  "17-cobro": {
+    "marcas": [
+      {
+        "n": 1,
+        "t": "Propina",
+        "d": "Viene la sugerida. Puedes elegir 0 %, 15 % u «Otro». Es voluntaria."
+      },
+      {
+        "n": 2,
+        "t": "Forma de pago",
+        "d": "Efectivo, Tarjeta o Transferencia."
+      },
+      {
+        "n": 3,
+        "t": "Recibido",
+        "d": "Lo que te dio el cliente. El vuelto aparece abajo, en grande."
+      },
+      {
+        "n": 4,
+        "t": "Exacto",
+        "d": "Pone el total justo, sin vuelto."
+      },
+      {
+        "n": 5,
+        "t": "Pago mixto",
+        "d": "Parte en efectivo y parte con tarjeta, por ejemplo."
+      },
+      {
+        "n": 6,
+        "t": "Factura electrónica",
+        "d": "Actívala para certificar una factura FEL (capítulo 8)."
+      },
+      {
+        "n": 7,
+        "t": "Cobrar",
+        "d": "Registra el pago e imprime el recibo."
+      }
+    ]
+  },
+  "17-factura": {
+    "marcas": [
+      {
+        "n": 1,
+        "t": "Factura electrónica",
+        "d": "Activada: al cobrar se certifica la factura con la SAT."
+      },
+      {
+        "n": 2,
+        "t": "NIT",
+        "d": "El NIT del cliente, o «CF» (consumidor final)."
+      },
+      {
+        "n": 3,
+        "t": "Buscar en la SAT",
+        "d": "Trae el nombre registrado de ese NIT. Si el NIT no existe, te avisa."
+      }
+    ]
+  },
+  "18-cobrado": {
+    "marcas": []
+  },
+  "19-caja": {
+    "marcas": [
+      {
+        "n": 1,
+        "t": "Por cobrar",
+        "d": "Todas las mesas y para llevar abiertas, con mesero, tiempo y lo que falta cobrar. Las que pidieron cuenta van primero."
+      },
+      {
+        "n": 2,
+        "t": "Cobrar",
+        "d": "Abre las cuentas de esa mesa para cobrar."
+      },
+      {
+        "n": 3,
+        "t": "Cobrar pre-cuenta QR",
+        "d": "Sin internet: escanea el QR de la pre-cuenta del mesero."
+      },
+      {
+        "n": 4,
+        "t": "Comanda de papel",
+        "d": "Pasa al sistema lo que se anotó en papel cuando no había equipo."
+      },
+      {
+        "n": 5,
+        "t": "Turno",
+        "d": "Fondo, cobros en efectivo, depósitos, retiros y el efectivo que debería haber."
+      },
+      {
+        "n": 6,
+        "t": "Retiro / Depósito",
+        "d": "Sacar o meter efectivo del cajón, con motivo. Se imprime un comprobante."
+      },
+      {
+        "n": 7,
+        "t": "Hacer corte",
+        "d": "Contar el efectivo y cerrar el turno."
+      },
+      {
+        "n": 8,
+        "t": "Pagadas hoy",
+        "d": "Ábrela para buscar una cuenta pagada y reabrirla si hay que corregirla."
+      }
+    ]
+  },
+  "20-retiro": {
+    "marcas": [
+      {
+        "n": 1,
+        "t": "Monto",
+        "d": "Cuánto sale del cajón."
+      },
+      {
+        "n": 2,
+        "t": "Motivo",
+        "d": "Pago a proveedor, depósito al banco…"
+      },
+      {
+        "n": 3,
+        "t": "Nota",
+        "d": "Opcional: el detalle."
+      },
+      {
+        "n": 4,
+        "t": "Registrar",
+        "d": "Lo resta del efectivo esperado e imprime el comprobante."
+      }
+    ]
+  },
+  "21-pagadas": {
+    "marcas": [
+      {
+        "n": 1,
+        "t": "Buscar",
+        "d": "Por folio o por mesa."
+      },
+      {
+        "n": 2,
+        "t": "Reabrir",
+        "d": "Vuelve a abrir una cuenta pagada en efectivo hoy para corregirla. Pide motivo y 🔑 según tu rol. Las pagadas con tarjeta no se reabren."
+      }
+    ]
+  },
+  "22-papel": {
+    "marcas": []
+  },
+  "23-corte": {
+    "marcas": [
+      {
+        "n": 1,
+        "t": "Cómo contar",
+        "d": "Por billete y moneda (recomendado) o solo el total."
+      },
+      {
+        "n": 2,
+        "t": "Cantidades",
+        "d": "Cuántos billetes o monedas hay de cada uno. El total se suma solo."
+      }
+    ]
+  },
+  "24-abrir-turno": {
+    "marcas": [
+      {
+        "n": 1,
+        "t": "Fondo inicial",
+        "d": "El efectivo con el que empieza el cajón."
+      },
+      {
+        "n": 2,
+        "t": "Abrir turno",
+        "d": "Solo con internet. Desde ese momento la caja puede cobrar."
+      }
+    ]
+  },
+  "25-hoy": {
+    "marcas": [
+      {
+        "n": 1,
+        "t": "Hoy",
+        "d": "Cómo va el día, en vivo."
+      },
+      {
+        "n": 2,
+        "t": "Reportes",
+        "d": "El catálogo de reportes con filtros y descarga."
+      },
+      {
+        "n": 3,
+        "t": "Asistente",
+        "d": "Pregunta en palabras y te responde con tus datos."
+      },
+      {
+        "n": 4,
+        "t": "Ventas de hoy",
+        "d": "Comparado con el mismo día de la semana pasada (sube o baja, con flecha y texto)."
+      },
+      {
+        "n": 5,
+        "t": "En este momento",
+        "d": "Mesas abiertas, para llevar, en cocina y tiempos promedio."
+      },
+      {
+        "n": 6,
+        "t": "Control del día",
+        "d": "Cancelaciones, descuentos, reaperturas y propinas: lo que conviene revisar."
+      }
+    ]
+  },
+  "26-catalogo": {
+    "marcas": [
+      {
+        "n": 1,
+        "t": "Buscar",
+        "d": "Escribe lo que buscas: «propinas», «mesero», «cancelaciones»…"
+      },
+      {
+        "n": 2,
+        "t": "Grupos",
+        "d": "Ventas, cocina, caja, control, costeo…"
+      },
+      {
+        "n": 3,
+        "t": "Un reporte",
+        "d": "Tócalo para abrirlo. «Financiero» y «Auditoría» marcan los que ve solo el gerente o el dueño."
+      }
+    ]
+  },
+  "27-reporte": {
+    "marcas": [
+      {
+        "n": 1,
+        "t": "Reporte",
+        "d": "Nombre y qué muestra."
+      },
+      {
+        "n": 2,
+        "t": "Filtros",
+        "d": "El periodo y los filtros (mesero, categoría…). La tabla se actualiza sola."
+      },
+      {
+        "n": 3,
+        "t": "Descargar",
+        "d": "En Excel o CSV, con lo mismo que ves."
+      }
+    ]
+  },
+  "28-asistente": {
+    "marcas": [
+      {
+        "n": 1,
+        "t": "Ejemplos",
+        "d": "Toca una pregunta de ejemplo para hacerla."
+      },
+      {
+        "n": 2,
+        "t": "Tu pregunta",
+        "d": "Escríbela como se la harías a una persona."
+      },
+      {
+        "n": 3,
+        "t": "Preguntar",
+        "d": "Responde con tus datos: un texto corto, cifras y, si sirve, una tabla o gráfica."
+      },
+      {
+        "n": 4,
+        "t": "Consultas recientes",
+        "d": "Lo que ya preguntaste. Repetir una no gasta preguntas."
+      }
+    ]
+  },
+  "29-restaurante": {
+    "marcas": [
+      {
+        "n": 1,
+        "t": "Menú de secciones",
+        "d": "Ábrelo para ver el nombre de cada sección."
+      },
+      {
+        "n": 2,
+        "t": "Tu plan",
+        "d": "Plan, estado de la licencia y cuántos equipos y sucursales usas de los que incluye."
+      },
+      {
+        "n": 3,
+        "t": "Asistente de IA",
+        "d": "Preguntas compradas, usadas y restantes."
+      },
+      {
+        "n": 4,
+        "t": "Datos",
+        "d": "Nombre comercial, razón social y NIT: salen en la app y en los tickets."
+      },
+      {
+        "n": 5,
+        "t": "Guardar cambios",
+        "d": "Los cambios llegan a todos los equipos en segundos."
+      }
+    ]
+  },
+  "29-apariencia": {
+    "marcas": [
+      {
+        "n": 1,
+        "t": "Tema de color",
+        "d": "Elige uno de los temas."
+      },
+      {
+        "n": 2,
+        "t": "Color propio",
+        "d": "Usa el color de tu marca. Mise revisa que se lea bien."
+      }
+    ]
+  },
+  "30-menu": {
+    "marcas": [
+      {
+        "n": 1,
+        "t": "Productos / Modificadores",
+        "d": "Cambia entre productos y grupos de opciones."
+      },
+      {
+        "n": 2,
+        "t": "Categorías",
+        "d": "Elige una para ver sus productos. Se pueden reordenar."
+      },
+      {
+        "n": 3,
+        "t": "Agregar categoría",
+        "d": "Escribe el nombre arriba y agrégala."
+      }
+    ]
+  },
+  "31-producto": {
+    "marcas": []
+  },
+  "31-modificadores": {
+    "marcas": []
+  },
+  "32-mesas": {
+    "marcas": [
+      {
+        "n": 1,
+        "t": "Zonas",
+        "d": "Salón, Terraza… Agrega, renombra o desactiva."
+      },
+      {
+        "n": 2,
+        "t": "Nueva mesa",
+        "d": "Número, capacidad y forma."
+      },
+      {
+        "n": 3,
+        "t": "Bloquear",
+        "d": "La mesa no se puede usar (por ejemplo, reservada o dañada)."
+      },
+      {
+        "n": 4,
+        "t": "Editar",
+        "d": "Cambia sus datos o dala de baja."
+      }
+    ]
+  },
+  "33-insumos": {
+    "marcas": [
+      {
+        "n": 1,
+        "t": "Nuevo insumo",
+        "d": "Ingrediente con su unidad y costo."
+      }
+    ]
+  },
+  "33-costeo": {
+    "marcas": [
+      {
+        "n": 1,
+        "t": "Receta",
+        "d": "Qué insumos lleva el plato y cuánto de cada uno."
+      },
+      {
+        "n": 2,
+        "t": "Objetivo",
+        "d": "El porcentaje de costo que quieres para la categoría; Mise sugiere el precio."
+      }
+    ]
+  },
+  "34-cajas": {
+    "marcas": [
+      {
+        "n": 1,
+        "t": "Nueva caja",
+        "d": "Cada caja con su nombre, si es la principal, fondo fijo o variable y si se cuenta por denominación."
+      }
+    ]
+  },
+  "35-tickets": {
+    "marcas": [
+      {
+        "n": 1,
+        "t": "Documento",
+        "d": "Comanda, pre-cuenta, recibo, corte, retiro y depósito."
+      },
+      {
+        "n": 2,
+        "t": "Encabezado y pie",
+        "d": "El texto de arriba y de abajo del ticket."
+      },
+      {
+        "n": 3,
+        "t": "Papel",
+        "d": "80 mm o 58 mm, según tu impresora."
+      },
+      {
+        "n": 4,
+        "t": "Imprimir prueba",
+        "d": "Para ver cómo queda."
+      }
+    ]
+  },
+  "36-metodos": {
+    "marcas": [
+      {
+        "n": 1,
+        "t": "Nuevo método",
+        "d": "Por ejemplo «Tarjeta Visanet» o «Cheque»: si pide referencia y si es efectivo."
+      }
+    ]
+  },
+  "36-motivos": {
+    "marcas": [
+      {
+        "n": 1,
+        "t": "Tipo de motivo",
+        "d": "Cancelación, descuento, reapertura, retiro, depósito y conflicto."
+      },
+      {
+        "n": 2,
+        "t": "Nuevo motivo",
+        "d": "Escríbelo y agrégalo."
+      }
+    ]
+  },
+  "37-facturas": {
+    "marcas": [
+      {
+        "n": 1,
+        "t": "Probar conexión",
+        "d": "Revisa que Mise pueda hablar con el certificador."
+      },
+      {
+        "n": 2,
+        "t": "Filtros",
+        "d": "Por fechas y por estado: certificada, pendiente, con error o anulada."
+      }
+    ]
+  },
+  "38-dispositivos": {
+    "marcas": [
+      {
+        "n": 1,
+        "t": "Equipos",
+        "d": "Cada celular, tablet o PC que ha entrado, con su tipo y última conexión."
+      },
+      {
+        "n": 2,
+        "t": "Editar",
+        "d": "Ponle nombre («Caja 1», «Celular de Ana») o revócalo si se perdió."
+      }
+    ]
+  },
+  "39-usuarios": {
+    "marcas": [
+      {
+        "n": 1,
+        "t": "Nuevo usuario",
+        "d": "Nombre, usuario, roles, contraseña y PIN."
+      },
+      {
+        "n": 2,
+        "t": "Editar",
+        "d": "Cambiar roles, PIN, desbloquear o desactivar."
+      }
+    ]
+  },
+  "40-roles": {
+    "marcas": [
+      {
+        "n": 1,
+        "t": "Rol",
+        "d": "Cada rol con cuántas personas lo tienen."
+      },
+      {
+        "n": 2,
+        "t": "Permisos",
+        "d": "Marca lo que puede hacer el rol, agrupado por tema."
+      },
+      {
+        "n": 3,
+        "t": "Nuevo rol",
+        "d": "Por ejemplo «Jefe de meseros»."
+      }
+    ]
+  },
+  "41-conflictos": {
+    "marcas": [
+      {
+        "n": 1,
+        "t": "Por revisar",
+        "d": "Lo que no se pudo unir solo después de trabajar sin internet."
+      },
+      {
+        "n": 2,
+        "t": "Resueltos",
+        "d": "Lo ya revisado, con la nota de quién lo resolvió."
+      }
+    ]
+  },
+  "42-plan-basico": {
+    "marcas": []
+  },
+  "42-plan-menu": {
+    "marcas": [
+      {
+        "n": 1,
+        "t": "Candado",
+        "d": "Las secciones que no trae tu plan se ven con candado."
+      }
+    ]
+  },
+  "43-sin-conexion": {
+    "marcas": [
+      {
+        "n": 1,
+        "t": "Sin conexión",
+        "d": "En rojo, con ícono y texto."
+      },
+      {
+        "n": 2,
+        "t": "Qué se puede",
+        "d": "Tomar pedidos y cobrar sí; abrir turno, reportes y configuración esperan."
+      }
+    ]
+  },
+  "43-pendientes": {
+    "marcas": [
+      {
+        "n": 1,
+        "t": "Acciones sin enviar",
+        "d": "Lo que hiciste sin internet. Se envía solo, en orden, cuando vuelve la conexión."
+      }
+    ]
+  },
+  "43-pendientes-mesa": {
+    "marcas": [
+      {
+        "n": 1,
+        "t": "Sin enviar",
+        "d": "La ronda está guardada en el equipo, con folio temporal."
+      }
+    ]
+  },
+  "43-de-vuelta": {
+    "marcas": []
+  }
+}
