@@ -13,7 +13,7 @@ export function testPage(input: {
     lines: [
       { kind: 'rule', char: '=' },
       { kind: 'text', text: 'PÁGINA DE PRUEBA', align: 'center', bold: true, size: 'tall' },
-      { kind: 'text', text: 'Mise by Rengo', align: 'center' },
+      { kind: 'text', text: 'Mise by DENGO', align: 'center' },
       { kind: 'rule', char: '=' },
       { kind: 'pair', left: 'Dispositivo:', right: input.deviceName },
       { kind: 'pair', left: 'Papel:', right: `${input.paperWidth} mm` },
