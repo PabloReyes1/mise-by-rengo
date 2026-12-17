@@ -1,0 +1,33 @@
+// Módulo ai: asistente de IA para reportes (Docs/10 §8, Docs/07). Dueño: Deniscito.
+// No se guardan conversaciones ni respuestas (PA-032): solo la pregunta y la consulta interpretada
+// para repetirla, con tokens y costo. El saldo prepagado = license.limits.aiQuestions − filas con
+// counted = true (RF-204), por eso las filas viejas se vacían pero no se borran (SC-87).
+
+model AiQuery {
+  id               String   @id @db.Uuid
+  userId           String   @map("user_id") @db.Uuid
+  /// Sucursales con las que se respondió
+  branchScope      String[] @map("branch_scope") @db.Uuid
+  askedAt          DateTime @default(now()) @map("asked_at") @db.Timestamptz(6)
+  /// Máx. 300 caracteres; se vacía a los 12 meses
+  question         String
+  /// { title, queries: [{ id, purpose, sql }], blocks } sin resumen ni cifras; null si falló
+  semanticQuery    Json?    @map("semantic_query")
+  rowsReturned     Int      @default(0) @map("rows_returned")
+  model            String   @default("")
+  tokensIn         Int      @default(0) @map("tokens_in")
+  tokensOut        Int      @default(0) @map("tokens_out")
+  cacheReadTokens  Int      @default(0) @map("cache_read_tokens")
+  cacheWriteTokens Int      @default(0) @map("cache_write_tokens")
+  /// null si el modelo no está en la tabla de precios (ai/pricing.ts)
+  costUsd          Decimal? @map("cost_usd") @db.Decimal(12, 6)
+  latencyMs        Int      @default(0) @map("latency_ms")
+  /// OK | SIN_DATOS | ERROR
+  status           String
+  /// Gasta saldo (solo OK)
+  counted          Boolean  @default(false)
+
+  @@index([userId, askedAt])
+  @@index([counted])
+  @@map("ai_queries")
+}

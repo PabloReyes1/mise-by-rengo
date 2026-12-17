@@ -44,6 +44,8 @@ const HTTP_STATUS = {
   AI_QUOTA_EXCEEDED: 429,
   // Error inesperado del servidor; el mensaje nunca expone detalles internos
   INTERNAL_ERROR: 500,
+  // Asistente de IA sin configurar o con el proveedor caído (Docs/10 §2.1); no gasta saldo
+  AI_UNAVAILABLE: 503,
 } as const;
 
 export type ErrorCode = keyof typeof HTTP_STATUS;

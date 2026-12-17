@@ -13,10 +13,11 @@ describe('códigos de error (doc 08 §1)', () => {
     expect(httpStatusFor('UPGRADE_REQUIRED')).toBe(426);
     expect(httpStatusFor('AI_QUOTA_EXCEEDED')).toBe(429);
     expect(httpStatusFor('INTERNAL_ERROR')).toBe(500);
+    expect(httpStatusFor('AI_UNAVAILABLE')).toBe(503);
   });
 
-  it('incluye los 37 códigos de la tabla del doc 08, sin repetidos', () => {
-    expect(ERROR_CODES).toHaveLength(37);
+  it('incluye los 38 códigos de la tabla del doc 08, sin repetidos', () => {
+    expect(ERROR_CODES).toHaveLength(38);
     expect(new Set(ERROR_CODES).size).toBe(ERROR_CODES.length);
   });
 });
