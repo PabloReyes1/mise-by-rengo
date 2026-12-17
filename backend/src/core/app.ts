@@ -8,6 +8,7 @@ import {
   type ZodTypeProvider,
 } from 'fastify-type-provider-zod';
 import type { PrismaClient } from '../generated/prisma/client.js';
+import { aiModule, type LlmProvider } from '../modules/ai/index.js';
 import { authModule } from '../modules/auth/index.js';
 import { billingModule } from '../modules/billing/index.js';
 import { cashModule } from '../modules/cash/index.js';
@@ -66,6 +67,8 @@ export interface BuildAppOptions {
   licenseCacheMs?: number;
   /** Variables de FEL (Docs/22 §3); por defecto process.env. En pruebas: FEL_PROVIDER=mock */
   felEnv?: NodeJS.ProcessEnv;
+  /** Proveedor del asistente de IA (Docs/10 §2.1); por defecto el del .env. En pruebas, uno falso */
+  aiProvider?: LlmProvider | null;
   /** Rutas adicionales (pruebas) */
   register?: (app: App) => void | Promise<void>;
 }
@@ -111,6 +114,7 @@ export async function buildApp(options: BuildAppOptions): Promise<App> {
     await app.register(cashModule);
     await app.register(recipesModule);
     await app.register(reportsModule);
+    await app.register(aiModule, { provider: options.aiProvider });
   }
 
   await options.register?.(app);

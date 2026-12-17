@@ -197,11 +197,11 @@ JWT_SECRET=$JWT_SECRET
 LOG_LEVEL=warn
 PUBLIC_DOMAIN=$DOMINIO
 MIN_FRONTEND_VERSION=0.0.0
-# Chatbot (opcional, la llave es de RENGO: PA-030, PA-031)
+# Asistente de IA (opcional, la llave es de DENGO: PA-030; modelo recomendado: Docs/10 §2.1)
 AI_PROVIDER=
-AI_MODEL=
+AI_MODEL=claude-haiku-5-5
 AI_API_KEY=
-AI_MAX_TOKENS=800
+AI_MAX_TOKENS=8000
 ENV
 )
 chown "$SERVICE_USER:$SERVICE_USER" "$CLIENT_DIR/.env"
