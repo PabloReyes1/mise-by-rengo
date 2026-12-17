@@ -62,7 +62,8 @@ Si un paso falla, el script revierte los pasos anteriores (borra proceso pm2, bl
 | `DATABASE_URL_RO` | Rol de solo lectura (chatbot) `?connection_limit=2` |
 | `JWT_SECRET` | 64 bytes aleatorios, distinto por cliente |
 | `LOG_LEVEL` | `warn` |
-| `AI_PROVIDER`, `AI_MODEL`, `AI_API_KEY`, `AI_MAX_TOKENS` | Chatbot (opcional). La llave es **de RENGO** (PA-030), la misma o una por cliente según decida RENGO; `AI_MODEL` lo define RENGO (PA-031) |
+| `AI_PROVIDER`, `AI_MODEL`, `AI_API_KEY`, `AI_MAX_TOKENS` | Asistente de IA (opcional). La llave es **de DENGO** (PA-030), la misma para todos los clientes; `AI_MODEL` lo define DENGO (PA-031) |
+| `PLATFORM_WHATSAPP` | WhatsApp de DENGO con código de país (ej. `50255683004`). La app lo muestra para pedir Mise Pro, más equipos o más preguntas (RF-257). Opcional |
 | `PUBLIC_DOMAIN` | `pos.lafonda.com` (CORS/orígenes permitidos de Socket.IO) |
 | `MIN_FRONTEND_VERSION` | Versión mínima aceptada |
 
@@ -103,7 +104,7 @@ Plantilla: [templates/pm2/ecosystem.config.cjs](../templates/pm2/ecosystem.confi
 | `respaldo-cliente.sh <Nombre>` | `pg_dump -Fc` a `backups/<Nombre>/<fecha>.dump` + verificación `pg_restore --list` |
 | `restaurar-cliente.sh <Nombre> <archivo> [--a-base-temporal]` | Ver §5 |
 | `baja-cliente.sh <Nombre>` | Respaldo final, exportación, detiene pm2, quita Caddy; **no** borra la base hasta 90 días después (`--purgar` explícito) |
-| `licencia.sh <Nombre> --plan X --modulos ai,recipes --hasta 2027-12-31` | Actualiza la tabla `license` |
+| `licencia.sh <Nombre> [--plan BASICO\|PRO\|PRO_FEL] [--modulos a,b] [--quitar-modulos a,b] [--sucursales N] [--dispositivos N] [--sumar-preguntas 100] [--facturas N] [--inicio-facturas AAAA-MM-DD] [--hasta AAAA-MM-DD] [--gracia N] [--estado ACTIVA\|SUSPENDIDA] [--ver]` | **Implementado (2026-12-17).** Actualiza la tabla `license` y las columnas plan/módulos de `registry.csv`. `--plan` carga los módulos y límites de `templates/seed/plans.json` y conserva las preguntas compradas; `--sucursales N` pone 15 equipos por sucursal; `--sumar-preguntas` suma un paquete y activa `ai`. La app lo lee en menos de 30 s (Docs/21 §11) |
 | `listar-clientes.sh` | Muestra `registry.csv` + estado pm2 + health de cada uno |
 | `verificar-migracion.sh` | Revisa que las migraciones nuevas solo agreguen (rechaza `DROP`, `RENAME`, `ALTER COLUMN ... TYPE`, `SET NOT NULL` sin `DEFAULT`) |
 

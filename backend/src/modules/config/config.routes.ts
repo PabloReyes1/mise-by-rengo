@@ -76,6 +76,8 @@ export function configRoutes(license: ReturnType<typeof licenseReader>): Fastify
           uiTexts: (s.uiTexts ?? {}) as Record<string, string>,
           modules: (l?.modules ?? {}) as Record<string, boolean>,
           licenseStatus: l?.status ?? 'ACTIVA',
+          plan: l?.plan ?? 'PRO',
+          platformWhatsapp: app.env.PLATFORM_WHATSAPP ?? null,
           settingsVersion: s.settingsVersion,
           kds: toKdsSettings(s),
           tips: {

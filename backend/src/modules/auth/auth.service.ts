@@ -12,6 +12,7 @@ import { newDbId, toApiId, toDbId } from '../../core/ids.js';
 import { hashToken, randomToken, verifySecret } from '../../core/secrets.js';
 import type { PrismaClient } from '../../generated/prisma/client.js';
 import { recordAudit } from '../audit/index.js';
+import { assertDeviceRoom } from '../config/index.js';
 
 /** Token de acceso: 15 min (ADR-008) */
 export const ACCESS_TOKEN_TTL = '15m';
@@ -59,6 +60,7 @@ async function registerDevice(
   for (let attempt = 0; ; attempt++) {
     try {
       const device = await prisma.$transaction(async (tx) => {
+        await assertDeviceRoom(tx);
         const sameType = await tx.device.count({
           where: { offlinePrefix: { startsWith: letter } },
         });

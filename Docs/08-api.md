@@ -28,7 +28,7 @@
 | 400 | `VALIDATION_ERROR`, `MODIFIER_RULES`, `PAYMENT_INSUFFICIENT`, `CHANGE_NOT_ALLOWED` |
 | 401 | `UNAUTHENTICATED`, `TOKEN_EXPIRED`, `PIN_INVALID` |
 | 402 | `LICENSE_SUSPENDED`, `LICENSE_READ_ONLY` |
-| 403 | `FORBIDDEN`, `AUTHORIZATION_REQUIRED` (pide 🔑), `MODULE_DISABLED`, `BRANCH_FORBIDDEN`, `DEVICE_REVOKED` |
+| 403 | `FORBIDDEN`, `AUTHORIZATION_REQUIRED` (pide 🔑), `MODULE_DISABLED` (el plan no trae el módulo; `details.module`, RF-257), `PLAN_LIMIT` (equipos o sucursales del plan; `details.limit` y `details.max`, RF-258), `BRANCH_FORBIDDEN`, `DEVICE_REVOKED` |
 | 404 | `NOT_FOUND` |
 | 409 | `STALE_VERSION`, `TABLE_OCCUPIED`, `SHIFT_ALREADY_OPEN`, `BILL_PAID`, `ITEM_ALREADY_ASSIGNED`, `PRODUCT_SOLD_OUT`, `CONFLICT_REGISTERED`, `REOPEN_NOT_ALLOWED`, `SPLIT_NOT_ALLOWED`, `USERNAME_TAKEN`, `LAST_ADMIN`, `ROLE_NAME_TAKEN`, `ROLE_IN_USE`, `INGREDIENT_NAME_TAKEN` (no puede quedar sin nadie activo que administre usuarios), `QR_ITEMS_PENDING` (cobro de una pre-cuenta por QR cuyos ítems todavía no suben del celular del mesero, doc 09 §6.5), `PAPER_ALREADY_CAPTURED` (ese número del talonario de papel ya se capturó, doc 09 §10.2) |
 | 423 | `ACCOUNT_LOCKED` |
@@ -49,7 +49,7 @@ Si la acción requiere un permiso que el usuario no tiene, el servidor responde 
 | Método | Ruta | Descripción | Permiso |
 |---|---|---|---|
 | GET | `/api/health` | `{ "status": "ok", "uptime": 12345 }`. `status = "degraded"` si la base no responde en 2 s | Público |
-| GET | `/api/config/public` | Nombre, logo (URL), colores, textos, regionales, módulos activos, `settingsVersion`, versión mínima del frontend | Público |
+| GET | `/api/config/public` | Nombre, logo (URL), colores, textos, regionales, módulos activos, `plan`, `platformWhatsapp` (WhatsApp de DENGO para pedir Pro, RF-257), `settingsVersion`, versión mínima del frontend | Público |
 | GET | `/api/time` | Hora del servidor (para corregir el reloj del dispositivo) | Público |
 
 ### 2.2 Autenticación y dispositivos
@@ -197,7 +197,7 @@ Si la acción requiere un permiso que el usuario no tiene, el servidor responde 
 | GET/PUT | `/api/cost-targets` | `config.recipes` |
 | GET | `/api/costing/products?belowTarget=true` | Costo, precio sugerido, precio asignado, margen real, alerta | `config.recipes` |
 
-**Implementado (H3 #22, 2026-11-23, SC-67).** Todas piden `config.recipes` y que la licencia no tenga `modules.recipes = false` (si no, 403 `MODULE_DISABLED`). Costos como string con hasta 4 decimales (`"0.0450"`); porcentajes como número (30 = 30 %).
+**Implementado (H3 #22, 2026-11-23, SC-67).** Todas piden `config.recipes` y que la licencia no tenga `modules.recipes = false` (RF-257) (si no, 403 `MODULE_DISABLED`). Costos como string con hasta 4 decimales (`"0.0450"`); porcentajes como número (30 = 30 %).
 - `GET /api/units` → `[{ id, code, name, dimension }]`. Las unidades y conversiones son datos del producto (`templates/seed/units.json`): no hay POST ni PUT.
 - `GET /api/ingredients[?all=true]` → insumos activos (con `all`, también los inactivos), con `unitCost` (por unidad base) y `recipeCount`. `POST /api/ingredients` `{ id, name, category, baseUnitId, unitCost }` → 201 (200 si el `id` ya existía); nombre repetido sin importar mayúsculas → 409 `INGREDIENT_NAME_TAKEN`. `PUT /api/ingredients/:id` `{ name, category, baseUnitId, active }`: el costo no se cambia aquí; la unidad base no se cambia si el insumo ya está en una receta (400).
 - `POST /api/ingredients/:id/cost` `{ unitCost }` → `{ ingredient, affected }`: guarda el costo en el historial, recalcula las recetas que lo usan y devuelve los productos cuyo costo cambió, con su alerta (RF-138). `GET /api/ingredients/:id/costs` → historial `[{ unitCost, validFrom, setByName }]` (los 50 últimos).

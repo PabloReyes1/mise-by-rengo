@@ -1,0 +1,44 @@
+{
+  "plans": {
+    "BASICO": {
+      "modules": {
+        "recipes": false,
+        "advancedReports": false,
+        "multiBranch": false,
+        "ai": false,
+        "fel": false
+      },
+      "limits": { "branches": 1, "devices": 6, "aiQuestions": 0, "felInvoicesPerYear": 0 }
+    },
+    "PRO": {
+      "modules": {
+        "recipes": true,
+        "advancedReports": true,
+        "multiBranch": true,
+        "ai": true,
+        "fel": false
+      },
+      "limits": { "branches": 1, "devices": 15, "aiQuestions": 0, "felInvoicesPerYear": 0 }
+    },
+    "PRO_FEL": {
+      "modules": {
+        "recipes": true,
+        "advancedReports": true,
+        "multiBranch": true,
+        "ai": true,
+        "fel": true
+      },
+      "limits": { "branches": 1, "devices": 15, "aiQuestions": 0, "felInvoicesPerYear": 2000 }
+    },
+    "MVP": {
+      "modules": {
+        "recipes": true,
+        "advancedReports": true,
+        "multiBranch": true,
+        "ai": true,
+        "fel": false
+      },
+      "limits": { "devices": 15, "aiQuestions": 100 }
+    }
+  }
+}

@@ -204,6 +204,26 @@ export function loadTemplate(templatesDir: string, name: string): Template {
   };
 }
 
+const planSchema = z.object({
+  modules: z.record(z.string(), z.boolean()),
+  limits: z.record(z.string(), z.number().int().min(0)),
+});
+export type PlanTemplate = z.infer<typeof planSchema>;
+
+/**
+ * Módulos y límites de un plan comercial (Docs/21 §11): templates/seed/plans.json.
+ * `MVP` es el plan de desarrollo y pruebas (sin límite de sucursales).
+ */
+export function loadPlan(templatesDir: string, plan: string): PlanTemplate {
+  const plans = z
+    .object({ plans: z.record(z.string(), planSchema) })
+    .parse(readJson(join(templatesDir, 'seed'), 'plans.json')).plans;
+  const found = plans[plan];
+  if (!found)
+    throw new Error(`No existe el plan '${plan}'. Planes: ${Object.keys(plans).join(', ')}`);
+  return found;
+}
+
 /** SOLO DESARROLLO Y DEMOS: un usuario por rol (S-46). Nunca se carga al dar de alta un cliente. */
 export function loadDemoUsers(templatesDir: string, name: string): DevUser[] {
   return z

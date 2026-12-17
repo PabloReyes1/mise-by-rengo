@@ -127,7 +127,7 @@
 | RF-201 | Proveedor de LLM configurable y desacoplado (interfaz `LlmProvider`). | Cambiar de proveedor solo cambia `.env` / configuración. | F2 |
 | RF-202 | Acceso solo de lectura sobre la capa semántica; nunca SQL libre. | Ver [10-chatbot-ia.md](10-chatbot-ia.md). | F2 |
 | RF-203 | Respeta permisos y sucursales del usuario. | Un gerente de la sucursal A no obtiene datos de B. | F2 |
-| RF-204 | Límite de uso por cliente: **100 preguntas al mes** por defecto (`license.limits`, S-13). | Al llegar al límite el chat se bloquea hasta el mes siguiente y muestra "Alcanzaste el límite de consultas del mes. Contacta a RENGO para aumentarlo." | F2 |
+| RF-204 | Límite de uso: **paquetes prepagados de 100 preguntas** (`license.limits.aiQuestions`, RF-259; doc 21 §6.1). Reemplaza el límite mensual de S-13. | Sin saldo, el asistente se bloquea y muestra "Se acabaron tus preguntas. Pide otro paquete a DENGO." Repetir una consulta reciente no gasta saldo (doc 10). | MVP |
 | RF-205 | **No se guarda el historial de conversaciones** (PA-032). Se guarda solo la pregunta y la consulta interpretada, para poder repetirla, con tokens y costo. El contexto de la conversación vive solo durante la sesión y se borra al cerrarla. | El usuario ve sus consultas recientes y las puede volver a ejecutar; el administrador ve el uso y el costo. | F2 |
 | RF-206 | Indicar en la interfaz que funciona solo con internet. | Sin conexión el chat se deshabilita con aviso. | F2 |
 
@@ -160,16 +160,19 @@ Detalle en [09-modo-sin-internet.md](09-modo-sin-internet.md).
 | RF-254 | Plantillas de configuración inicial (roles, métodos de pago, motivos, impresos, menú de ejemplo). | El seed aplica la plantilla elegida. | MVP |
 | RF-255 | Bitácora de auditoría por cliente: quién, qué, cuándo, desde qué dispositivo. | Consultable y exportable; no se puede editar ni borrar desde la app. | MVP |
 | RF-256 | Licencia y módulos activos en la tabla de configuración de la base del cliente, con fecha de vencimiento. | Al vencer la licencia (y los días de gracia configurados en `license.grace_days`, que pueden ser 0) el cliente pasa a **modo solo lectura** (PA-015): puede consultar y exportar, pero no operar. Primer aviso 15 días antes y **un aviso nuevo cada día** desde entonces hasta renovar (S-32). | MVP |
+| RF-257 | Módulos por plan con candado (doc 21 §3, §4). `license.modules`: `recipes`, `advancedReports` y `multiBranch` están activos si la licencia no dice nada; `ai` y `fel` solo si dicen `true`. | Con un módulo apagado la API responde `403 MODULE_DISABLED` (dashboard y reportes con `advancedReports`; insumos, recetas y costeo con `recipes`; asistente con `ai`; facturación con `fel`). El corte de caja y el cierre de turno **no** dependen de `advancedReports`. En la app, la opción se ve en el menú con candado y, al abrirla, una pantalla explica qué trae Mise Pro y cómo pedirlo (WhatsApp de DENGO, `PLATFORM_WHATSAPP`). | MVP |
+| RF-258 | Límites del plan: `limits.devices` (equipos activos, no revocados, en todo el cliente) y `limits.branches` (sucursales activas). Sin valor, no hay límite. | Un equipo nuevo que pasaría el límite no se registra: el ingreso responde `403 PLAN_LIMIT` con "Tu plan permite N equipos. Desactiva uno en Administración › Dispositivos o pide más a DENGO." Crear o reactivar una sucursal por encima del límite responde lo mismo. Los equipos ya registrados siguen entrando. | MVP |
+| RF-259 | Saldos prepagados: preguntas del asistente (`limits.aiQuestions`, total comprado en paquetes de 100) y facturas FEL (`limits.felInvoicesPerYear`, bolsón anual desde `license.fel_year_start`). La app nunca cambia la licencia: el saldo = comprado − usado. | `licencia.sh --sumar-preguntas 100` suma un paquete. Con saldo 0 el asistente muestra "Se acabaron tus preguntas. Pide otro paquete a DENGO." Con el bolsón de facturas agotado la factura no se emite y la cuenta queda para facturar después (doc 22). La administración ve el saldo de los dos. | MVP |
 
 ### 1.10 Puntos de extensión (RF-270 a RF-279)
 
 | ID | Requisito | Criterio de aceptación | Prioridad |
 |---|---|---|---|
-| RF-270 | Cada cuenta guarda NIT y nombre del receptor (o "CF") opcionales. Es el único punto de extensión de FEL en el MVP. | Se capturan al cobrar o antes y salen en el recibo. | MVP |
-| RF-271 | Estado de facturación por cuenta. | Se agrega con una migración aditiva cuando se implemente FEL (PA-002, PA-003: sin IVA ni FEL por ahora). | F3 |
-| RF-272 | Tabla de eventos de facturación (`invoice_events`) que consumirá el RPA, con errores y reintentos. | Igual que RF-271. | F3 |
+| RF-270 | Cada cuenta guarda NIT y nombre del receptor (o "CF") opcionales. Con FEL (doc 22) son los datos del receptor de la factura. | Se capturan al cobrar o antes y salen en el recibo. | MVP |
+| RF-271 | Estado de facturación por cuenta y factura electrónica FEL certificada con el certificador (doc 22, PA-061). | Ver doc 22 (RF-280 a RF-289). | MVP |
+| RF-272 | Bitácora de intentos de certificación, con errores y reintentos (sin RPA: integración directa, PA-061). | Ver doc 22. | MVP |
 | RF-273 | Tipo de orden como catálogo extensible (`MESA`, `PARA_LLEVAR`). | Agregar un tipo nuevo no requiere migración destructiva. | MVP |
-| RF-274 | Desglose del IVA incluido. **Fuera de alcance por ahora** (PA-002): no se maneja IVA. | — | F3 |
+| RF-274 | Desglose del IVA incluido en la factura FEL (los precios del menú ya incluyen IVA). | Ver doc 22. | MVP |
 
 ---
 

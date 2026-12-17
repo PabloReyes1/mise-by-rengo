@@ -1,6 +1,7 @@
 // Licencia y módulos activos (RF-252, RF-256, PA-015, S-32).
-import type { LICENSE_STATUSES } from '@mise/shared/contracts/config';
+import { moduleOn, type LICENSE_STATUSES, type ModuleKey } from '@mise/shared/contracts/config';
 import type { FastifyInstance, FastifyRequest } from 'fastify';
+import type { Prisma, PrismaClient } from '../../generated/prisma/client.js';
 import { AppError } from '../../core/errors.js';
 
 type LicenseStatus = (typeof LICENSE_STATUSES)[number];
@@ -59,7 +60,7 @@ export function licenseGuard(reader: ReturnType<typeof licenseReader>) {
     const license = await reader.get();
     if (!license) return; // sin licencia cargada (base vacía): no se bloquea
     if (license.status === 'SUSPENDIDA') {
-      throw new AppError('LICENSE_SUSPENDED', 'El servicio está suspendido. Contacta a RENGO.');
+      throw new AppError('LICENSE_SUSPENDED', 'El servicio está suspendido. Contacta a DENGO.');
     }
     if (
       license.status === 'SOLO_LECTURA' &&
@@ -68,8 +69,82 @@ export function licenseGuard(reader: ReturnType<typeof licenseReader>) {
     ) {
       throw new AppError(
         'LICENSE_READ_ONLY',
-        'La licencia venció: puedes consultar y exportar, pero no hacer cambios. Contacta a RENGO.',
+        'La licencia venció: puedes consultar y exportar, pero no hacer cambios. Contacta a DENGO.',
       );
     }
   };
+}
+
+// ─── Plan: módulos y límites (RF-257 a RF-259, Docs/21 §11) ──────────────────
+
+type Db = PrismaClient | Prisma.TransactionClient;
+
+const MODULE_NAMES: Record<ModuleKey, string> = {
+  recipes: 'Recetas y costeo',
+  advancedReports: 'El dashboard y los reportes',
+  multiBranch: 'Varias sucursales',
+  ai: 'El asistente de IA',
+  fel: 'La facturación electrónica',
+};
+
+/** Módulos y límites de la licencia, leídos en el momento (sin caché). */
+export async function readPlan(db: Db) {
+  const license = await db.license.findFirst({
+    select: { plan: true, modules: true, limits: true },
+  });
+  return {
+    plan: license?.plan ?? null,
+    modules: (license?.modules ?? {}) as Record<string, unknown>,
+    limits: (license?.limits ?? {}) as Record<string, unknown>,
+  };
+}
+
+/** Falla con MODULE_DISABLED si el plan no incluye el módulo (RF-257). */
+export async function assertModule(db: Db, key: ModuleKey) {
+  const { modules } = await readPlan(db);
+  if (!moduleOn(modules, key))
+    throw new AppError('MODULE_DISABLED', `${MODULE_NAMES[key]} no está incluido en tu plan`, {
+      module: key,
+    });
+}
+
+/** preHandler de Fastify para rutas de un módulo del plan. */
+export function requireModule(db: Db, key: ModuleKey) {
+  return async () => assertModule(db, key);
+}
+
+/** Límite numérico del plan; null si la licencia no lo fija (sin límite). */
+export function planLimit(limits: Record<string, unknown>, key: string): number | null {
+  const value = limits[key];
+  return typeof value === 'number' && Number.isFinite(value) && value >= 0 ? value : null;
+}
+
+/** RF-258: cuántos equipos activos permite el plan. Falla con PLAN_LIMIT si ya no cabe otro. */
+export async function assertDeviceRoom(db: Db) {
+  const { limits } = await readPlan(db);
+  const max = planLimit(limits, 'devices');
+  if (max === null) return;
+  const active = await db.device.count({ where: { revokedAt: null } });
+  if (active >= max)
+    throw new AppError(
+      'PLAN_LIMIT',
+      `Tu plan permite ${max} equipos. Desactiva uno en Administración › Dispositivos o pide más a DENGO.`,
+      { limit: 'devices', max },
+    );
+}
+
+/** RF-258: sucursales activas; se llama antes de crear o reactivar una. */
+export async function assertBranchRoom(db: Db) {
+  const { modules, limits } = await readPlan(db);
+  const max = moduleOn(modules, 'multiBranch') ? planLimit(limits, 'branches') : 1;
+  if (max === null) return;
+  const active = await db.branch.count({ where: { active: true } });
+  if (active >= max)
+    throw new AppError(
+      'PLAN_LIMIT',
+      max === 1
+        ? 'Tu plan incluye una sucursal. Para agregar otra, pide Mise Pro a DENGO.'
+        : `Tu plan permite ${max} sucursales. Pide más a DENGO.`,
+      { limit: 'branches', max },
+    );
 }

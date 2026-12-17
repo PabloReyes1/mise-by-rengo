@@ -1,5 +1,6 @@
-// Navegación de administración. Cada sección aparece solo si el usuario tiene su permiso y, si es
-// de un módulo de la licencia (ej. recetas), si el módulo está activo.
+// Navegación de administración. Cada sección aparece solo si el usuario tiene su permiso. Si es de un
+// módulo que el plan no trae (ej. recetas en Básico), se ve con candado y abre la invitación a Pro
+// (RF-257, Docs/21 §4).
 // Menú lateral (RENGO 2026-11-23, Docs/18 §7): contraído muestra solo los íconos; "Menú" lo expande
 // por encima del contenido con los nombres, y al elegir una opción (o tocar fuera, o Esc) se contrae.
 import {
@@ -11,6 +12,7 @@ import {
   CreditCard,
   LayoutGrid,
   ListChecks,
+  Lock,
   Menu,
   Package,
   Receipt,
@@ -23,7 +25,8 @@ import {
 } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { NavLink, Outlet, useLocation } from 'react-router';
-import { usePublicConfig } from '../../../core/config/index.js';
+import { moduleOn, type ModuleKey } from '@mise/shared/contracts/config';
+import { PlanUpgrade, usePublicConfig } from '../../../core/config/index.js';
 import { hasPermission, useSession } from '../../../core/session/index.js';
 import { cx } from '../../../core/ui/index.js';
 import { useOpenConflictCount } from '../api/sync-api.js';
@@ -33,7 +36,7 @@ const SECTIONS: {
   label: string;
   icon: LucideIcon;
   permission: string | string[];
-  module?: string;
+  module?: ModuleKey;
 }[] = [
   { to: '/admin/restaurante', label: 'Restaurante', icon: Store, permission: 'config.restaurant' },
   { to: '/admin/menu', label: 'Menú', icon: ChefHat, permission: 'config.menu' },
@@ -93,6 +96,7 @@ const SECTIONS: {
     label: 'Reportes',
     icon: ChartColumn,
     permission: ['reports.view', 'dashboard.view_all'],
+    module: 'advancedReports',
   },
 ];
 
@@ -104,11 +108,11 @@ export function AdminLayout() {
   // Insignia con los conflictos por revisar (Docs/09 §6.4)
   const conflicts = useOpenConflictCount(hasPermission(session, 'sync.resolve_conflicts'));
   const openConflicts = conflicts.data?.open ?? 0;
-  const visible = SECTIONS.filter(
-    (s) =>
-      [s.permission].flat().some((p) => hasPermission(session, p)) &&
-      (!s.module || modules[s.module] !== false),
+  const visible = SECTIONS.filter((s) =>
+    [s.permission].flat().some((p) => hasPermission(session, p)),
   );
+  const locked = (s: (typeof SECTIONS)[number]) => !!s.module && !moduleOn(modules, s.module);
+  const current = visible.find((s) => pathname.startsWith(s.to));
 
   // Se contrae al cambiar de sección (también con atrás/adelante del navegador)
   useEffect(() => setOpen(false), [pathname]);
@@ -176,13 +180,24 @@ export function AdminLayout() {
                 >
                   <span className="relative shrink-0">
                     <s.icon aria-hidden className="size-6" />
+                    {locked(s) && (
+                      <Lock
+                        aria-hidden
+                        className="absolute -right-1.5 -bottom-1 size-4 rounded-full bg-background p-0.5 text-secondary"
+                      />
+                    )}
                     {s.to === '/admin/conflictos' && openConflicts > 0 && (
                       <span className="absolute -top-2 -right-2 min-w-5 rounded-full bg-error px-1 text-center text-xs font-bold leading-5 text-white tabular">
                         {openConflicts}
                       </span>
                     )}
                   </span>
-                  {open && <span className="truncate">{s.label}</span>}
+                  {open && (
+                    <span className="truncate">
+                      {s.label}
+                      {locked(s) && <span className="sr-only"> (disponible en Mise Pro)</span>}
+                    </span>
+                  )}
                 </NavLink>
               </li>
             ))}
@@ -190,7 +205,7 @@ export function AdminLayout() {
         </nav>
       </div>
       <div className="mx-auto flex w-full min-w-0 max-w-6xl flex-col gap-6 pt-6 pl-4">
-        <Outlet />
+        {current && locked(current) ? <PlanUpgrade module={current.module!} /> : <Outlet />}
       </div>
     </div>
   );

@@ -1,9 +1,8 @@
 // Configuración pública del cliente (GET /api/config/public): nombre, tema, moneda y zona horaria.
 // Al llegar, aplica el tema (Docs/18 §8.1). Mientras carga se usan los valores de la plantilla.
 // También las plantillas de ticket para imprimir (useTicketPrinter).
-import type { DocType, PublicConfig, TicketTemplate } from '@mise/shared/contracts/config';
+import type { DocType, TicketTemplate } from '@mise/shared/contracts/config';
 import { useQuery } from '@tanstack/react-query';
-import { useEffect } from 'react';
 import { apiFetch } from '../api/index.js';
 import type { Regional } from '../format/index.js';
 import {
@@ -14,28 +13,15 @@ import {
   type TicketStyle,
 } from '../print/index.js';
 import { useDevice } from '../session/index.js';
-import { applyTheme } from '../../styles/themes/apply-theme.js';
+import { usePublicConfig } from './public.js';
 
-export const PUBLIC_CONFIG_KEY = ['config', 'public'] as const;
+export { PUBLIC_CONFIG_KEY, usePublicConfig } from './public.js';
 
 const FALLBACK_REGIONAL: Regional = {
   locale: 'es-GT',
   currency: 'GTQ',
   timeZone: 'America/Guatemala',
 };
-
-export function usePublicConfig() {
-  const query = useQuery({
-    queryKey: PUBLIC_CONFIG_KEY,
-    queryFn: () => apiFetch<PublicConfig>('/config/public'),
-    staleTime: 5 * 60_000,
-  });
-  const data = query.data;
-  useEffect(() => {
-    if (data) applyTheme(data.themeId, data.colorPrimaryOverride);
-  }, [data]);
-  return query;
-}
 
 /** Moneda, idioma y zona horaria para formatear montos y horas. */
 export function useRegional(): Regional {
@@ -73,3 +59,5 @@ export function useTicketPrinter(docType: DocType): (doc: PrintDocument) => Prom
   const logoUrl = config?.logoUrl ?? null;
   return (doc) => printWithDialog(withTemplate(doc, style, logoUrl), style.paperWidth);
 }
+
+export { PlanUpgrade, useDengoWhatsapp, useModule } from './plan.js';

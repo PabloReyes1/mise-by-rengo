@@ -4,7 +4,15 @@ import fp from 'fastify-plugin';
 import { configRoutes } from './config.routes.js';
 import { licenseGuard, licenseReader } from './license.js';
 
-export { effectiveLicense } from './license.js';
+export {
+  assertBranchRoom,
+  assertDeviceRoom,
+  assertModule,
+  effectiveLicense,
+  planLimit,
+  readPlan,
+  requireModule,
+} from './license.js';
 
 export interface ConfigModuleOptions {
   /** Caché de la licencia; 0 en pruebas */

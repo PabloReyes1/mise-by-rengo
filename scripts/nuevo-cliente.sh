@@ -7,7 +7,7 @@
 # Opciones:
 #   --nombre-comercial <t> Nombre que ve el restaurante (default: <Nombre>). Ej. "La Fonda"
 #   --plantilla <nombre>   Plantilla de configuración inicial (default: restaurante-basico)
-#   --plan <plan>          Plan comercial para registry.csv y el seed (default: MVP)
+#   --plan <plan>          Plan comercial BASICO, PRO o PRO_FEL (Docs/21; default: PRO)
 #   --modulos <a,b>        Módulos activos para registry.csv (default: vacío)
 #   --solo-infra           Omite los pasos 4–7 (esquema, vistas, seed y administrador).
 #                          Solo para probar el servidor de staging mientras no existan
@@ -51,7 +51,7 @@ usage() {
 
 # --- Argumentos ---------------------------------------------------------------
 PLANTILLA="restaurante-basico"
-PLAN="MVP"
+PLAN="PRO"
 NOMBRE_COMERCIAL=""
 MODULOS=""
 SOLO_INFRA=0

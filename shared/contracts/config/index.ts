@@ -3,8 +3,18 @@ import { z } from 'zod';
 import { hexColorSchema, idSchema } from '../common/index.js';
 
 export const LICENSE_STATUSES = ['ACTIVA', 'GRACIA', 'SOLO_LECTURA', 'SUSPENDIDA'] as const;
-export const MODULE_KEYS = ['recipes', 'ai', 'multiBranch', 'advancedReports'] as const;
+export const MODULE_KEYS = ['recipes', 'ai', 'multiBranch', 'advancedReports', 'fel'] as const;
+export type ModuleKey = (typeof MODULE_KEYS)[number];
 export const modulesSchema = z.record(z.string(), z.boolean());
+
+/** Activos si la licencia no dice nada (RF-257); `ai` y `fel` solo si dicen `true`. */
+const ON_BY_DEFAULT: readonly ModuleKey[] = ['recipes', 'advancedReports', 'multiBranch'];
+
+/** ¿El plan incluye el módulo? (RF-257, Docs/21 §11) */
+export function moduleOn(modules: Record<string, unknown> | null | undefined, key: ModuleKey) {
+  const value = modules?.[key];
+  return ON_BY_DEFAULT.includes(key) ? value !== false : value === true;
+}
 
 /**
  * Tiempos y sonido del KDS (Docs/07 client_settings.kds_thresholds y kds_sound, SC-54).
@@ -42,6 +52,10 @@ export const publicConfigSchema = z.object({
   uiTexts: z.record(z.string(), z.string()),
   modules: modulesSchema,
   licenseStatus: z.enum(LICENSE_STATUSES),
+  /** Plan comercial (Docs/21): `BASICO`, `PRO`, `PRO_FEL`… */
+  plan: z.string(),
+  /** WhatsApp de DENGO para pedir Pro, más preguntas o equipos (RF-257); null si no está configurado */
+  platformWhatsapp: z.string().nullable(),
   settingsVersion: z.number().int(),
   minFrontendVersion: z.string(),
   /** El KDS lo lee sin permisos de configuración */

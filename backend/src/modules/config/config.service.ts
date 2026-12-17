@@ -15,6 +15,7 @@ import { AppError } from '../../core/errors.js';
 import { newDbId, toApiId, toDbId } from '../../core/ids.js';
 import type { ClientSettings, Prisma, PrismaClient } from '../../generated/prisma/client.js';
 import { changedFields, recordAudit } from '../audit/index.js';
+import { assertBranchRoom } from './license.js';
 
 export interface Actor {
   userId: string;
@@ -182,6 +183,7 @@ export async function createBranch(
   actor: Actor,
 ): Promise<Branch> {
   return prisma.$transaction(async (tx) => {
+    if (input.active !== false) await assertBranchRoom(tx);
     const id = newDbId();
     const branch = await tx.branch.create({ data: { id, ...input } });
     const source = await tx.branch.findFirst({
@@ -225,6 +227,7 @@ export async function updateBranch(
     const id = toDbId(branchId);
     const current = await tx.branch.findUnique({ where: { id } });
     if (!current) throw new AppError('NOT_FOUND', 'La sucursal no existe');
+    if (input.active === true && !current.active) await assertBranchRoom(tx);
     const updated = await tx.branch.update({ where: { id }, data: input });
     const diff = changedFields(toBranch(current), toBranch(updated));
     if (diff) {

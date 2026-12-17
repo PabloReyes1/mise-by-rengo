@@ -5,14 +5,14 @@
 import type { PrismaClient } from '../generated/prisma/client.js';
 import { newDbId } from './ids.js';
 import { hashSecret, temporaryPassword } from './secrets.js';
-import { loadDemoUsers, loadDevUser, loadTemplate, type DevUser } from './templates.js';
+import { loadDemoUsers, loadDevUser, loadPlan, loadTemplate, type DevUser } from './templates.js';
 
 export interface SeedOptions {
   templatesDir: string;
   template: string;
   /** Nombre comercial del cliente */
   tradeName: string;
-  /** Plan de la licencia (PA-014: los planes los define RENGO; SC-04) */
+  /** Plan de la licencia: BASICO, PRO, PRO_FEL o MVP (desarrollo), templates/seed/plans.json (Docs/21) */
   plan: string;
   /** Usuario del administrador inicial */
   adminUsername: string;
@@ -31,18 +31,14 @@ export interface SeedResult {
   adminPassword: string;
 }
 
-/** Valores iniciales de la licencia (SC-04): sin vencimiento hasta que RENGO la configure. */
-const INITIAL_LICENSE = {
-  modules: { recipes: true, ai: false, multiBranch: false, advancedReports: true },
-  limits: { branches: 1, devices: 15, aiQuestionsPerMonth: 100 },
-};
-
 export async function seedClient(prisma: PrismaClient, options: SeedOptions): Promise<SeedResult> {
   if ((await prisma.clientSettings.count()) > 0) {
     throw new Error('La base ya tiene datos: el seed solo se usa con un cliente nuevo');
   }
 
   const t = loadTemplate(options.templatesDir, options.template);
+  // Licencia inicial sin vencimiento hasta que DENGO la configure con licencia.sh (SC-04)
+  const plan = loadPlan(options.templatesDir, options.plan);
   const adminPassword = temporaryPassword();
   const branchId = newDbId();
   const stationId = newDbId();
@@ -60,7 +56,9 @@ export async function seedClient(prisma: PrismaClient, options: SeedOptions): Pr
         discountsEnabled: t.settings.discountsEnabled,
       },
     });
-    await tx.license.create({ data: { id: newDbId(), plan: options.plan, ...INITIAL_LICENSE } });
+    await tx.license.create({
+      data: { id: newDbId(), plan: options.plan, modules: plan.modules, limits: plan.limits },
+    });
     await tx.branch.create({ data: { id: branchId, name: t.branch.name } });
     await tx.kitchenStation.create({
       data: {

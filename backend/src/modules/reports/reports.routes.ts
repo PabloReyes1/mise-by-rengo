@@ -22,6 +22,7 @@ import { authenticate } from '../../core/auth.js';
 import { AppError } from '../../core/errors.js';
 import { toApiId, toDbId } from '../../core/ids.js';
 import { authorize } from '../auth/index.js';
+import { requireModule } from '../config/index.js';
 import { REPORTS, reportByCode, type Availability, type ReportDef } from './catalog.js';
 import { dashboardToday } from './dashboard.service.js';
 import { toCsv, toXlsx } from './export.js';
@@ -38,6 +39,8 @@ function allowed(req: FastifyRequest, r: ReportDef): boolean {
 
 export const reportsRoutes: FastifyPluginCallbackZod = (app, _options, done) => {
   const { prisma } = app;
+  // Dashboard y reportes solo con el módulo advancedReports (RF-257); el corte de caja no depende de él
+  const plan = requireModule(prisma, 'advancedReports');
 
   async function availability(): Promise<Availability> {
     const [settings, license] = await Promise.all([
@@ -75,7 +78,7 @@ export const reportsRoutes: FastifyPluginCallbackZod = (app, _options, done) => 
   app.get(
     '/api/dashboard/today',
     {
-      preHandler: [authenticate],
+      preHandler: [authenticate, plan],
       schema: { querystring: dashboardQuerySchema, response: { 200: dashboardSchema } },
     },
     async (req) => {
@@ -94,7 +97,7 @@ export const reportsRoutes: FastifyPluginCallbackZod = (app, _options, done) => 
   app.get(
     '/api/reports',
     {
-      preHandler: [authenticate, authorize('reports.view')],
+      preHandler: [authenticate, plan, authorize('reports.view')],
       schema: { response: { 200: z.array(reportInfoSchema) } },
     },
     async (req) => {
@@ -117,7 +120,7 @@ export const reportsRoutes: FastifyPluginCallbackZod = (app, _options, done) => 
   app.get(
     '/api/reports/options',
     {
-      preHandler: [authenticate, authorize('reports.view')],
+      preHandler: [authenticate, plan, authorize('reports.view')],
       schema: { response: { 200: reportOptionsSchema } },
     },
     async (req) => {
@@ -153,7 +156,7 @@ export const reportsRoutes: FastifyPluginCallbackZod = (app, _options, done) => 
   app.get(
     '/api/reports/:code',
     {
-      preHandler: [authenticate, authorize('reports.view')],
+      preHandler: [authenticate, plan, authorize('reports.view')],
       schema: {
         params: codeParams,
         querystring: reportQuerySchema,
@@ -166,7 +169,7 @@ export const reportsRoutes: FastifyPluginCallbackZod = (app, _options, done) => 
   app.get(
     '/api/reports/:code/export',
     {
-      preHandler: [authenticate, authorize('reports.view'), authorize('reports.export')],
+      preHandler: [authenticate, plan, authorize('reports.view'), authorize('reports.export')],
       schema: {
         params: codeParams,
         querystring: z.intersection(reportQuerySchema, reportExportQuerySchema),

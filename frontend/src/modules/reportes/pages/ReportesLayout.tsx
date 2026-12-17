@@ -2,6 +2,7 @@
 // (RF-170). Quien también administra vuelve a Administración desde aquí.
 import { ArrowLeft } from 'lucide-react';
 import { Link, Outlet, useLocation } from 'react-router';
+import { PlanUpgrade, useModule } from '../../../core/config/index.js';
 import { hasPermission, useSession } from '../../../core/session/index.js';
 import { cx } from '../../../core/ui/index.js';
 
@@ -10,6 +11,8 @@ const ADMIN_PERMISSIONS = ['config.restaurant', 'config.menu', 'config.users', '
 export function ReportesLayout() {
   const session = useSession();
   const { pathname } = useLocation();
+  // Básico no trae dashboard ni reportes (RF-257): se muestra la invitación a Mise Pro
+  const reportsOn = useModule('advancedReports');
   const tabs = [
     hasPermission(session, 'dashboard.view_all') || hasPermission(session, 'dashboard.view_own')
       ? { to: '/reportes', label: 'Hoy', end: true }
@@ -55,7 +58,7 @@ export function ReportesLayout() {
           </Link>
         )}
       </div>
-      <Outlet />
+      {reportsOn ? <Outlet /> : <PlanUpgrade module="advancedReports" />}
     </div>
   );
 }

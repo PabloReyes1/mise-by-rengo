@@ -89,7 +89,8 @@ describe('GET /api/config/public', () => {
       currencySymbol: 'Q',
       timeZone: 'America/Guatemala',
       licenseStatus: 'ACTIVA',
-      modules: { recipes: true, ai: false },
+      modules: { recipes: true, fel: false },
+      plan: 'MVP',
     });
   });
 });
@@ -288,5 +289,75 @@ describe('KDS: umbrales y recordatorio (SC-54, doc 17 §5 arreglo 4)', () => {
       },
     });
     expect(res.statusCode).toBe(400);
+  });
+});
+
+describe('plan: módulos con candado y límites (RF-257, RF-258)', () => {
+  const setPlan = (modules: object, limits: object) =>
+    prisma.license.updateMany({ data: { modules, limits } });
+
+  it('Básico: el dashboard y los reportes responden MODULE_DISABLED', async () => {
+    await setPlan({ advancedReports: false, recipes: false }, {});
+    for (const url of ['/api/dashboard/today', '/api/reports', '/api/reports/options']) {
+      const res = await app.inject({ method: 'GET', url, headers });
+      expect(res.statusCode, url).toBe(403);
+      expect(res.json().error.code).toBe('MODULE_DISABLED');
+      expect(res.json().error.details.module).toBe('advancedReports');
+    }
+  });
+
+  it('la configuración pública dice el plan y qué módulos trae', async () => {
+    await prisma.license.updateMany({ data: { plan: 'BASICO', modules: { recipes: false } } });
+    const res = (await app.inject({ method: 'GET', url: '/api/config/public' })).json();
+    expect(res.plan).toBe('BASICO');
+    expect(res.modules.recipes).toBe(false);
+    expect(res).toHaveProperty('platformWhatsapp');
+  });
+
+  it('un equipo nuevo por encima del límite no se registra; los registrados siguen entrando', async () => {
+    const active = await prisma.device.count({ where: { revokedAt: null } });
+    await setPlan({}, { devices: active });
+    const res = await app.inject({
+      method: 'POST',
+      url: '/api/auth/login',
+      payload: { username: 'dev', password: 'desarrollo-local' },
+    });
+    expect(res.statusCode).toBe(403);
+    expect(res.json().error.code).toBe('PLAN_LIMIT');
+    expect(res.json().error.message).toContain(`${active} equipos`);
+    // El equipo que ya existía entra sin problema
+    expect((await loginAs('dev', 'desarrollo-local')).authorization).toMatch(/^Bearer /);
+  });
+
+  it('sin multiBranch no se crea una segunda sucursal', async () => {
+    await setPlan({ multiBranch: false }, {});
+    const res = await app.inject({
+      method: 'POST',
+      url: '/api/branches',
+      headers,
+      payload: {
+        name: 'Zona 10',
+        address: '',
+        phone: '',
+        timezone: null,
+        folioPrefix: 'Z',
+        active: true,
+      },
+    });
+    expect(res.statusCode).toBe(403);
+    expect(res.json().error.code).toBe('PLAN_LIMIT');
+  });
+
+  it('con multiBranch se respeta limits.branches', async () => {
+    await setPlan({ multiBranch: true }, { branches: 2 });
+    const create = (name: string, folioPrefix: string) =>
+      app.inject({
+        method: 'POST',
+        url: '/api/branches',
+        headers,
+        payload: { name, address: '', phone: '', timezone: null, folioPrefix, active: true },
+      });
+    expect((await create('Zona 10', 'Z')).statusCode).toBe(201);
+    expect((await create('Zona 4', 'Y')).json().error.code).toBe('PLAN_LIMIT');
   });
 });

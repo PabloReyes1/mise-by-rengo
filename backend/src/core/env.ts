@@ -19,10 +19,15 @@ const envSchema = z
       .enum(['fatal', 'error', 'warn', 'info', 'debug', 'trace', 'silent'])
       .default('warn'),
     AI_PROVIDER: z.string().optional(),
-    /** Sin valor por defecto: lo indica RENGO (Docs/10 §2.1) */
+    /** Sin valor por defecto: lo indica DENGO (Docs/10 §2.1) */
     AI_MODEL: z.string().optional(),
     AI_API_KEY: z.string().optional(),
     AI_MAX_TOKENS: z.coerce.number().int().positive().default(800),
+    /** WhatsApp de DENGO que la app muestra para pedir Pro o más saldo (RF-257), ej. 50212345678 */
+    PLATFORM_WHATSAPP: z
+      .string()
+      .regex(/^\d{8,15}$/, 'solo dígitos, con código de país')
+      .optional(),
     /** Dominio público (CORS y orígenes de Socket.IO) */
     PUBLIC_DOMAIN: z.string().min(1),
     MIN_FRONTEND_VERSION: z.string().regex(/^\d+\.\d+\.\d+$/, 'debe tener formato X.Y.Z'),

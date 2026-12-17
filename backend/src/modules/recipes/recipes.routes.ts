@@ -22,8 +22,8 @@ import type { FastifyRequest } from 'fastify';
 import type { FastifyPluginCallbackZod } from 'fastify-type-provider-zod';
 import { z } from 'zod';
 import { authenticate } from '../../core/auth.js';
-import { AppError } from '../../core/errors.js';
 import { authorize } from '../auth/index.js';
+import { requireModule } from '../config/index.js';
 import type { Actor } from '../floor/index.js';
 import {
   createIngredient,
@@ -55,14 +55,8 @@ function actor(req: FastifyRequest): Actor {
 export const recipesRoutes: FastifyPluginCallbackZod = (app, _options, done) => {
   const { prisma } = app;
 
-  /** El módulo se puede apagar por licencia (modules.recipes = false). Si no dice nada, está activo. */
-  async function moduleOn() {
-    const license = await prisma.license.findFirst({ select: { modules: true } });
-    const modules = (license?.modules ?? {}) as Record<string, unknown>;
-    if (modules['recipes'] === false)
-      throw new AppError('MODULE_DISABLED', 'Recetas y costeo no está incluido en tu plan');
-  }
-  const guard = [authenticate, authorize('config.recipes'), moduleOn];
+  /** El módulo se apaga por licencia (modules.recipes = false, RF-257). Si no dice nada, está activo. */
+  const guard = [authenticate, authorize('config.recipes'), requireModule(prisma, 'recipes')];
 
   app.get(
     '/api/units',
