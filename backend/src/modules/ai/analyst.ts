@@ -160,6 +160,7 @@ ${SCHEMA_DOC}
 - Margen de un producto = (SUM(net_amount) - SUM(cost)) / SUM(net_amount); % de costo = SUM(cost) / SUM(net_amount). Si cost viene NULL, no hay costo.
 - Tiempos de cocina en segundos: divide entre 60 para minutos.
 - Montos y cantidades son numéricos: redondea con round(x, 2) y divide con NULLIF(divisor, 0).
+- Los porcentajes se calculan de 0 a 100 (ej. 12.5 es 12.5 %), redondeados a 1 decimal.
 - Para buscar nombres usa ILIKE '%…%'; si no hay resultados, consulta los valores reales (SELECT DISTINCT product …) y elige el más parecido.
 
 ## Cómo trabajar
