@@ -3,6 +3,7 @@
 export { AdminLayout } from './pages/AdminLayout.js';
 export { CashRegistersPage } from './pages/CashRegistersPage.js';
 export { ConflictsPage } from './pages/ConflictsPage.js';
+export { InvoicesPage } from './pages/InvoicesPage.js';
 export { CostingPage } from './pages/CostingPage.js';
 export { DevicesPage } from './pages/DevicesPage.js';
 export { IngredientsPage } from './pages/IngredientsPage.js';

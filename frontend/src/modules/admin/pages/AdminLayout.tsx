@@ -9,6 +9,7 @@ import {
   Calculator,
   ChefHat,
   ChevronsLeft,
+  FileText,
   CreditCard,
   LayoutGrid,
   ListChecks,
@@ -69,6 +70,14 @@ const SECTIONS: {
     label: 'Motivos',
     icon: ListChecks,
     permission: ['config.payments', 'config.discounts'],
+  },
+  // Facturación FEL (Docs/22): con candado si el plan no la trae
+  {
+    to: '/admin/facturas',
+    label: 'Facturas',
+    icon: FileText,
+    permission: 'fel.manage',
+    module: 'fel',
   },
   {
     to: '/admin/dispositivos',

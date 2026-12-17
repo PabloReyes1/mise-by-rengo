@@ -60,4 +60,4 @@ export function useTicketPrinter(docType: DocType): (doc: PrintDocument) => Prom
   return (doc) => printWithDialog(withTemplate(doc, style, logoUrl), style.paperWidth);
 }
 
-export { PlanUpgrade, useDengoWhatsapp, useModule } from './plan.js';
+export { PlanUpgrade, useDengoWhatsapp, useFelReceiptInfo, useModule } from './plan.js';

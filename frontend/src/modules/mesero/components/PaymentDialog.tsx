@@ -2,15 +2,19 @@
 // Lo usan el mesero y la caja. Propina sugerida y editable (S-10) en chips 0/10/15 %/Otro, pagos
 // mixtos, efectivo: se escribe lo recibido o "Exacto" (sin botones de billetes, RENGO 2026-11-23), con el vuelto en grande
 // (Docs/18 §6c, reemplaza la regla "sin botones de billetes" del 2026-11-23), referencia
-// opcional en tarjeta, NIT o CF. Lo cobrado tiene que sumar exactamente el total.
+// opcional en tarjeta, NIT o CF. Lo cobrado tiene que sumar exactamente el total. Con el módulo fel
+// (Docs/22 §7) se pide factura: NIT con búsqueda en la SAT, CUI o CF; sin internet sale en
+// contingencia con número de acceso.
 import type { Bill, PaymentMethod } from '@mise/shared/contracts/billing';
+import type { InvoiceRequest, TaxIdLookupResult } from '@mise/shared/contracts/fel';
 import { sumMoney, toCents, fromCents } from '@mise/shared/domain/billing';
 import { newId } from '@mise/shared/domain/ids';
-import { Banknote, CircleAlert, CircleCheck, Plus, Trash2, Wallet } from 'lucide-react';
+import { Banknote, CircleAlert, CircleCheck, Plus, Search, Trash2, Wallet } from 'lucide-react';
 import { useState } from 'react';
-import { usePublicConfig, useRegional } from '../../../core/config/index.js';
+import { apiFetch } from '../../../core/api/index.js';
+import { useModule, usePublicConfig, useRegional } from '../../../core/config/index.js';
 import { formatMoney, toMoney } from '../../../core/format/index.js';
-import { Button, cx, Modal, TextInput } from '../../../core/ui/index.js';
+import { Button, cx, Modal, Switch, TextInput } from '../../../core/ui/index.js';
 import { usePaymentMethods } from '../api/bill-api.js';
 import { suggestedTipPct, tipForPct, tipPercentOptions } from './pos-helpers.js';
 
@@ -33,6 +37,15 @@ export interface PaymentResult {
   }[];
   customerNit: string;
   customerTaxName: string;
+  /** Factura FEL; con `contingency` si se cobró sin internet (Docs/22 §5.2) */
+  invoice?: InvoiceRequest;
+}
+
+/** Número de acceso de contingencia: 9 dígitos de 100000000 a 999999999 (SAT anexo 5.4). */
+export function newAccessNumber(): string {
+  const n = new Uint32Array(1);
+  crypto.getRandomValues(n);
+  return String(100_000_000 + (n[0]! % 900_000_000));
 }
 
 export function PaymentDialog({
@@ -112,6 +125,26 @@ function PaymentForm({
   const list: PaymentRow[] = base.length === 1 ? [{ ...base[0]!, amount: due }] : base;
   const [nit, setNit] = useState('CF');
   const [taxName, setTaxName] = useState('');
+  const felOn = useModule('fel');
+  const [invoice, setInvoice] = useState(felOn);
+  const [email, setEmail] = useState('');
+  const [lookup, setLookup] = useState<{ busy: boolean; message: string | null }>({
+    busy: false,
+    message: null,
+  });
+  const searchNit = async () => {
+    const id = nit.replace(/[\s-]/g, '').toUpperCase();
+    if (!id || id === 'CF') return;
+    const kind = /^\d{13}$/.test(id) ? 'CUI' : 'NIT';
+    setLookup({ busy: true, message: null });
+    try {
+      const r = await apiFetch<TaxIdLookupResult>(`/fel/tax-id/${kind}/${encodeURIComponent(id)}`);
+      if (r.name) setTaxName(r.name);
+      setLookup({ busy: false, message: r.message });
+    } catch {
+      setLookup({ busy: false, message: 'Sin conexión: escribe el nombre' });
+    }
+  };
 
   const methodOf = (id: string): PaymentMethod | undefined =>
     methods.data?.find((m) => m.id === id);
@@ -161,6 +194,24 @@ function PaymentForm({
           tipAmount: tipValue,
           customerNit: nit.trim() || 'CF',
           customerTaxName: taxName.trim(),
+          ...(felOn && invoice
+            ? {
+                invoice: {
+                  receiverId: nit.trim() || 'CF',
+                  ...(taxName.trim() ? { receiverName: taxName.trim() } : {}),
+                  ...(email.trim() ? { email: email.trim() } : {}),
+                  // Sin internet el documento sale en contingencia con su número de acceso
+                  ...(navigator.onLine
+                    ? {}
+                    : {
+                        contingency: {
+                          accessNumber: newAccessNumber(),
+                          issuedAt: new Date().toISOString(),
+                        },
+                      }),
+                },
+              }
+            : {}),
           payments: list.map((r) => {
             const m = methodOf(r.methodId);
             return {
@@ -385,28 +436,71 @@ function PaymentForm({
         </p>
       )}
 
-      <details className="group rounded-md border border-accent">
+      <details className="group rounded-md border border-accent" open={felOn && invoice}>
         <summary className="flex min-h-12 cursor-pointer items-center justify-between gap-3 px-4 text-base font-semibold">
-          <span>Datos del recibo</span>
+          <span>{felOn && invoice ? 'Datos de la factura' : 'Datos del recibo'}</span>
           <span className="text-sm text-secondary">
             NIT {nit.trim() || 'CF'}
             {taxName.trim() ? ` · ${taxName.trim()}` : ''}
           </span>
         </summary>
         <div className="grid gap-3 px-4 pb-4 sm:grid-cols-2">
+          {felOn && (
+            <div className="sm:col-span-2">
+              <Switch
+                label="Factura electrónica"
+                hint="Se certifica al cobrar. Sin internet sale en contingencia."
+                checked={invoice}
+                onChange={setInvoice}
+              />
+            </div>
+          )}
+          <div className="flex items-end gap-2">
+            <TextInput
+              className="flex-1"
+              label={felOn && invoice ? 'NIT o CUI' : 'NIT'}
+              hint='"CF" si es consumidor final'
+              value={nit}
+              maxLength={20}
+              onChange={(e) => {
+                setNit(e.target.value);
+                setLookup({ busy: false, message: null });
+              }}
+              onBlur={() => felOn && invoice && void searchNit()}
+            />
+            {felOn && invoice && (
+              <Button
+                variant="secondary"
+                icon={<Search />}
+                loading={lookup.busy}
+                onClick={() => void searchNit()}
+                aria-label="Buscar el nombre en la SAT"
+              >
+                Buscar
+              </Button>
+            )}
+          </div>
           <TextInput
-            label="NIT"
-            hint='"CF" si es consumidor final'
-            value={nit}
-            maxLength={20}
-            onChange={(e) => setNit(e.target.value)}
-          />
-          <TextInput
-            label="Nombre (opcional)"
+            label={felOn && invoice ? 'Nombre en la factura' : 'Nombre (opcional)'}
             value={taxName}
             maxLength={120}
             onChange={(e) => setTaxName(e.target.value)}
           />
+          {lookup.message && (
+            <p role="status" className="text-sm font-semibold text-primary sm:col-span-2">
+              {lookup.message}
+            </p>
+          )}
+          {felOn && invoice && (
+            <TextInput
+              className="sm:col-span-2"
+              label="Correo (opcional)"
+              type="email"
+              value={email}
+              maxLength={120}
+              onChange={(e) => setEmail(e.target.value)}
+            />
+          )}
         </div>
       </details>
 

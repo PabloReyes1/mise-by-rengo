@@ -1,6 +1,9 @@
 // Plan del cliente (RF-257, Docs/21 §4): qué módulos trae y la invitación a Mise Pro con candado.
 // El precio no va aquí: solo se dice qué trae Pro y cómo pedirlo a DENGO.
 import { moduleOn, type ModuleKey } from '@mise/shared/contracts/config';
+import type { FelReceiptInfo } from '@mise/shared/contracts/fel';
+import { useQuery } from '@tanstack/react-query';
+import { apiFetch } from '../api/index.js';
 import { Check, Lock, MessageCircle } from 'lucide-react';
 import { Card } from '../ui/index.js';
 import { usePublicConfig } from './public.js';
@@ -113,4 +116,30 @@ export function PlanUpgrade({ module }: { module: ModuleKey }) {
       )}
     </Card>
   );
+}
+
+const FEL_INFO_KEY = 'mise.fel.receiptInfo';
+
+/**
+ * Datos del emisor para imprimir la factura, también sin internet (Docs/22 §6): se guardan en el
+ * equipo cada vez que llegan del servidor.
+ */
+export function useFelReceiptInfo() {
+  const on = useModule('fel');
+  return useQuery({
+    queryKey: ['fel', 'receipt-info'],
+    enabled: on,
+    staleTime: 60 * 60_000,
+    queryFn: async () => {
+      try {
+        const info = await apiFetch<FelReceiptInfo>('/fel/receipt-info');
+        localStorage.setItem(FEL_INFO_KEY, JSON.stringify(info));
+        return info;
+      } catch (err) {
+        const saved = localStorage.getItem(FEL_INFO_KEY);
+        if (saved) return JSON.parse(saved) as FelReceiptInfo;
+        throw err;
+      }
+    },
+  });
 }

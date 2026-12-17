@@ -86,6 +86,10 @@ export const invoiceRowSchema = receiptInvoiceSchema.extend({
   canCredit: z.boolean(),
   /** Lo que queda por acreditar */
   creditable: moneySchema,
+  /** Productos facturados (para la nota de crédito por ítems) */
+  items: z.array(
+    z.object({ orderItemId: idSchema, description: z.string(), quantity: z.number() }),
+  ),
 });
 export type InvoiceRow = z.infer<typeof invoiceRowSchema>;
 

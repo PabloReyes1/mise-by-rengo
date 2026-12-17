@@ -38,6 +38,8 @@ export function encodeEscPos(doc: PrintDocument, options: EscPosOptions): Uint8A
     encoder.align(row.align).bold(row.bold).size(w, h).line(row.text);
   }
   encoder.size(1, 1).bold(false).align('left');
+  // QR del verificador SAT (modelo 2, módulo 6, corrección M)
+  if (doc.footerQr) encoder.align('center').qrcode(doc.footerQr, 2, 6, 'm').newline().align('left');
   if (doc.openDrawer) encoder.pulse();
   // Zumbador (ESC B n t): 2 pitidos de 100 ms, en las impresoras Epson que lo traen
   if (doc.beep) encoder.raw([0x1b, 0x42, 2, 1]);

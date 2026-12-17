@@ -15,11 +15,21 @@ import {
 } from 'lucide-react';
 import { useState } from 'react';
 import { Link, useLocation, useNavigate, useParams } from 'react-router';
-import { usePublicConfig, useRegional, useTicketPrinter } from '../../../core/config/index.js';
+import {
+  useFelReceiptInfo,
+  usePublicConfig,
+  useRegional,
+  useTicketPrinter,
+} from '../../../core/config/index.js';
 import { formatDateTime, formatMoney } from '../../../core/format/index.js';
 import { QrShowDialog, useConnectivity } from '../../../core/offline/index.js';
 import { useDevice } from '../../../core/session/index.js';
-import { precuentaDocument, reciboDocument } from '../../../core/print/index.js';
+import {
+  precuentaDocument,
+  reciboDocument,
+  reciboFelFrom,
+  reciboFelOffline,
+} from '../../../core/print/index.js';
 import {
   Badge,
   Button,
@@ -172,6 +182,11 @@ export function BillsPage() {
   };
 
   // Cobro (H3 #19): con la versión fresca de la cuenta; al aplicarse se imprime el recibo
+  const felInfo = useFelReceiptInfo();
+  const felFormat = {
+    money: (a: string) => formatMoney(a, regional),
+    dateTime: (iso: string) => formatDateTime(iso, regional),
+  };
   const collect = async (bill: Bill, result: PaymentResult) => {
     const fresh = navigator.onLine ? ((await bills.refetch()).data ?? list) : list;
     const current = fresh.find((b) => b.id === bill.id) ?? bill;
@@ -220,10 +235,57 @@ export function BillsPage() {
                   : null,
                 reprint: false,
                 legend: 'Este documento no es una factura.',
+                fel: r.invoice ? reciboFelFrom(r.invoice, felFormat) : null,
               }),
             );
             if (r.occupancyClosed)
               void navigate(cashRegisterId ? '/caja' : '/mesero', { state: { closed: title } });
+          } else if (result.invoice?.contingency && felInfo.data) {
+            // Sin internet: el cliente se lleva el documento en contingencia (Docs/22 §5.2); el
+            // cobro y la factura se certifican al volver la conexión
+            const c = result.invoice.contingency;
+            const due = (Number(current.total) + Number(result.tipAmount)).toFixed(2);
+            void printReceipt(
+              reciboDocument({
+                restaurant: config.data?.tradeName ?? '',
+                folio: 'SIN CONEXIÓN',
+                paidAt: formatDateTime(c.issuedAt, regional),
+                where: `${title} · ${current.name}`,
+                cashier: '',
+                waiter: occ.waiterName,
+                customer: result.invoice.receiverId,
+                items: itemsOf(current).map((i) => ({
+                  quantity: i.quantity,
+                  name: i.productName,
+                  amount: formatMoney(i.lineTotal, regional),
+                })),
+                subtotal: formatMoney(current.subtotal, regional),
+                discount:
+                  current.discountTotal !== '0.00'
+                    ? formatMoney(current.discountTotal, regional)
+                    : null,
+                tip: result.tipAmount !== '0.00' ? formatMoney(result.tipAmount, regional) : null,
+                total: formatMoney(due, regional),
+                payments: result.payments.map((p) => ({
+                  label: 'Pago',
+                  amount: formatMoney(p.amount, regional),
+                })),
+                cash: null,
+                reprint: false,
+                legend: 'Cobrado sin conexión.',
+                fel: reciboFelOffline(
+                  felInfo.data,
+                  {
+                    accessNumber: c.accessNumber,
+                    issuedAt: c.issuedAt,
+                    receiverId: result.invoice.receiverId,
+                    receiverName: result.invoice.receiverName ?? '',
+                    total: current.total,
+                  },
+                  felFormat,
+                ),
+              }),
+            );
           }
           after(o);
         },

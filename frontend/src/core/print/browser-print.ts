@@ -28,7 +28,7 @@ export function ticketHtml(doc: PrintDocument, width: PaperWidth): string {
   const logo = doc.logoUrl
     ? `<div style="text-align:center;white-space:normal"><img src="${escapeHtml(doc.logoUrl)}" alt="" style="max-width:60%;max-height:25mm;filter:grayscale(1)"></div>`
     : '';
-  const qrs = (doc.qrCodes ?? [])
+  const qrs = [...(doc.footerQr ? [doc.footerQr] : []), ...(doc.qrCodes ?? [])]
     .map(
       (text, i, all) =>
         `<div style="margin:2mm auto 0;width:${width === 80 ? 50 : 44}mm;white-space:normal">${qrSvg(text, all.length > 1 ? `QR ${i + 1} de ${all.length}` : 'Código QR')}${all.length > 1 ? `<div style="text-align:center">${i + 1} de ${all.length}</div>` : ''}</div>`,

@@ -35,6 +35,10 @@ export function encodeEposPrint(doc: PrintDocument, width: PaperWidth): string {
     state = { align: row.align, em: row.bold, dw, dh };
     parts.push(`<text>${escapeXml(row.text)}&#10;</text>`);
   }
+  if (doc.footerQr)
+    parts.push(
+      `<text align="center"/><symbol type="qrcode_model_2" level="level_m" width="5">${escapeXml(doc.footerQr)}</symbol><feed/>`,
+    );
   if (doc.openDrawer) parts.push('<pulse drawer="drawer_1" time="pulse_100"/>');
   if (doc.beep) parts.push('<sound pattern="pattern_a" repeat="1"/>');
   // En ePOS el corte total o parcial lo decide la impresora; "feed" avanza el papel y corta

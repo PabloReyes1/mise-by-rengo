@@ -271,6 +271,9 @@ No es factura.
 ================================
 ```
 
+
+> **Con factura FEL (2026-12-17, doc 22 §7):** el recibo sale como factura certificada (emisor, NIT y establecimiento; tipo de documento; serie, número y autorización; receptor; total de la factura sin propina e IVA incluido; frases; certificador; QR del verificador SAT), como **documento en contingencia** (número de acceso y el pie de la SAT) o como recibo con "Factura pendiente de certificar". El QR (`footerQr`) sale en ESC/POS, ePOS y el diálogo del sistema.
+
 ### 4.4 Corte de caja
 **Dispara:** al cerrar el turno; reimpresión desde Caja › Turnos.
 **Contenido:** caja, sucursal, cajero que abrió y que cerró, horas, fondo inicial, ventas por método, propinas, retiros, depósitos, reaperturas, efectivo esperado, contado, diferencia, conteo por denominación (si se hizo), número de cuentas, descuentos y cancelaciones del turno, firmas. Los **reversos por reapertura** son las cuentas en efectivo reabiertas durante este turno, aunque se hayan cobrado en otro turno (RF-069); restan del esperado de este turno.

@@ -78,6 +78,13 @@ export async function listInvoices(
       voidError: r.voidError,
       canCredit: !small && creditable.gt(0),
       creditable: creditable.toFixed(2),
+      items: ((r.lines ?? []) as { orderItemId?: string; description: string; qty?: number }[])
+        .filter((l) => r.docType !== 'NCRE' && l.orderItemId)
+        .map((l) => ({
+          orderItemId: toApiId(l.orderItemId!),
+          description: l.description,
+          quantity: l.qty ?? 1,
+        })),
     });
   }
   return out;

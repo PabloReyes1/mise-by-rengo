@@ -40,6 +40,11 @@ export interface PrintDocument {
    * con el diálogo; el texto que los explica va en `lines`.
    */
   qrCodes?: string[];
+  /**
+   * QR corto al pie que sale en cualquier impresora (ESC/POS, ePOS y diálogo): el del verificador
+   * de la SAT en la factura FEL (Docs/22 §7).
+   */
+  footerQr?: string;
 }
 
 /** Fila lista para imprimir: el texto ya cabe en el ancho de su tamaño de letra. */
