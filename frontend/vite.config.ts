@@ -5,6 +5,9 @@ import { VitePWA } from 'vite-plugin-pwa';
 // Ruta directa al archivo de temas: la configuración de Vite no lee shared como fuente
 import { BOTANICAL_GRAPHITE as botanicalGraphite } from '../shared/domain/theme/themes.js';
 
+// Backend al que va /api en desarrollo. Las pruebas E2E (tests/e2e) levantan uno aparte en MISE_API_PORT.
+const apiTarget = `http://127.0.0.1:${process.env['MISE_API_PORT'] ?? '3000'}`;
+
 // PWA única para todos los clientes (Docs/06 §3.4). La API va por URL relativa /api.
 export default defineConfig({
   resolve: {
@@ -55,9 +58,9 @@ export default defineConfig({
     port: 5173,
     // En desarrollo, /api va al backend local (en producción lo hace Caddy)
     proxy: {
-      '/api': 'http://127.0.0.1:3000',
+      '/api': apiTarget,
       // Tiempo real (Socket.IO, ADR-004): WebSocket hacia el backend
-      '/socket.io': { target: 'http://127.0.0.1:3000', ws: true },
+      '/socket.io': { target: apiTarget, ws: true },
     },
   },
 });
