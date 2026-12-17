@@ -298,3 +298,10 @@ En muchos restaurantes los meseros tomarán pedidos **con su teléfono** y no ha
 ## 8. Escalabilidad del servidor
 
 Ver [13-operacion.md](13-operacion.md#7-límites-y-crecimiento) para cálculos de RAM, conexiones y disco, y el plan de crecimiento (más RAM/CPU → PostgreSQL en su propia máquina → repartir clientes entre servidores).
+
+### ADR-013 — FEL con integración directa a Digifact, como DENGO-POS
+- **Estado:** **Aceptado** por Deniscito el 2026-12-17 (PA-061). Reemplaza la idea de FEL "vía RPA" de la Fase 3.
+- **Contexto:** El mercado guatemalteco exige factura electrónica (doc 21 §2.2). DENGO ya factura en producción con Digifact desde DENGO-POS, con muestras aprobadas por el certificador.
+- **Decisión:** se copia la biblioteca de DENGO-POS a `backend/src/modules/fel/lib/` y se integra con la API de Digifact (token, certificar, anular, consultar NIT, XML y PDF). Certificación síncrona al cobrar con reintentos en segundo plano y contingencia con número de acceso. Detalle en [doc 22](22-facturacion-fel.md).
+- **Consecuencias:** se maneja el IVA incluido en la factura; nuevas tablas `invoices` e `invoice_xml`; credenciales por cliente en su `.env`. Un robot (RPA) ya no hace falta.
+

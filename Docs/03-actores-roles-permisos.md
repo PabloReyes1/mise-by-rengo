@@ -74,6 +74,7 @@ Un usuario puede tener varios roles; sus permisos son la unión. Los permisos se
 | `dashboard.view_all` | Ver dashboard completo de la sucursal. |
 | `reports.view` | Acceder a reportería. |
 | `reports.financial` | Ver reportes de caja, rentabilidad y costos. |
+| `fel.manage` | Administrar facturas FEL: reintentar, anular, refacturar, notas de crédito y contingencias (doc 22). |
 | `reports.export` | Exportar reportes. |
 | `reports.audit` | Ver bitácora de auditoría. |
 | `ai.chat` | Usar el chatbot de reportes. |
@@ -123,6 +124,7 @@ Un usuario puede tener varios roles; sus permisos son la unión. Los permisos se
 | `dashboard.view_all` | ✅ | ✅ | — | — | — |
 | `reports.view` | ✅ | ✅ | — | — | — |
 | `reports.financial` | ✅ | ✅ | — | — | — |
+| `fel.manage` | ✅ | ✅ | — | — | — |
 | `reports.export` | ✅ | ✅ | — | — | — |
 | `reports.audit` | ✅ | ✅ | — | — | — |
 | `ai.chat` | ✅ | ✅ | — | — | — |

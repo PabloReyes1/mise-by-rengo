@@ -64,6 +64,7 @@ Si un paso falla, el script revierte los pasos anteriores (borra proceso pm2, bl
 | `LOG_LEVEL` | `warn` |
 | `AI_PROVIDER`, `AI_MODEL`, `AI_API_KEY`, `AI_MAX_TOKENS` | Asistente de IA (opcional). La llave es **de DENGO** (PA-030), la misma para todos los clientes; `AI_MODEL` lo define DENGO (PA-031) |
 | `PLATFORM_WHATSAPP` | WhatsApp de DENGO con código de país (ej. `50255683004`). La app lo muestra para pedir Mise Pro, más equipos o más preguntas (RF-257). Opcional |
+| `FEL_PROVIDER`, `DIGIFACT_ENV`, `DIGIFACT_NIT`, `DIGIFACT_USER`, `DIGIFACT_PASSWORD`, `DIGIFACT_SELLER_NAME`, `DIGIFACT_ESTABLISHMENT`, `DIGIFACT_AFILIACION`, `DIGIFACT_FRASES`, `FEL_DOC_TYPE`, `FEL_ALLOW_CF`, `FEL_CF_MAX_TOTAL`, `FEL_TIMEOUT_MS`, `FEL_RETRY_MINUTES`, `FEL_MAX_ATTEMPTS` | Facturación FEL (doc 22 §3), mismos nombres que DENGO-POS. Sin `FEL_PROVIDER` no se factura. Las credenciales de Digifact las pone DENGO (el restaurante no trata con el certificador); después `pm2 restart` del cliente y "Probar conexión" en Administración › Facturas |
 | `PUBLIC_DOMAIN` | `pos.lafonda.com` (CORS/orígenes permitidos de Socket.IO) |
 | `MIN_FRONTEND_VERSION` | Versión mínima aceptada |
 

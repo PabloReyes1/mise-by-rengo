@@ -13,6 +13,7 @@ import { billingModule } from '../modules/billing/index.js';
 import { cashModule } from '../modules/cash/index.js';
 import { catalogModule } from '../modules/catalog/index.js';
 import { configModule } from '../modules/config/index.js';
+import { felModule } from '../modules/fel/index.js';
 import { floorModule } from '../modules/floor/index.js';
 import { kitchenModule } from '../modules/kitchen/index.js';
 import { ordersModule } from '../modules/orders/index.js';
@@ -63,6 +64,8 @@ export interface BuildAppOptions {
   rateLimits?: Partial<RateLimits>;
   /** Caché de la licencia en ms (por defecto 30 s; 0 en pruebas) */
   licenseCacheMs?: number;
+  /** Variables de FEL (Docs/22 §3); por defecto process.env. En pruebas: FEL_PROVIDER=mock */
+  felEnv?: NodeJS.ProcessEnv;
   /** Rutas adicionales (pruebas) */
   register?: (app: App) => void | Promise<void>;
 }
@@ -102,6 +105,8 @@ export async function buildApp(options: BuildAppOptions): Promise<App> {
     await app.register(floorModule);
     await app.register(ordersModule);
     await app.register(kitchenModule);
+    // FEL antes que billing: el cobro usa app.fel (Docs/22)
+    await app.register(felModule, { env: options.felEnv ?? process.env });
     await app.register(billingModule);
     await app.register(cashModule);
     await app.register(recipesModule);

@@ -40,6 +40,7 @@ Cada módulo de negocio tiene **la misma carpeta en los tres lugares**, para que
 | Recetas y costeo | `recipes/` | `recipes/` | `admin/` |
 | Dashboard y reportes | `reports/` | `reports/` | `reportes/` |
 | Chatbot (F2) | `ai/` | `ai/` | `reportes/` |
+| Facturación electrónica FEL (doc 22) | `fel/` (con `fel/lib/` y `fel/lib/providers/`: lo copiado de DENGO-POS, sin Prisma) | `fel/` | `admin/` (`/admin/facturas`), `mesero/` y `caja/` (pedir factura al cobrar), `core/print/documents/` (bloque FEL del recibo) |
 | Sincronización sin internet | `sync/` | `sync/` | `core/offline/` |
 | Tiempo real | `realtime/` | `realtime/` | `core/realtime/` |
 | Bitácora | `audit/` | — | `admin/` (consulta en `reportes/`) |

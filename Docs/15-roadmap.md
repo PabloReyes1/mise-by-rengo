@@ -23,7 +23,7 @@ gantt
     section Fase 2
     Chatbot IA y reportes avanzados      :f2, after f1f, 6w
     section Fase 3
-    FEL vía RPA y multiestación          :f3, after f2, 8w
+    Multiestación                        :f3, after f2, 8w
 ```
 
 > Reparto del trabajo entre las 2 personas, por hito: ver [17-plan-de-trabajo.md](17-plan-de-trabajo.md).
@@ -64,7 +64,7 @@ gantt
 ### Fase 3
 | Funcionalidad | Nota |
 |---|---|
-| Facturación electrónica FEL vía RPA | Por ahora no se maneja IVA ni FEL (PA-002, PA-003). Se agregan con migraciones aditivas: estado de facturación, `invoice_events`, desglose de IVA y conexión del RPA (RF-271, RF-272, RF-274) |
+| ~~Facturación electrónica FEL vía RPA~~ | **Adelantada al MVP (2026-12-17, PA-061):** integración directa con Digifact como DENGO-POS (doc 22, ADR-013) |
 | Varias estaciones de cocina (ruteo por categoría, KDS por estación, comanda por estación) | Modelo ya preparado |
 | Multisucursal avanzado (reportes consolidados, precios por sucursal) | |
 | Panel de plataforma para RENGO (web) en lugar de scripts | Aprobado (2026-11-12) |

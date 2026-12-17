@@ -216,6 +216,8 @@ export const billingRoutes: FastifyPluginCallbackZod = (app, _options, done) => 
     async (req) => {
       const b = await branch(req);
       const r = await reopenBill(prisma, b, req.params.id, req.body, actor(req));
+      // La factura de una cuenta reabierta se anula (Docs/22 §5.3)
+      await app.fel.voidForBill(toDbId(req.params.id), 'Reapertura de la cuenta');
       announce(app, b, EV.billUpdated, ['branch', 'cash'], { occupancyId: r.occupancyId });
       return { ok: true, occupancyId: r.occupancyId };
     },
@@ -275,7 +277,10 @@ export const billingRoutes: FastifyPluginCallbackZod = (app, _options, done) => 
     },
     async (req) => {
       const b = await branch(req);
-      const r = await payBill(prisma, b, req.params.id, req.body, actor(req));
+      const r = await payBill(prisma, b, req.params.id, req.body, actor(req), app.fel.runtime);
+      // FEL después del commit (Docs/22 §5.1): una falla del certificador nunca deshace el cobro
+      if (r.invoiceId) await app.fel.certify(r.invoiceId);
+      r.receipt.invoice = await app.fel.receipt(toDbId(req.params.id));
       if (r.created) {
         announce(app, b, EV.billPaid, ['branch', 'cash'], { occupancyId: r.occupancyId });
         if (r.receipt.occupancyClosed)
@@ -290,7 +295,10 @@ export const billingRoutes: FastifyPluginCallbackZod = (app, _options, done) => 
       preHandler: [authenticate, authorize('bill.reprint'), tableAuthorization],
       schema: { params, response: { 200: receiptSchema } },
     },
-    async (req) => getReceipt(prisma, await branch(req), req.params.id, actor(req)),
+    async (req) => ({
+      ...(await getReceipt(prisma, await branch(req), req.params.id, actor(req))),
+      invoice: await app.fel.receipt(toDbId(req.params.id)),
+    }),
   );
 
   // Pre-cuenta (Docs/05 paso 10). Reimprimir pide bill.reprint o 🔑

@@ -44,6 +44,7 @@
         "dashboard.view_all",
         "reports.view",
         "reports.financial",
+        "fel.manage",
         "reports.export",
         "reports.audit",
         "ai.chat",
@@ -90,6 +91,7 @@
         "dashboard.view_all",
         "reports.view",
         "reports.financial",
+        "fel.manage",
         "reports.export",
         "reports.audit",
         "ai.chat"

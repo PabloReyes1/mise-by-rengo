@@ -23,6 +23,8 @@ model Bill {
   /// NIT o CF (único punto de extensión FEL en el MVP)
   customerNit     String?   @map("customer_nit")
   customerTaxName String?   @map("customer_tax_name")
+  /// Se cobró pidiendo factura FEL (Docs/22 §4)
+  requiresInvoice Boolean   @default(false) @map("requires_invoice")
   ownerDeviceId   String    @map("owner_device_id") @db.Uuid
   createdDeviceId String    @map("created_device_id") @db.Uuid
   version         Int       @default(0)

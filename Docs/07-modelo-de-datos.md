@@ -160,7 +160,7 @@ erDiagram
 **`license`** (una fila)
 | Columna | Tipo | Nota |
 |---|---|---|
-| plan | text | `BASICO`, `PRO`, ... (propuesta en [doc 21](21-plan-de-precios.md#11-cómo-se-configura), por aprobar en PA-060). El seed crea `MVP` (SC-04). El precio no se guarda en el sistema |
+| plan | text | `BASICO`, `PRO`, `PRO_FEL`, `MVP` (desarrollo) (propuesta en [doc 21](21-plan-de-precios.md#11-cómo-se-configura), por aprobar en PA-060). El seed crea `MVP` (SC-04). El precio no se guarda en el sistema |
 | status | text | `ACTIVA`, `GRACIA`, `SOLO_LECTURA`, `SUSPENDIDA` |
 | modules | jsonb | `{ "recipes": true, "ai": false, "multiBranch": false, "advancedReports": true }` |
 | limits | jsonb | `{ "branches": 1, "devices": 15, "aiQuestionsPerMonth": 100 }` — al llegar al límite de preguntas el chat se bloquea y pide contactar a RENGO (S-13) |
@@ -339,12 +339,14 @@ Fórmulas: `costo = Σ cantidad_convertida × (1 + merma%) × costo_unitario`; `
 **`ai_queries`** (PA-032: **no** se guardan conversaciones ni respuestas): id, user_id, branch_scope, asked_at, question text (truncada a 300 caracteres), semantic_query jsonb (la consulta interpretada, para repetirla), rows_returned, tokens_in, tokens_out, cost_usd, latency_ms, flagged (fuera de alcance o bloqueada). Retención: 12 meses.
 **`ai_usage_monthly`**: month, questions, tokens_in, tokens_out, cost_usd (para el límite de 100 preguntas al mes, S-13).
 
-### 4.8 Punto de extensión FEL
+### 4.8 Facturación FEL
 
-**Por ahora no se maneja IVA ni FEL** (PA-002, PA-003). En el MVP solo existen `bills.customer_nit` y `bills.customer_tax_name`. Cuando se implemente FEL (Fase 3) se agregarán con migraciones aditivas, sin cambiar lo existente:
-- `bills.invoice_status`, `invoice_number`, `invoice_uuid`.
-- Una cola `invoice_events` (emitir, con errores y reintentos) que consumirá el RPA. Cómo se conecta el RPA (base o API) se decide entonces.
-- El desglose del IVA incluido en el precio.
+**Implementado (2026-12-17, PA-061, doc 22 §4).** Reemplaza el punto de extensión: ya no hay RPA ni `invoice_events`.
+- **`invoices`**: un DTE por fila (factura de una cuenta o nota de crédito): `bill_id`, `branch_id`, `doc_type` (`FACT`/`FPEQ`/`NCRE`), `parent_invoice_id`, `status` (`PENDING`/`CERTIFIED`/`FAILED`/`VOIDED`), `internal_ref` único (folio, `folio-2` al refacturar, `NC-n`), receptor (`receiver_kind/id/name/email`), `total` y `tax_total` **sin propina**, `lines` (jsonb; en facturas cada línea guarda su `orderItemId`), `reason`, `issued_at`, `access_number` único (contingencia) con `contingency_reason` y `contingency_notified_at`, autorización (`uuid` único, `serie`, `number`, `certified_at`), emisor (`issuer_nit`, `issuer_name`, `establishment_code`), `environment`, reintentos (`attempts`, `last_attempt_at`, `error`) y anulación (`voided_at`, `void_reason`, `void_error`).
+- **`invoice_xml`**: `uuid` → XML certificado (la SAT exige guardarlo 4 años).
+- **`bills.requires_invoice`**, **`branches.fel_establishment_code`** y **`license.fel_year_start`** (año del bolsón, doc 21 §9).
+- `bills.customer_nit` y `customer_tax_name` guardan el receptor de la factura vigente.
+- El IVA se desglosa solo en la factura (precios con IVA incluido; IVA = neto − neto ÷ 1.12 por línea).
 
 ## 5. Vistas de la capa semántica (esquema `semantic`)
 

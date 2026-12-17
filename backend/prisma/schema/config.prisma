@@ -45,22 +45,26 @@ model License {
   limits              Json      @default("{}")
   validUntil          DateTime? @map("valid_until") @db.Date
   graceDays           Int       @default(0) @map("grace_days")
+  /// Inicio del año del bolsón de facturas FEL (Docs/21 §9, Docs/22 F-9)
+  felYearStart        DateTime? @map("fel_year_start") @db.Date
   updatedByPlatformAt DateTime  @default(now()) @map("updated_by_platform_at") @db.Timestamptz(6)
 
   @@map("license")
 }
 
 model Branch {
-  id          String  @id @db.Uuid
-  name        String
-  address     String  @default("")
-  phone       String  @default("")
-  nitOverride String? @map("nit_override")
-  timezone    String?
-  active      Boolean @default(true)
-  folioPrefix String  @default("") @map("folio_prefix")
+  id                   String  @id @db.Uuid
+  name                 String
+  address              String  @default("")
+  phone                String  @default("")
+  nitOverride          String? @map("nit_override")
+  timezone             String?
+  active               Boolean @default(true)
+  folioPrefix          String  @default("") @map("folio_prefix")
   /// Versión de la llave que firma los QR entre dispositivos (Docs/09 §6.5); sube al dar de baja un dispositivo
-  offlineKeyVersion Int @default(1) @map("offline_key_version")
+  offlineKeyVersion    Int     @default(1) @map("offline_key_version")
+  /// Código de establecimiento SAT para FEL (Docs/22 F-4); null = DIGIFACT_ESTABLISHMENT
+  felEstablishmentCode Int?    @map("fel_establishment_code")
 
   ticketTemplates TicketTemplate[]
   servicePeriods  ServicePeriod[]

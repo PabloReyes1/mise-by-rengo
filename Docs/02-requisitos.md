@@ -173,6 +173,7 @@ Detalle en [09-modo-sin-internet.md](09-modo-sin-internet.md).
 | RF-272 | Bitácora de intentos de certificación, con errores y reintentos (sin RPA: integración directa, PA-061). | Ver doc 22. | MVP |
 | RF-273 | Tipo de orden como catálogo extensible (`MESA`, `PARA_LLEVAR`). | Agregar un tipo nuevo no requiere migración destructiva. | MVP |
 | RF-274 | Desglose del IVA incluido en la factura FEL (los precios del menú ya incluyen IVA). | Ver doc 22. | MVP |
+| RF-280 a RF-289 | Facturación FEL: factura al cobrar, búsqueda de NIT, contingencia, reintentos, anulación, refacturar, notas de crédito, bolsón, PDF y aviso de contingencias. | Ver [doc 22 §10](22-facturacion-fel.md#10-requisitos-rf-280-a-rf-289). | MVP |
 
 ---
 

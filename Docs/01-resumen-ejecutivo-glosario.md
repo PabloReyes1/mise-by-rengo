@@ -33,9 +33,9 @@ El primer cliente es un restaurante pequeño en Guatemala que lleva sus cuentas 
 7. **Solo agregar.** Las migraciones de base solo agregan; las operaciones offline solo agregan.
 
 ### 1.5 Alcance resumido
-**Incluido:** configuración del restaurante, flujo operativo completo (mesa y para llevar), mesas con varios pedidos y varias cuentas, KDS de una estación, impresión térmica, recetas y costeo teórico (sin stock), dashboard del día, reportería centralizada con exportación, chatbot de IA de solo lectura, modo sin internet, administración de la plataforma multicliente.
+**Incluido:** configuración del restaurante, flujo operativo completo (mesa y para llevar), mesas con varios pedidos y varias cuentas, KDS de una estación, impresión térmica, recetas y costeo teórico (sin stock), dashboard del día, reportería centralizada con exportación, chatbot de IA de solo lectura, modo sin internet, administración de la plataforma multicliente y **facturación electrónica FEL** con Digifact (doc 22, desde 2026-12-17).
 
-**Fuera de alcance (solo puntos de extensión donde se indica):** delivery de cualquier tipo, pedidos en línea y menú público, reservaciones, inventario de existencias, impuestos configurables, facturación electrónica FEL (futura, vía RPA), varias estaciones de cocina (modelo preparado), servidor local, Docker, agentes de IA en WhatsApp/teléfono, pronósticos, promociones automáticas, reseñas, control de asistencia.
+**Fuera de alcance (solo puntos de extensión donde se indica):** delivery de cualquier tipo, pedidos en línea y menú público, reservaciones, inventario de existencias, impuestos configurables, varias estaciones de cocina (modelo preparado), servidor local, Docker, agentes de IA en WhatsApp/teléfono, pronósticos, promociones automáticas, reseñas, control de asistencia.
 
 ### 1.6 Arquitectura en una línea
 VPS Hetzner → Caddy (HTTPS, estáticos del frontend PWA, `/api/*` por dominio) → un proceso Node/Fastify por cliente en pm2 (solo `127.0.0.1`) → un PostgreSQL con una base por cliente. Ver [06-arquitectura-adr.md](06-arquitectura-adr.md).
@@ -94,9 +94,9 @@ VPS Hetzner → Caddy (HTTPS, estáticos del frontend PWA, `/api/*` por dominio)
 | **Service worker** | Script del navegador que guarda archivos en caché para uso sin conexión. |
 | **ESC/POS** | Lenguaje de comandos de impresoras térmicas. |
 | **Capa semántica** | Conjunto de vistas y métricas definidas que el chatbot puede consultar, en lugar de las tablas. |
-| **FEL** | Factura Electrónica en Línea (SAT Guatemala). Fuera de alcance, igual que el IVA (PA-002); se integrará vía RPA en el futuro. En el MVP solo se captura NIT/CF por cuenta. |
+| **FEL** | Factura Electrónica en Línea (SAT Guatemala). Se emite con el certificador Digifact al cobrar, igual que en DENGO-POS (doc 22). |
 | **NIT / CF** | Número de Identificación Tributaria / "Consumidor Final". |
-| **RPA** | *Robotic Process Automation*: robot de software que hará la facturación FEL en el futuro. |
+| **RPA** | *Robotic Process Automation*. Era la idea para FEL; se descartó (ADR-013): FEL se integra directo con el certificador. |
 | **Caddy** | Servidor web que da HTTPS y enruta cada dominio a su backend. |
 | **pm2** | Administrador de procesos de Node.js. |
 | **Dual WAN** | Router con dos salidas a internet (fibra + 4G) que cambia automáticamente. |

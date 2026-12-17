@@ -1,0 +1,61 @@
+// Facturación electrónica FEL (Docs/22 §4). Dueño: Deniscito.
+
+/// Un DTE por fila: factura de una cuenta pagada o nota de crédito (Docs/22 §4, decisión F-2)
+model Invoice {
+  id                    String    @id @db.Uuid
+  billId                String    @map("bill_id") @db.Uuid
+  branchId              String    @map("branch_id") @db.Uuid
+  /// FACT, FPEQ o NCRE
+  docType               String    @map("doc_type")
+  parentInvoiceId       String?   @map("parent_invoice_id") @db.Uuid
+  /// PENDING, CERTIFIED, FAILED, VOIDED
+  status                String    @default("PENDING")
+  /// Referencia interna que va al certificador (evita duplicados con VALIDAR)
+  internalRef           String    @unique @map("internal_ref")
+  /// NIT, CUI o CF
+  receiverKind          String    @map("receiver_kind")
+  receiverId            String    @map("receiver_id")
+  receiverName          String    @map("receiver_name")
+  receiverEmail         String?   @map("receiver_email")
+  /// Sin propina (decisión F-3)
+  total                 Decimal   @db.Decimal(12, 2)
+  taxTotal              Decimal   @default(0) @map("tax_total") @db.Decimal(12, 2)
+  /// Líneas enviadas (descripción, cantidad, precio con IVA, descuento) y, en notas, los ítems acreditados
+  lines                 Json      @default("[]")
+  reason                String?
+  issuedAt              DateTime  @map("issued_at") @db.Timestamptz(6)
+  accessNumber          String?   @unique @map("access_number") @db.VarChar(9)
+  contingencyReason     String?   @map("contingency_reason")
+  contingencyNotifiedAt DateTime? @map("contingency_notified_at") @db.Timestamptz(6)
+  uuid                  String?   @unique
+  serie                 String?
+  number                String?
+  certifiedAt           DateTime? @map("certified_at") @db.Timestamptz(6)
+  issuerNit             String    @default("") @map("issuer_nit")
+  issuerName            String    @default("") @map("issuer_name")
+  establishmentCode     String    @default("") @map("establishment_code")
+  /// mock, stage o production
+  environment           String    @default("mock")
+  attempts              Int       @default(0)
+  lastAttemptAt         DateTime? @map("last_attempt_at") @db.Timestamptz(6)
+  error                 String?
+  voidedAt              DateTime? @map("voided_at") @db.Timestamptz(6)
+  voidReason            String?   @map("void_reason")
+  voidError             String?   @map("void_error")
+  createdBy             String?   @map("created_by") @db.Uuid
+  createdAt             DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  @@index([billId])
+  @@index([status])
+  @@index([certifiedAt])
+  @@map("invoices")
+}
+
+/// XML certificado del DTE; la SAT exige conservarlo 4 años (Docs/22 §4)
+model InvoiceXml {
+  uuid      String   @id
+  xml       String
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  @@map("invoice_xml")
+}

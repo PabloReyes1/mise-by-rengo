@@ -77,6 +77,22 @@ export default tseslint.config(
     },
   },
 
+  // FEL (Docs/22): la biblioteca se copia de DENGO-POS casi sin cambios para mantenerlas iguales; lee
+  // el JSON del certificador sin esquema fijo (respuestas `any`). El resto del módulo sigue estricto.
+  {
+    files: ['backend/src/modules/fel/lib/**/*.ts'],
+    rules: {
+      '@typescript-eslint/no-explicit-any': 'off',
+      '@typescript-eslint/no-unsafe-member-access': 'off',
+      '@typescript-eslint/no-unsafe-assignment': 'off',
+      '@typescript-eslint/no-unsafe-argument': 'off',
+      '@typescript-eslint/no-unsafe-call': 'off',
+      '@typescript-eslint/no-unsafe-return': 'off',
+      '@typescript-eslint/require-await': 'off',
+      '@typescript-eslint/no-unnecessary-type-assertion': 'off',
+    },
+  },
+
   // Doc 18: los colores solo se usan por token, nunca hex sueltos
   {
     files: ['frontend/src/modules/**/*.{ts,tsx}'],

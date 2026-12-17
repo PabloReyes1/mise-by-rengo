@@ -240,8 +240,10 @@ La bitácora se consulta como el reporte RPT-043 (con filtros de usuario y acci�
 | GET | `/api/ai/queries` | Consultas recientes del usuario (pregunta + consulta interpretada, sin respuestas) | `ai.chat` |
 | POST | `/api/ai/queries/:id/run` | Vuelve a ejecutar la consulta guardada con datos actuales, sin LLM | `ai.chat` |
 
-### 2.13 Extensión FEL
-No hay endpoints de FEL en el MVP (PA-002, PA-003). Se reserva el prefijo `/api/fel/` para cuando se implemente.
+### 2.13 Facturación FEL
+**Implementado (2026-12-17).** Lista completa en [doc 22 §6](22-facturacion-fel.md#6-api): `GET /api/fel/status`, `POST /api/fel/test`, `GET /api/fel/receipt-info`, `GET /api/fel/tax-id/:kind/:id`, `GET /api/fel/invoices`, `POST /api/fel/invoices/:id/{certify,void,reissue,credit-note}`, `GET /api/fel/contingencies`, `POST /api/fel/contingencies/notified` y `GET /api/fel/doc/:uuid.pdf?k=`. Todas piden el módulo `fel` (salvo el PDF firmado) y las de administración, `fel.manage`.
+
+`POST /api/bills/:id/pay` acepta `invoice: { receiverId, receiverName?, email?, contingency?: { accessNumber, issuedAt } }` y el recibo (`pay` y `GET /api/bills/:id/receipt`) trae `invoice` (la factura vigente, para imprimir). Reabrir una cuenta anula su factura.
 
 ## 3. Tiempo real (Socket.IO)
 

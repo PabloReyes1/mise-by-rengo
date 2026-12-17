@@ -57,6 +57,10 @@
     { "code": "dashboard.view_all", "description": "Ver dashboard completo de la sucursal." },
     { "code": "reports.view", "description": "Acceder a reportería." },
     { "code": "reports.financial", "description": "Ver reportes de caja, rentabilidad y costos." },
+    {
+      "code": "fel.manage",
+      "description": "Administrar facturas FEL: reintentar, anular, refacturar, notas de crédito y contingencias."
+    },
     { "code": "reports.export", "description": "Exportar reportes." },
     { "code": "reports.audit", "description": "Ver bitácora de auditoría." },
     { "code": "ai.chat", "description": "Usar el chatbot de reportes." },

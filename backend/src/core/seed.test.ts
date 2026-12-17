@@ -37,13 +37,13 @@ describe('seedClient (Docs/13 §2 pasos 6 y 7)', () => {
     expect(await prisma.orderType.count()).toBe(2);
   });
 
-  it('el Administrador queda con los 42 permisos', async () => {
+  it('el Administrador queda con los 43 permisos', async () => {
     await seedClient(prisma, { ...base, adminUsername: 'admin' });
     const admin = await prisma.role.findUniqueOrThrow({
       where: { name: 'Administrador' },
       include: { permissions: true },
     });
-    expect(admin.permissions).toHaveLength(42);
+    expect(admin.permissions).toHaveLength(43);
     expect(admin.isSystem).toBe(true);
   });
 

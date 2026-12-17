@@ -16,6 +16,8 @@ import { createConflict } from '../sync/index.js';
 import type { Actor } from '../floor/index.js';
 import { itemInclude, operableOccupancy, toBill, toItem } from './billing.service.js';
 import { recomputeBills } from './totals.js';
+import { assertModule } from '../config/index.js';
+import { createBillInvoice, parseReceiver, type FelRuntime, type Receiver } from '../fel/index.js';
 
 type Tx = Prisma.TransactionClient;
 const D = Prisma.Decimal;
@@ -250,7 +252,15 @@ export async function payBill(
   billId: string,
   input: PayBillRequest,
   actor: Actor,
-): Promise<{ receipt: Receipt; created: boolean; occupancyId: string }> {
+  /** FEL (Docs/22): sin él no se puede pedir factura */
+  fel?: FelRuntime,
+): Promise<{
+  receipt: Receipt;
+  created: boolean;
+  occupancyId: string;
+  /** Factura PENDING creada con el cobro: la ruta la certifica después del commit */
+  invoiceId?: string;
+}> {
   const id = toDbId(billId);
   return prisma.$transaction(async (tx) => {
     const bill = await tx.bill.findUnique({ where: { id } });
@@ -358,6 +368,23 @@ export async function payBill(
       );
     }
 
+    // Factura FEL (Docs/22 §5.1): el plan tiene que traerla y el receptor tiene que ser válido.
+    // Si el dispositivo cobró sin internet ya imprimió el documento en contingencia: un receptor
+    // inválido no frena el cobro, la factura queda FAILED para corregirla en Facturas
+    const wantsInvoice = input.invoice;
+    let receiver: Receiver | null = null;
+    let receiverError: string | undefined;
+    if (wantsInvoice) {
+      if (!fel) throw new AppError('MODULE_DISABLED', 'La facturación no está disponible');
+      await assertModule(tx, 'fel');
+      try {
+        receiver = parseReceiver(fel, wantsInvoice, fresh.total);
+      } catch (err) {
+        if (!wantsInvoice.contingency) throw err;
+        receiverError = (err as Error).message;
+      }
+    }
+
     const cash = needsCash
       ? qr
         ? await qrCashShift(tx, branchId, input.cashRegisterId)
@@ -401,11 +428,30 @@ export async function payBill(
         paidBy: toDbId(actor.userId),
         cashRegisterId: register?.register.id ?? null,
         shiftId: register?.shift?.id ?? null,
-        customerNit: input.customerNit || 'CF',
-        customerTaxName: input.customerTaxName || null,
+        customerNit: receiver?.id ?? (input.customerNit || 'CF'),
+        customerTaxName: receiver ? receiver.name : input.customerTaxName || null,
+        requiresInvoice: !!wantsInvoice,
         version: { increment: 1 },
       },
     });
+    const paid = await tx.bill.findUniqueOrThrow({ where: { id } });
+    const invoiceId =
+      wantsInvoice && fel
+        ? await createBillInvoice(tx, fel, {
+            billId: id,
+            branchId,
+            folio: paid.folio!,
+            receiver,
+            receiverError,
+            email: wantsInvoice.email,
+            total: fresh.total,
+            issuedAt: wantsInvoice.contingency
+              ? new Date(wantsInvoice.contingency.issuedAt)
+              : (paid.paidAt ?? now),
+            accessNumber: wantsInvoice.contingency?.accessNumber,
+            userId: toDbId(actor.userId),
+          })
+        : undefined;
     // Efectivo de un cobro por QR anotado en un turno ya cerrado sin conexión: se recalcula el corte
     if (cash?.shift.status === 'CERRADO') await recalcOfflineShift(tx, cash.shift.id);
     await recordAudit(tx, {
@@ -424,6 +470,7 @@ export async function payBill(
       receipt: await receiptOf(tx, id, closed),
       created: true,
       occupancyId: toApiId(occupancy.id),
+      ...(invoiceId ? { invoiceId } : {}),
     };
   });
 }

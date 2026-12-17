@@ -5,6 +5,7 @@ import { authorizationSchema } from '../auth/index.js';
 import { idSchema, isoDateTimeSchema, moneySchema, versionSchema } from '../common/index.js';
 import { billStatusSchema } from '../floor/index.js';
 import { orderItemSchema } from '../orders/index.js';
+import { invoiceRequestSchema, receiptInvoiceSchema } from '../fel/index.js';
 
 /** Cuenta con sus totales, calculados siempre por el servidor. */
 export const billSchema = z.object({
@@ -170,9 +171,11 @@ export const payBillRequestSchema = z.object({
     .max(10),
   /** Caja que cobra; si no viene (mesero), el efectivo va a la caja principal (PA-052) */
   cashRegisterId: idSchema.optional(),
-  /** NIT o "CF" para el recibo (no es factura, PA-002) */
+  /** NIT o "CF" para el recibo */
   customerNit: z.string().trim().max(20).optional(),
   customerTaxName: z.string().trim().max(120).optional(),
+  /** Factura FEL (Docs/22 §5.1); solo con el módulo `fel` */
+  invoice: invoiceRequestSchema.optional(),
   version: versionSchema,
   authorization: authorizationSchema.optional(),
   /**
@@ -205,6 +208,8 @@ export const receiptSchema = z.object({
   receivedByName: z.string(),
   /** true si con este cobro se cerró la mesa (todas sus cuentas pagadas, Docs/05 paso 12) */
   occupancyClosed: z.boolean(),
+  /** Factura FEL vigente de la cuenta, si se pidió (Docs/22 §7) */
+  invoice: receiptInvoiceSchema.nullable().optional(),
 });
 export type Receipt = z.infer<typeof receiptSchema>;
 

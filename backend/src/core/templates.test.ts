@@ -9,10 +9,10 @@ function load(): Template {
 }
 
 describe('templates/seed (datos del producto, iguales para todo cliente)', () => {
-  it('trae los 42 permisos del catálogo de Docs/03 §3, sin repetidos', () => {
+  it('trae los 43 permisos del catálogo de Docs/03 §3, sin repetidos', () => {
     const { seed } = load();
-    expect(seed.permissions).toHaveLength(42);
-    expect(new Set(seed.permissions.map((p) => p.code)).size).toBe(42);
+    expect(seed.permissions).toHaveLength(43);
+    expect(new Set(seed.permissions.map((p) => p.code)).size).toBe(43);
   });
 
   it('trae los tipos de orden MESA y PARA_LLEVAR, sin delivery (Docs/07 order_types)', () => {
