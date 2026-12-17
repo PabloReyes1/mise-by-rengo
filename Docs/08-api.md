@@ -91,7 +91,7 @@ Si la acción requiere un permiso que el usuario no tiene, el servidor responde 
 | PUT | `/api/devices/:id` | Cambiar el nombre `{ name }` (auditoría `device.rename`) | `config.devices` |
 | DELETE | `/api/devices/:id` | Revocar: cierra sus sesiones y ya no entra; no se revoca el dispositivo que hace la petición (400, SC-65) | `config.devices` |
 | ~~GET/POST/PUT~~ | ~~`/api/printers`, `/api/devices/:id/printer-routes`~~ | **No se hacen:** con ADR-003 actualizado (2026-11-23) se imprime con el diálogo del sistema y no se configuran impresoras en Mise | — |
-| GET | `/api/license` | `config.restaurant` |
+| GET | `/api/license` | `config.restaurant`. Plan, estado, módulos, límites, vencimiento y `usage` (equipos y sucursales activos, RF-258) |
 | GET | `/api/config/logo?v=<settingsVersion>` | Público; WebP con caché de un año (SC-19) |
 | GET | `/api/bootstrap?since=<settingsVersion>` | Paquete para offline: configuración, menú (sin imágenes), mesas, roles, métodos, motivos, plantillas (la llave de los QR va aparte: `GET /api/sync/offline-key`) | Autenticado |
 

@@ -149,6 +149,10 @@ export function configRoutes(license: ReturnType<typeof licenseReader>): Fastify
           validUntil: l.validUntil ? l.validUntil.toISOString().slice(0, 10) : null,
           graceDays: l.graceDays,
           daysLeft: l.daysLeft,
+          usage: {
+            devices: await prisma.device.count({ where: { revokedAt: null } }),
+            branches: await prisma.branch.count({ where: { active: true } }),
+          },
         };
       },
     );

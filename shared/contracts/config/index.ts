@@ -107,8 +107,18 @@ export const licenseSchema = z.object({
   graceDays: z.number().int(),
   /** Días que faltan para vencer (aviso desde 15 días antes, S-32) */
   daysLeft: z.number().int().nullable(),
+  /** Uso frente a los límites del plan (RF-258) */
+  usage: z.object({ devices: z.number().int(), branches: z.number().int() }),
 });
 export type License = z.infer<typeof licenseSchema>;
+
+/** Nombre comercial de cada plan (Docs/21) */
+export const PLAN_NAMES: Record<string, string> = {
+  BASICO: 'Mise Básico',
+  PRO: 'Mise Pro',
+  PRO_FEL: 'Mise Pro con facturación',
+  MVP: 'Desarrollo',
+};
 
 // /api/branches (config.restaurant)
 export const branchSchema = z.object({

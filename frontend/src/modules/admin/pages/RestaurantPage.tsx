@@ -1,5 +1,5 @@
 // Configuración › Restaurante (RF-001, RF-004, Docs/18 §6 y §8): datos, regional, apariencia y logo.
-import type { Settings } from '@mise/shared/contracts/config';
+import { PLAN_NAMES, type Settings } from '@mise/shared/contracts/config';
 import { THEMES, themeById, validatePrimaryOverride } from '@mise/shared/domain/theme';
 import { Check, CircleAlert } from 'lucide-react';
 import { useEffect, useState, type ReactNode } from 'react';
@@ -126,13 +126,15 @@ export function RestaurantPage() {
             <>
               Datos del negocio, cocina, región, apariencia y logo.{' '}
               <span className="font-semibold text-primary">
-                Licencia {license.data.plan} ·{' '}
+                {PLAN_NAMES[license.data.plan] ?? license.data.plan} ·{' '}
                 {license.data.status === 'ACTIVA'
                   ? 'activa'
                   : license.data.status.toLowerCase().replace('_', ' ')}
                 {license.data.daysLeft !== null &&
                   license.data.daysLeft <= 15 &&
                   ` · vence en ${license.data.daysLeft} días`}
+                {` · ${license.data.usage.devices}${license.data.limits['devices'] !== undefined ? ` de ${license.data.limits['devices']}` : ''} equipos`}
+                {` · ${license.data.usage.branches}${license.data.limits['branches'] !== undefined ? ` de ${license.data.limits['branches']}` : ''} ${license.data.usage.branches === 1 ? 'sucursal' : 'sucursales'}`}
               </span>
             </>
           ) : (
