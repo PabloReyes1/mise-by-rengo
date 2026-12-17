@@ -23,7 +23,7 @@
 
 Opciones: `--dias 7` (menos historia), `--semilla 7` (otros datos, reproducibles), `--si` (obligatorio si el nombre de la base no tiene dev, test, qa, demo o staging). **Nunca en la base de un cliente real.**
 
-**Pruebas automáticas:** `pnpm verify` (tipos, lint, formato, límites entre módulos y todas las pruebas; necesita `backend/.env.test` con una base de pruebas aparte). Staging simulado: `scripts/probar-staging-docker.sh` (doc 13).
+**Pruebas automáticas:** `pnpm verify` (tipos, lint, formato, límites entre módulos y todas las pruebas; necesita `backend/.env.test` con una base de pruebas aparte). Staging simulado: `scripts/probar-staging-docker.sh` (doc 13). De punta a punta: `pnpm e2e` (Playwright, con su propia base `mise_e2e`); carga: k6 con Docker (§11).
 
 **Equipos para la prueba manual:** un celular Android (mesero), una tablet o PC (caja), una pantalla o PC para cocina y, si hay, la impresora térmica real. Se entra en `/entrar` con usuario + PIN.
 
@@ -34,9 +34,9 @@ Opciones: `--dias 7` (menos historia), `--semilla 7` (otros datos, reproducibles
 | Unitarias | Vitest | Cálculos de cuenta, descuentos, propina, cambio, corte, costeo, conversiones, folios, reglas de conflictos, generación ESC/POS | ≥ 70 % cobertura en dominio (RNF-101) |
 | Integración (API) | Vitest + Fastify `inject` + PostgreSQL de prueba | Endpoints, permisos, idempotencia, transacciones, migraciones | Todos los endpoints |
 | Contrato tiempo real | Cliente Socket.IO de prueba | Eventos, salas, reconexión con `lastSeq` | Todos los eventos |
-| E2E | Playwright (Chromium, WebKit, móvil emulado) | Flujos completos multi-dispositivo (varios contextos de navegador) | Flujos críticos |
+| E2E | Playwright (Chromium y móvil emulado; WebKit pendiente, SC-102) | Flujos completos multi-dispositivo (varios contextos de navegador), §11.1 | Flujos críticos |
 | Offline | Playwright `context.setOffline()` + proxy de fallas (toxiproxy) | Cortes, latencia, pérdida de respuestas | Escenarios §4 |
-| Carga | k6 | 30 dispositivos por sucursal, varios clientes en el mismo VPS | RNF-020 a RNF-025 |
+| Carga | k6 (imagen de Docker) | 30 dispositivos por sucursal, varios clientes en el mismo VPS, §11.2 | RNF-020 a RNF-025 |
 | Impresión | Impresoras reales + emulador ESC/POS | Comanda, pre-cuenta, recibo, corte en 58 y 80 mm | Todos los documentos |
 | Seguridad | Revisión + OWASP ZAP + pruebas manuales | Auth, permisos, aislamiento entre clientes, inyección, chatbot | Sin hallazgos altos |
 | Operación | Servidor de *staging* | Alta de cliente, despliegue, respaldo/restauración, monitor | Todos los scripts |
@@ -272,3 +272,70 @@ Cada caso se marca ✅ / ❌ con fecha, equipo y quién lo probó. Los casos con
 | QA-122 | Teclado: Tab por la pantalla de cobro y el corte | Foco visible y orden lógico; Esc cierra ventanas |
 | QA-123 | Zoom del navegador al 200 % en caja | Nada se corta ni se encima |
 | QA-124 | Contraste con cada tema | Sin textos ilegibles |
+
+## 11. Pruebas automáticas de punta a punta (Playwright) y de carga (k6) (2026-12-17)
+
+Van aparte de `pnpm verify` (que sigue igual): levantan el sistema completo y tardan minutos.
+
+### 11.1 E2E con Playwright (`tests/e2e`)
+
+**Cómo se corre** (desde la raíz):
+
+```bash
+pnpm install
+pnpm e2e:install        # una vez: descarga Chromium para Playwright
+pnpm e2e                # todas las pruebas; el informe queda en playwright-report/
+pnpm e2e --project=chromium servicio   # una sola prueba o archivo
+```
+
+- **Ambiente propio** (`tests/e2e/support/start-backend.ts`, lo arranca `webServer` de `tests/e2e/playwright.config.ts`): crea la base **`mise_e2e`** en el mismo PostgreSQL de `backend/.env.test` (o la de `E2E_DATABASE_URL`), aplica las migraciones, la llena con `seed:demo --dias 7` (§0) y deja el backend en **127.0.0.1:3195** con FEL simulado (`FEL_PROVIDER=mock`, CF permitido) y el frontend de Vite en **127.0.0.1:5195** (`MISE_API_PORT=3195`). No toca `mise_dev` ni `mise_test` (la de `pnpm verify`). Cada corrida vuelve a sembrar la base (~2 min).
+- **Licencia de pruebas (SC-101):** plan `PRO_FEL` con límite de 1000 equipos, porque cada contexto de navegador registra un equipo nuevo.
+- **Varios equipos a la vez:** cada persona es un contexto de navegador con su propio almacenamiento (`support/app.ts`: `openAs`): mesero en celular emulado (Pixel 7), caja en tablet (1024 px) y cocina en PC.
+- **Impresión simulada:** se reemplaza `print()` del iframe que usa `core/print/browser-print.ts` y se guarda el texto del ticket; las pruebas revisan comanda, recibo, factura y corte por su texto sin abrir diálogos.
+- **Proyectos:** `chromium` (todo) y `movil` (Pixel 7, solo las pruebas marcadas `@movil`: entrar y sin internet). WebKit no se incluye todavía (SC-102).
+- `E2E_REUSE=1 pnpm e2e` reusa un backend y un frontend ya levantados (para escribir pruebas; la base no se vuelve a sembrar).
+
+**Qué cubre:**
+
+| Archivo | Casos | Equivale a |
+|---|---|---|
+| `auth.spec.ts` (@movil) | Entrar con usuario + contraseña y con usuario + PIN; PIN equivocado no entra | QA-001, QA-002 |
+| `servicio.spec.ts` | Mesero (celular) abre la mesa 5, pide Churrasco con término obligatorio + extra con costo y un café, envía; cocina (PC) lo ve, acepta y marca listo; el mesero ve "Lista para entregar" y entrega. Caja (tablet): corte del turno del seed y apertura de turno; divide la cuenta, cobra Q12 en efectivo con Q20 (vuelto Q8, recibo sin factura) y Q103 con tarjeta + referencia y **factura FEL a CF**; factura a un **NIT válido** con el nombre que da la SAT (simulador); **corte** con conteo por denominación que cuadra (esperado = contado = Q322, diferencia Q0) | PR-001, PR-003, PR-006, PR-012, QA-012 a QA-016, QA-019, QA-022, QA-024, QA-041, QA-046, QA-060, QA-062, doc 22 |
+| `offline.spec.ts` (@movil) | Mesa abierta en línea y pedido sin internet: folio temporal, "acciones sin enviar", al volver se envía solo y se ve el folio definitivo. Mesa **y** pedido sin internet: al volver hay una sola ocupación, un pedido y dos ítems (revisado en la base), también después de recargar | PR-200, QA-100 a QA-102 |
+| `admin.spec.ts` | El administrador crea un producto y otro equipo (mesero) lo encuentra al tomar pedido. Con plan **Básico**, Reportes muestra la invitación a Mise Pro; al volver a Pro aparece el dashboard | QA-083, RF-257 |
+| `reportes.spec.ts` | Dashboard de hoy con ventas, ticket promedio y cubiertos; Ventas por periodo de los últimos 7 días y descarga en CSV | QA-080, QA-081 |
+| `hardware.spec.ts` | **Saltadas:** impresora térmica real (58/80 mm), ePOS desde Android/iPhone y sonido del KDS en la pantalla real | §7 (manual) |
+
+**Resultado (2026-12-17, Windows 11, Chromium 160 headless):** RESULTADO_E2E
+
+**Pendiente de E2E:** PR-201/PR-213 con proxy de fallas (toxiproxy), conflictos de dos equipos sin internet (PR-205, PR-206), WebKit, y las pruebas marcadas `fixme` (SC-103).
+
+### 11.2 Carga con k6 (`tests/load/servicio.js`)
+
+PR-300 en versión corta: **30 dispositivos** de una sucursal durante `DURACION` (5 min por defecto):
+
+| Escenario | Equipos | Qué hace |
+|---|---|---|
+| `meseros` | 20 | Abre un para llevar, lee menú y mapa cada 5 vueltas, envía un pedido de 1–3 productos (con sus modificadores obligatorios), espera ~10 s y lo cobra en efectivo |
+| `cocina` | 1 | Lee la cola del KDS cada 0.5 s, acepta lo nuevo (mide **enviar → visible en KDS**) y marca listo lo que lleva más de 5 s |
+| `pantallas` | 2 | Otras pantallas de cocina que solo leen la cola cada 1 s |
+| `caja` | 4 | Por cobrar, pagadas hoy y cajas cada 3 s |
+| `gerencia` | 3 | Dashboard de hoy cada 15 s |
+
+**Umbrales** (doc 02): `http_req_duration{tipo:servicio}` p95 < 300 ms (RNF-023: abrir, enviar, cobrar, acciones de cocina), lecturas p95 < 300 ms, `mise_envio_a_kds_ms` p95 < 2 s (RNF-020; con sondeo cada 0.5 s es una cota superior de lo que ve la pantalla por tiempo real), errores < 1 % y checks > 99 % (RNF-021). Las sesiones se piden en `setup()`; el límite de 30 entradas por minuto por IP se respeta esperando la ventana siguiente si hace falta.
+
+**Cómo se corre** (k6 no hace falta instalado: se usa la imagen de Docker):
+
+```bash
+# 1. Backend de E2E (base mise_e2e sembrada), en otra terminal:
+node tests/e2e/support/start-backend.ts
+# 2. Carga (Git Bash; en PowerShell usar ${PWD}):
+docker run --rm -i -v "$PWD/tests/load:/scripts" grafana/k6 run \
+  -e MISE_URL=http://host.docker.internal:3195 -e DURACION=5m /scripts/servicio.js
+```
+
+Con k6 instalado: `k6 run -e MISE_URL=http://127.0.0.1:3195 tests/load/servicio.js`. La prueba deja muchos para llevar pagados en `mise_e2e`; se limpia al volver a correr `pnpm e2e` o `start-backend.ts`.
+
+**Resultado (2026-12-17, backend en desarrollo con `tsx` en la misma PC, Windows 11, PostgreSQL 18 en Docker):** RESULTADO_K6
+
+**Pendiente de carga:** PR-300 completo (1 h) y PR-301 (15 clientes en un VPS de 8 GB) en el staging real, con el backend compilado (`node dist/server.js`) y pm2; medir RAM por proceso (RNF-022).

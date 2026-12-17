@@ -221,8 +221,8 @@ shared/
 | (formato de `templates/`) | Archivos JSON con un campo `$comment`. `backend/src/core/templates.ts` los lee y valida (formato con Zod y referencias cruzadas: permisos de cada rol, categorías y grupos de cada producto, SKU únicos, combos). Las referencias usan claves de texto (ej. `"category": "bebidas"`); el seed asigna los ULID al cargar. Hecho en la Semana 0, bloque 5 (2026-11-12) |
 | `templates/caddy/` | `Caddyfile` del servidor (se instala una vez, doc 13 §1) y `cliente.caddy`, el bloque por cliente con `__DOMINIO__`, `__PUERTO__` y `__NOMBRE__` que llena `nuevo-cliente.sh` (doc 13 §2.2) |
 | `templates/pm2/` | `ecosystem.config.cjs`, uno solo para todo el servidor: arma una app por cliente leyendo `clients/registry.csv` (doc 13 §1 y §2.3) |
-| `tests/e2e/` | Playwright: flujos completos y pruebas sin internet (doc 14 §2–§4, §7) |
-| `tests/load/` | k6: carga (doc 14 §5) |
+| `tests/e2e/` | Playwright: flujos completos y pruebas sin internet (doc 14 §2–§4, §7 y §11.1). `playwright.config.ts` (proyectos `chromium` y `movil`, levanta backend y frontend), `tsconfig.json`, un `*.spec.ts` por área (`auth`, `servicio`, `offline`, `admin`, `reportes`, `hardware`) y `support/`: `env.ts` (base `mise_e2e`, puertos 3195/5195), `start-backend.ts` (crea, migra y siembra la base y arranca el backend), `app.ts` (equipos, entrar, impresión simulada) y `db.ts` (plan de la licencia y revisiones en la base). Se corre con `pnpm e2e`; los informes van a `playwright-report/` y `test-results/` (no se suben) |
+| `tests/load/` | k6: carga (doc 14 §5 y §11.2). `servicio.js`: 30 dispositivos de una sucursal con umbrales de RNF-020, RNF-021 y RNF-023; se corre con la imagen de Docker `grafana/k6` |
 
 Los archivos de configuración de la raíz se crean en la Semana 0 ([17 §2](17-plan-de-trabajo.md#2-semana-0-cimientos)), a cargo de Deniscito:
 
@@ -241,7 +241,7 @@ Los archivos de configuración de la raíz se crean en la Semana 0 ([17 §2](17-
 | `.impeccable/config.json` | Revisión de diseño automática de la skill `impeccable`: después de cada cambio a un archivo de interfaz (`.tsx`, `.css`, ...) Claude Code revisa contraste, texto desbordado y desvíos del sistema de diseño. `config.local.json` es personal y no se sube |
 | `.github/workflows/ci.yml` | CI: typecheck, lint, formato, reglas entre módulos y pruebas en cada push y pull request |
 
-**Comandos de la raíz:** `pnpm typecheck`, `pnpm lint`, `pnpm format` / `pnpm format:check`, `pnpm check:boundaries`, `pnpm test` y **`pnpm verify`**, que corre todo lo que corre el CI. Antes de subir cambios se corre `pnpm verify`. (No se llama `ci` porque `pnpm ci` es un comando propio de pnpm que reinstala todo.)
+**Comandos de la raíz:** `pnpm typecheck`, `pnpm lint`, `pnpm format` / `pnpm format:check`, `pnpm check:boundaries`, `pnpm test` y **`pnpm verify`**, que corre todo lo que corre el CI. Aparte: `pnpm e2e` (Playwright, doc 14 §11.1; la primera vez `pnpm e2e:install` descarga Chromium). Antes de subir cambios se corre `pnpm verify`. (No se llama `ci` porque `pnpm ci` es un comando propio de pnpm que reinstala todo.)
 
 ## 7. Gestor de paquetes: pnpm
 

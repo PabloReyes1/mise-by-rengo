@@ -230,6 +230,8 @@ Tareas que hizo la otra persona para no quedar bloqueada (regla 1). El dueño de
 
 > **Desde el 2026-12-17 todo H5 es de Deniscito** (PA-062). Antes de H5 entran el plan de precios en la licencia (doc 21, RF-257 a RF-259), FEL (doc 22) y el asistente de IA (doc 10), que eran de F2 y F3.
 
+> 🟡 **Avance H5 (2026-12-17): E2E y carga automatizados** (doc 14 §11). `pnpm e2e` (Playwright) levanta su propio backend con la base `mise_e2e` y cubre entrar con contraseña y PIN, servicio completo con 3 equipos (mesero → cocina → caja: modificadores, KDS, listo, dividir, efectivo con vuelto, tarjeta con referencia, factura FEL a CF y a NIT, corte que cuadra), sin internet sin duplicados (escritorio y celular emulado), crear producto, bloqueo por plan Básico y reportes con CSV: RESUMEN_E2E. La carga con k6 (`tests/load/servicio.js`, 30 dispositivos) corre con Docker: RESUMEN_K6. E2E encontró y arregló la pantalla de cuentas que se caía al abrirla (hook de FEL después de un `return`); quedan anotados SC-103 y SC-104. **Falta en H5:** WebKit, toxiproxy (PR-201, PR-213), conflictos de dos equipos sin internet, PR-300 de 1 h y PR-301 en el staging real, seguridad (§6), impresión en 58 y 80 mm con la impresora real y la UAT.
+
 Antes de UAT se revisan los supuestos SC que sigan ⏳ (doc 16 §2b). P1: E2E de sala y caja, pruebas sin internet. P2: E2E de cocina y admin, carga (k6), seguridad, impresión en 58 y 80 mm. Juntos: instalación en el restaurante, capacitación y operación en paralelo con papel (doc 14 §9).
 
 ## 6. Riesgos del reparto
