@@ -39,7 +39,7 @@ Cada módulo de negocio tiene **la misma carpeta en los tres lugares**, para que
 | Login (usuario + contraseña o PIN), registro automático del equipo (SC-74), permisos | `auth/` | `auth/` | `auth/` |
 | Recetas y costeo | `recipes/` | `recipes/` | `admin/` |
 | Dashboard y reportes | `reports/` | `reports/` | `reportes/` |
-| Chatbot (F2) | `ai/` | `ai/` | `reportes/` |
+| Asistente de IA (doc 10, hecho 2026-12-17) | `ai/` (archivos planos: `provider`, `analyst`, `semantic`, `sql-guard`, `runner`, `report`, `pricing`, `ai.service`, `ai.routes`) | `ai/` | `reportes/` (`/reportes/asistente`) y `admin/` (tarjeta de saldo en Restaurante) |
 | Facturación electrónica FEL (doc 22) | `fel/` (con `fel/lib/` y `fel/lib/providers/`: lo copiado de DENGO-POS, sin Prisma) | `fel/` | `admin/` (`/admin/facturas`), `mesero/` y `caja/` (pedir factura al cobrar), `core/print/documents/` (bloque FEL del recibo) |
 | Sincronización sin internet | `sync/` | `sync/` | `core/offline/` |
 | Tiempo real | `realtime/` | `realtime/` | `core/realtime/` |
@@ -179,7 +179,7 @@ Reglas:
 | `modules/admin/` (impresoras) | `/admin/impresoras` (permiso `config.devices`): impresoras de este dispositivo y página de prueba con vista previa |
 | `core/offline/` | Outbox (`outbox.ts`, lógica pura y probada), base local IndexedDB con Dexie (`db.ts`; desde la versión 2 guarda también los borradores de pedido en `drafts`, con `draftStore`) y `runOperation`/`useOutbox` (`index.ts`). Doc 09 §4.2.1 |
 | `modules/mesero/` | `/mesero` (mapa por zonas, abrir mesa, para llevar, acciones rechazadas) y `/mesero/ocupacion/:id` (comensales, cuentas, trasladar, unir, transferir). `api/floor-api.ts` encola con `runOperation` |
-| `modules/reportes/` | `/reportes` (Hoy: dashboard del día, se actualiza cada 60 s), `/reportes/catalogo` (buscador) y `/reportes/:code` (filtros en la URL, tabla con totales, descarga). `hooks/periods.ts` calcula los periodos sobre el día de negocio que da el servidor; `hooks/cells.ts` formatea cada celda según su tipo |
+| `modules/reportes/` | `/reportes` (Hoy: dashboard del día, se actualiza cada 60 s), `/reportes/catalogo` (buscador) y `/reportes/:code` (filtros en la URL, tabla con totales, descarga). `hooks/periods.ts` calcula los periodos sobre el día de negocio que da el servidor; `hooks/cells.ts` formatea cada celda según su tipo. `/reportes/asistente` (asistente de IA, doc 10: `pages/AssistantPage.tsx`, `components/AiBlocks.tsx` con KPIs, gráficas SVG/CSS y tablas, `api/ai-api.ts`) |
 | `app/` | `StartRedirect` (`/` → entrar o el área del rol) y `AppShell` con el nombre del restaurante, el usuario y Salir; las áreas piden sesión |
 
 Dependencias: React 19, React Router, TanStack Query, Dexie (IndexedDB, `core/offline`), `@point-of-sale/receipt-printer-encoder` (ESC/POS, `core/print`), Tailwind CSS 4, `lucide-react` (íconos), `@fontsource-variable/inter`, `vite-plugin-pwa`; pruebas con Vitest + jsdom + Testing Library. Comandos: `pnpm --filter @mise/frontend dev` (puerto 5173) y `build`.
