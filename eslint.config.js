@@ -20,6 +20,9 @@ export default tseslint.config(
       '.claude/**',
       'backend/prisma/migrations/**',
       'backend/src/generated/**',
+      // Reportes de Playwright (pnpm e2e): traen el visor de trazas compilado
+      'playwright-report/**',
+      'test-results/**',
     ],
   },
 
