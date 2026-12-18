@@ -1,0 +1,7 @@
+# Hallazgos revisados de gitleaks (pnpm secrets:scan, Docs/14 §6 PR-407): la contraseña de
+# prueba 'clave-segura-123' de los archivos de prueba. No son secretos reales.
+91710a56386aaaa67992eee0c9a86224b7a844e5:backend/src/modules/auth/auth.test.ts:generic-api-key:96
+91710a56386aaaa67992eee0c9a86224b7a844e5:backend/src/modules/auth/auth.test.ts:generic-api-key:108
+91710a56386aaaa67992eee0c9a86224b7a844e5:backend/src/modules/realtime/realtime.test.ts:generic-api-key:32
+5c7c5bf3eb346a72fbc6098051aa6823a48de321:backend/src/modules/auth/users.test.ts:generic-api-key:53
+d14f1aa3b01823473c50565d61bc8673a3935e4a:backend/src/core/test-app.ts:generic-api-key:46

@@ -19,7 +19,8 @@
     "test:watch": "vitest",
     "verify": "pnpm typecheck && pnpm lint && pnpm format:check && pnpm check:boundaries && pnpm test",
     "e2e": "playwright test -c tests/e2e/playwright.config.ts",
-    "e2e:install": "playwright install chromium"
+    "e2e:install": "playwright install chromium",
+    "secrets:scan": "docker run --rm -v ./:/repo zricethezav/gitleaks:latest git /repo --redact --no-banner"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
