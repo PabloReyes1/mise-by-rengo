@@ -6,8 +6,13 @@ import type { FastifyRequest, preHandlerAsyncHookHandler } from 'fastify';
 import { AppError } from '../../core/errors.js';
 import { verifyAuthorizer } from './auth.service.js';
 
-export function authorize(permission: string): preHandlerAsyncHookHandler {
-  return async function (req: FastifyRequest) {
+/** Permiso que pide un preHandler de authorize (la prueba de seguridad recorre las rutas, PR-403). */
+export const REQUIRED_PERMISSION = Symbol('requiredPermission');
+
+export function authorize(
+  permission: string,
+): preHandlerAsyncHookHandler & { [REQUIRED_PERMISSION]: string } {
+  const handler: preHandlerAsyncHookHandler = async function (req: FastifyRequest) {
     const auth = req.auth;
     if (!auth) throw new AppError('UNAUTHENTICATED', 'Inicia sesión para continuar');
     if (auth.permissions.includes(permission)) return;
@@ -26,4 +31,5 @@ export function authorize(permission: string): preHandlerAsyncHookHandler {
     });
     req.authorizedBy = parsed.data.userId;
   };
+  return Object.assign(handler, { [REQUIRED_PERMISSION]: permission });
 }

@@ -1,7 +1,7 @@
 // Arma la aplicación Fastify. Lo usan server.ts (producción) y las pruebas (con app.inject).
 import multipart from '@fastify/multipart';
 import rateLimit from '@fastify/rate-limit';
-import Fastify from 'fastify';
+import Fastify, { type RouteOptions } from 'fastify';
 import {
   serializerCompiler,
   validatorCompiler,
@@ -71,6 +71,8 @@ export interface BuildAppOptions {
   aiProvider?: LlmProvider | null;
   /** Rutas adicionales (pruebas) */
   register?: (app: App) => void | Promise<void>;
+  /** Ve cada ruta al registrarse (pruebas de seguridad, PR-403) */
+  onRoute?: (route: RouteOptions) => void;
 }
 
 export async function buildApp(options: BuildAppOptions): Promise<App> {
@@ -83,6 +85,7 @@ export async function buildApp(options: BuildAppOptions): Promise<App> {
   app.decorateRequest('auth', null);
   app.decorateRequest('authorizedBy', null);
   registerErrorHandlers(app);
+  if (options.onRoute) app.addHook('onRoute', options.onRoute);
 
   await app.register(rateLimit, {
     global: false,
