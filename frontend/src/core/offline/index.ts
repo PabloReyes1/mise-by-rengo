@@ -1,7 +1,8 @@
 // core/offline: outbox y base local (Docs/09). Dueño: Pablito.
 // Los módulos encolan sus acciones con submitOperation; nunca llaman a apiFetch para cambiar estado.
 import { newId } from '@mise/shared/domain/ids';
-import { useSyncExternalStore } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
+import { useEffect, useSyncExternalStore } from 'react';
 import { ApiError, apiFetch } from '../api/index.js';
 import { configureOfflineAuthorization, sessionStore } from '../session/index.js';
 import { startConnectionLog } from './connection-log.js';
@@ -23,6 +24,7 @@ export { createConnectivity, type Connectivity } from './connectivity.js';
 export * from './qr/index.js';
 import {
   createOutbox,
+  onDrained,
   OutboxRejectedError,
   type NewOutboxOp,
   type OutboxOp,
@@ -35,6 +37,7 @@ export {
   backoffMs,
   createOutbox,
   memoryStore,
+  onDrained,
   OutboxRejectedError,
   type Outbox,
   type OutboxOp,
@@ -304,4 +307,14 @@ export function useOutbox(): OutboxSnapshot {
     () => outbox.getSnapshot(),
     () => outbox.getSnapshot(),
   );
+}
+
+/**
+ * Cuando termina de enviarse lo guardado sin conexión, vuelve a leer lo que está en pantalla
+ * (mesa, pedidos, cuentas): el folio definitivo reemplaza al temporal sin recargar (SC-103).
+ * No depende del tiempo real: un equipo que hizo todo sin internet no tiene eventos que pedir.
+ */
+export function useRefetchWhenSynced(): void {
+  const qc = useQueryClient();
+  useEffect(() => onDrained(outbox, () => void qc.invalidateQueries()), [qc]);
 }

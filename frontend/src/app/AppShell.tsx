@@ -4,7 +4,7 @@ import { LogOut, UserRoundCog, WifiOff } from 'lucide-react';
 import { useState } from 'react';
 import { Navigate, Outlet, useNavigate } from 'react-router';
 import { usePublicConfig } from '../core/config/index.js';
-import { useConnectivity, useOutbox } from '../core/offline/index.js';
+import { useConnectivity, useOutbox, useRefetchWhenSynced } from '../core/offline/index.js';
 import { useRealtimeConnection } from '../core/realtime/index.js';
 import { sessionStore, useDevice, useSession } from '../core/session/index.js';
 import { Button, ConnectionIndicator, Modal } from '../core/ui/index.js';
@@ -26,6 +26,8 @@ export function AppShell({ area }: { area: DeviceArea }) {
   const [confirming, setConfirming] = useState(false);
   // Tiempo real (Socket.IO): una conexión mientras haya sesión
   useRealtimeConnection();
+  // Al terminar de enviar lo guardado sin conexión, la pantalla se pone al día (SC-103)
+  useRefetchWhenSynced();
 
   if (!device || !session) return <Navigate to="/entrar" replace />;
 

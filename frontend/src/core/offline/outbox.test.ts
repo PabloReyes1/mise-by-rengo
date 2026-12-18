@@ -5,6 +5,7 @@ import {
   backoffMs,
   createOutbox,
   memoryStore,
+  onDrained,
   OutboxRejectedError,
   type OutboxOp,
   type SendResult,
@@ -250,5 +251,35 @@ describe('envío por lotes (Docs/09 §4.2 regla 4)', () => {
     expect(snap.rejected.map((o) => o.entityId)).toEqual(['b']);
     expect(snap.pending.map((o) => o.entityId)).toEqual(['c']);
     expect(snap.waitingForNetwork).toBe(true);
+  });
+});
+
+describe('onDrained (SC-103)', () => {
+  it('avisa una vez cuando la cola guardada se termina de enviar', async () => {
+    let online = false;
+    const offline: SendResult = {
+      ok: false,
+      retry: true,
+      error: { code: 'NETWORK', message: 'Sin conexión' },
+    };
+    const t = setup(() => (online ? ok() : offline));
+    const drained = vi.fn();
+    onDrained(t.outbox, drained);
+
+    await t.outbox.enqueue(op('a'));
+    await t.outbox.enqueue(op('b'));
+    await t.outbox.flush();
+    expect(t.outbox.getSnapshot().pending).toHaveLength(2);
+    expect(drained).not.toHaveBeenCalled();
+
+    online = true;
+    await t.advance(60_000);
+    expect(t.outbox.getSnapshot().pending).toHaveLength(0);
+    expect(drained).toHaveBeenCalledTimes(1);
+
+    // En línea cada acción se aplica al encolarla: no hubo nada guardado, no se avisa
+    await t.outbox.enqueue(op('c'));
+    await t.outbox.flush();
+    expect(drained).toHaveBeenCalledTimes(1);
   });
 });

@@ -296,6 +296,23 @@ export function createOutbox(options: OutboxOptions) {
 
 export type Outbox = ReturnType<typeof createOutbox>;
 
+/**
+ * Avisa cada vez que la cola queda sin pendientes después de haberlos tenido: lo guardado sin
+ * conexión ya llegó al servidor (o se rechazó) y lo que se ve en pantalla puede estar viejo
+ * (SC-103). En línea cada acción se aplica al encolarla y no avisa.
+ */
+export function onDrained(
+  box: Pick<Outbox, 'subscribe' | 'getSnapshot'>,
+  listener: () => void,
+): () => void {
+  let had = box.getSnapshot().pending.length > 0;
+  return box.subscribe(() => {
+    const has = box.getSnapshot().pending.length > 0;
+    if (had && !has) listener();
+    had = has;
+  });
+}
+
 /** Almacén en memoria (pruebas). */
 export function memoryStore(): OutboxStore {
   const ops = new Map<number, OutboxOp>();
