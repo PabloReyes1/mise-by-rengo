@@ -238,10 +238,11 @@ Los archivos de configuración de la raíz se crean en la Semana 0 ([17 §2](17-
 | `.nvmrc` | Versión de Node (24) |
 | `.editorconfig`, `.gitattributes` | Saltos de línea LF y UTF-8 en todos los archivos (el servidor es Linux y los `.sh` fallan con CRLF) |
 | `.gitignore`, `.env.example` | Archivos que no se suben y plantilla del `.env` (doc 13 §2.1) |
+| `.gitleaksignore` | Hallazgos ya revisados de `pnpm secrets:scan` (gitleaks, doc 14 §6 PR-407) |
 | `.impeccable/config.json` | Revisión de diseño automática de la skill `impeccable`: después de cada cambio a un archivo de interfaz (`.tsx`, `.css`, ...) Claude Code revisa contraste, texto desbordado y desvíos del sistema de diseño. `config.local.json` es personal y no se sube |
 | `.github/workflows/ci.yml` | CI: typecheck, lint, formato, reglas entre módulos y pruebas en cada push y pull request |
 
-**Comandos de la raíz:** `pnpm typecheck`, `pnpm lint`, `pnpm format` / `pnpm format:check`, `pnpm check:boundaries`, `pnpm test` y **`pnpm verify`**, que corre todo lo que corre el CI. Aparte: `pnpm e2e` (Playwright, doc 14 §11.1; la primera vez `pnpm e2e:install` descarga Chromium). Antes de subir cambios se corre `pnpm verify`. (No se llama `ci` porque `pnpm ci` es un comando propio de pnpm que reinstala todo.)
+**Comandos de la raíz:** `pnpm typecheck`, `pnpm lint`, `pnpm format` / `pnpm format:check`, `pnpm check:boundaries`, `pnpm test` y **`pnpm verify`**, que corre todo lo que corre el CI. Aparte: `pnpm e2e` (Playwright, doc 14 §11.1; la primera vez `pnpm e2e:install` descarga Chromium) y `pnpm secrets:scan` (busca secretos en todo el historial con gitleaks por Docker). Antes de subir cambios se corre `pnpm verify`. (No se llama `ci` porque `pnpm ci` es un comando propio de pnpm que reinstala todo.)
 
 ## 7. Gestor de paquetes: pnpm
 

@@ -150,6 +150,20 @@ Opciones: `--dias 7` (menos historia), `--semilla 7` (otros datos, reproducibles
 | PR-407 | Secretos en el repositorio o logs | Ninguno |
 | PR-408 | Bitácora: intento de `UPDATE`/`DELETE` con el rol de la app | Denegado |
 
+**Resultado (2026-12-17, automatizado salvo PR-401):** todas pasan dentro de `pnpm verify` (668 pruebas).
+
+| ID | Dónde se prueba | Qué comprueba |
+|---|---|---|
+| PR-400 | `backend/src/core/auth.test.ts` | Un token firmado con otro `JWT_SECRET` responde `401` |
+| PR-401 | — | **Pendiente:** se revisa en el servidor real con `nmap` desde fuera (solo deben responder 80 y 443) |
+| PR-402 | `backend/src/core/security.test.ts` | 5 PIN equivocados bloquean la cuenta (`423 ACCOUNT_LOCKED`) aunque el sexto sea correcto; cada intento queda en la bitácora |
+| PR-403 | `backend/src/core/security.test.ts` | Recorre **todas** las rutas con `authorize()` (más de 80): con Mesero, Cocina, Cajero y Gerente, cada ruta cuyo permiso no tiene el rol responde `403 AUTHORIZATION_REQUIRED`. Si no, es `400` por datos inválidos (Fastify valida antes) o `403 MODULE_DISABLED` por el plan; nunca llega a la lógica. Sin sesión, ninguna responde datos. Las rutas **sin** `authorize()` están en una lista revisada una por una: una ruta nueva sin permiso hace fallar la prueba hasta que alguien la revise |
+| PR-404 | `backend/src/core/security.test.ts` | Los 24 reportes con `' OR '1'='1`, `DROP TABLE`, `UNION SELECT … password_hash` y `pg_sleep` en los filtros de texto: ningún `500`, ninguna credencial en la respuesta y la base igual. Las fechas no aceptan texto (`400`). Los filtros van como parámetros (`Prisma.sql`); lo que se arma con `raw` sale de listas cerradas (`groupBy`) |
+| PR-405 | `backend/src/modules/ai/ai.test.ts` | Aunque el modelo obedezca "ignora tus instrucciones", sus consultas a `users`, `"public"."users"` y `pg_shadow` no corren (validación y `search_path = pg_temp`) y la pregunta no gasta saldo |
+| PR-406 | `backend/src/modules/ai/ai.test.ts` | Con el rol `_ro`: leer `public.bills` o `public.users` y hacer `INSERT` dan error de permisos |
+| PR-407 | `pnpm secrets:scan` (gitleaks por Docker, todo el historial) y `backend/src/core/logger.test.ts` | Sin secretos: los únicos 5 hallazgos son la contraseña de prueba `clave-segura-123`, anotados en `.gitleaksignore`. Ningún `.env` entró nunca al historial. Los logs ocultan tokens y contraseñas |
+| PR-408 | `backend/src/modules/audit/audit.test.ts` | `UPDATE` y `DELETE` sobre la bitácora son rechazados |
+
 ## 7. Pruebas de compatibilidad
 
 | Dispositivo / navegador | Mesero | Caja | KDS | Impresión directa |
