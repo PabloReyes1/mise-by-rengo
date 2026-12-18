@@ -30,8 +30,10 @@ test('mesa abierta en línea y pedido sin internet: al volver se envía solo @mo
 }, info) => {
   const table = info.project.name === 'movil' ? '9' : '7';
   await loginPin(page, 'ana');
+  // La red se cae antes de que la mesa lea sus cuentas: igual se puede enviar (SC-104)
+  const bills = '**/api/occupancies/*/bills';
+  await page.route(bills, (route) => route.abort());
   await openTable(page, table, 2);
-  // Se espera a que la mesa cargue sus cuentas antes del corte (ver SC-104)
   await expect(page.getByRole('listitem').filter({ hasText: 'Cuenta 1' })).toBeVisible();
 
   await context.setOffline(true);
@@ -39,6 +41,7 @@ test('mesa abierta en línea y pedido sin internet: al volver se envía solo @mo
   await sendDesserts(page); // QA-101, PR-200
   expect((await tableActivity(table)).orders).toBe(0); // el servidor todavía no lo tiene
 
+  await page.unroute(bills);
   await context.setOffline(false); // QA-102
   await expect(status(page)).toHaveText('En línea', { timeout: 30_000 });
   await expect(page.getByRole('heading', { name: /^Ronda 1 · \d{6}/ })).toBeVisible(); // folio definitivo
@@ -65,13 +68,12 @@ test('mesa abierta y pedido sin internet: al volver se suben una sola vez @movil
   await expect(pendingNotice(page)).toHaveCount(0, { timeout: 30_000 });
   // Una sola ocupación, un solo pedido y sus dos ítems
   await expect.poll(() => tableActivity(table)).toEqual({ occupancies: 1, orders: 1, items: 2 });
+  // La pantalla se pone al día sola, sin recargar: folio definitivo (SC-103)
+  await expect(page.getByRole('heading', { name: /^Ronda 1 · \d{6}/ })).toBeVisible();
+  await expect(page.getByText('Sin enviar', { exact: true })).toBeHidden();
 
-  // Al recargar se ve el folio definitivo y no se vuelve a enviar nada
+  // Al recargar se ve lo mismo y no se vuelve a enviar nada
   await page.reload();
   await expect(page.getByRole('heading', { name: /^Ronda 1 · \d{6}/ })).toBeVisible();
   expect(await tableActivity(table)).toEqual({ occupancies: 1, orders: 1, items: 2 });
 });
-
-// SC-103: la pantalla de una mesa abierta sin internet sigue mostrando "Sin enviar" y el folio
-// temporal después de sincronizar (60 s o más) hasta recargar; el servidor sí tiene el pedido.
-test.fixme('la mesa abierta sin internet se actualiza sola al sincronizar (sin recargar)', () => {});
