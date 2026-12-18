@@ -87,7 +87,11 @@ export function OrderPage() {
   };
   const groupsOf = (p: Product) =>
     p.modifierGroupIds.flatMap((gid) => menu.data?.modifierGroups.find((g) => g.id === gid) ?? []);
-  const openBills = (bills.data ?? []).filter((b) => b.status !== 'PAGADA');
+  // Si la red se cae antes de que lleguen las cuentas, sirven las que trae la mesa (SC-104),
+  // igual que en la pantalla de la mesa
+  const openBills = (bills.data ?? occupancy.data?.bills ?? []).filter(
+    (b) => b.status !== 'PAGADA',
+  );
   const targetBill = openBills.find((b) => b.id === billId) ?? openBills[0];
   const count = draftCount(draft);
   const error = actionError(send.error);
