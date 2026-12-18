@@ -308,7 +308,9 @@ pnpm e2e --project=chromium servicio   # una sola prueba o archivo
 
 **Resultado (2026-12-17, Windows 11, Chromium 160 headless):** **19 pasan y 4 saltadas** (las 3 de equipo real y la `fixme` de SC-103) en ~5 min, contando la siembra de la base. Primera corrida tras unir: falló `admin.spec.ts` porque el estado "en vivo" del seed depende de la hora y a veces ocupaba la mesa 10; desde entonces `start-backend.ts` siembra con `--libres 5,6,7,9,10,11,12` (las mesas que abren las pruebas) y pasa todo
 
-**Pendiente de E2E:** PR-201/PR-213 con proxy de fallas (toxiproxy), conflictos de dos equipos sin internet (PR-205, PR-206), WebKit, y las pruebas marcadas `fixme` (SC-103).
+**Corrida del 2026-12-17 (noche), tras arreglar SC-103 y SC-104:** **19 pasan y 3 saltadas** (las de equipo real) en 4.4 min. La `fixme` de SC-103 pasó a ser parte de la prueba de la mesa abierta sin internet (folio definitivo sin recargar) y la de la mesa abierta en línea ahora corta la red sin dejar que lleguen las cuentas (SC-104).
+
+**Pendiente de E2E:** PR-201/PR-213 con proxy de fallas (toxiproxy), conflictos de dos equipos sin internet (PR-205, PR-206) y WebKit.
 
 ### 11.2 Carga con k6 (`tests/load/servicio.js`)
 
